@@ -515,6 +515,7 @@ geklemmt), `SettingsSessionTests` +2 (fremder Abschnitt überlebt Bounds, Look, 
 eine andere Änderung), `SettingsMigrationTests` −2 Zeilen +2 Nachfolger, `VrPlacementTests` +1. Mutationen je einmal rot:
 Anhängen beim Speichern aus (5 Tests), Get/Set-Filter aus (`effectiveVrr`, `unknownSections`), `WhenWritingNull` aus
 (`…writes_no_vr`, Session-Test, die drei erwarteten Dateien von `An_old_form_loads…`). `dotnet format` sauber.
+Testzahlen im sauberen Worktree auf `e59dc92`: Core 2543, App 2427 (+33 zu T14.2), Import 430, Ocr 34.
 
 **Handlauf (27.11.2026, Debug, eigener `--data-dir`):** Datei mit `future` (verschachtelt), `hotkey` und
 `"vr": { "widthMeters": 9 }`: Start ohne „settings not loaded“; Log `kept unknown section(s) "future", "hotkey" as they
