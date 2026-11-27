@@ -8,8 +8,9 @@ namespace CargoPlan.App.Vr;
 /// the first <see cref="On"/>, so VR off loads no OpenVR, starts no thread and hooks nothing (invariant 3). The overlay
 /// with <c>--vr-dev</c> and the measuring window of <c>--measure-frames vr</c> (E4) use it alike. UI thread only.
 /// </summary>
+/// <param name="offset">Where the overlay hangs (settings.json's <c>vr</c>, T14.3a); read at the first <see cref="On"/>.</param>
 /// <param name="report">The session's reports; called on the VR thread, so it must queue (Dispatcher.InvokeAsync).</param>
-internal sealed class VrMirror(Window window, Action<VrReport> report, VrScanPause pause) : IDisposable
+internal sealed class VrMirror(Window window, VrOffset offset, Action<VrReport> report, VrScanPause pause) : IDisposable
 {
     private OpenVrSession? _session;
     private RenderSignal? _signal;
@@ -26,7 +27,7 @@ internal sealed class VrMirror(Window window, Action<VrReport> report, VrScanPau
             var capture = new WindowCapture(hwnd);
             var feed = Feed = new VrFeed(
                 () => WindowCapture.CursorOver(hwnd), capture.Capture, capture.Release, pause, line => AppLog.Write(OpenVrSession.LogContext, line));
-            _session = new OpenVrSession(new OpenVrApi(), report, VrOffset.Default, feed);
+            _session = new OpenVrSession(new OpenVrApi(), report, offset, feed);
             _signal = new RenderSignal(window.Dispatcher, () => feed.MarkDirty(VrFrameStyle.Of(window)));
         }
 

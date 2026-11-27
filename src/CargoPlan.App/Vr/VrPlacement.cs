@@ -1,15 +1,20 @@
+using CargoPlan.App.Settings;
 using Valve.VR;
 
 namespace CargoPlan.App.Vr;
 
 /// <summary>
 /// Where the overlay hangs relative to the head at the recenter (D131): the yaw is the user's, <b>positive = right of the
-/// view</b>; distance, height and width in metres, opacity 0–1. T14.3a fills it from settings.json.
+/// view</b>; distance, height and width in metres, opacity 0–1. Filled from settings.json's <c>vr</c> (T14.3a).
 /// </summary>
 internal sealed record VrOffset(double YawDegrees, double PitchDegrees, double DistanceMeters, double HeightMeters, double WidthMeters, double Opacity)
 {
-    /// <summary>The spike's values (S14.0, D131): 30° right, level, 1.2 m away, at eye height, 0.5 m wide, opaque.</summary>
-    public static VrOffset Default { get; } = new(30, 0, 1.2, 0, 0.5, 1.0);
+    /// <summary>The defaults of <see cref="VrSettings"/>: one source for both (T14.3a).</summary>
+    public static VrOffset Default { get; } = From(VrSettings.Default);
+
+    /// <summary>The placement values of the settings; on and off is the session's, not the offset's.</summary>
+    public static VrOffset From(VrSettings vr) =>
+        new(vr.YawDegrees, vr.PitchDegrees, vr.DistanceMeters, vr.HeightMeters, vr.WidthMeters, vr.Opacity);
 }
 
 /// <summary>A placement and the two yaws it came from, for the log (OpenVR sense: positive = left).</summary>

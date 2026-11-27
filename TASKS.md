@@ -484,6 +484,45 @@ Rückweg auf eine Version, die ihn nicht kennt, nicht mehr kosten (D105-Addendum
   Skalar auf oberster Ebene → Verhalten im Plan festgelegt und getestet
 - `vr` fehlt → kein `vr` geschrieben, bis sich etwas ändert (D31); bestehende Settings-Tests unverändert grün
 
+**Präzisierung in der Planphase, ratifiziert durch Freigabe (27.11.2026, Punkte 1–6 mit K1 und E1; D105-Addendum T14.3a):**
+1. `vr` wird nur geschrieben, wenn es gesetzt ist (`JsonIgnore(WhenWritingNull)`, Leser nehmen `EffectiveVr`): ohne
+   VR-Nutzung bleibt der Weg zurück auf v0.8.0 offen; der Known issue in T14.6 gilt nur, wenn `vr` gesetzt ist.
+2. Ein behaltener Abschnitt gibt eine Logzeile je Load (`kept unknown section(s) …`), keine Notice. **K1:** ähnelt sein
+   Name einem bekannten (case-insensitiv gleich oder Editierabstand ≤ 2), kommt eine Korrekturzeile dazu: „section
+   "hotkey" is unknown and kept as it is – did you mean "hotkeys"? Those settings use their defaults.“
+3. Nur Objekte sind tolerant; ein fremder Skalar, ein Array oder `null` auf oberster Ebene kostet weiter die Datei.
+4. Abtrennen im Baum nach `Migrate` statt `[JsonExtensionData]` (Zusammenspiel mit `Disallow` undokumentiert, A3);
+   bekannte Namen aus dem generierten Vertrag (`[JsonIgnore]`-Properties stehen darin ohne Getter und Setter und zählen
+   nicht); `Save` schreibt über einen Pfad (Baum → `Utf8JsonWriter`).
+5. Bereiche, außerhalb geklemmt mit Zeile (D31): `yawDegrees` −90…90 (positiv = rechts), `pitchDegrees` −60…60
+   (**E1:** positiv = oberhalb der Blickhöhe; die Formel setzt T14.3b um), `distanceMeters` 0,3…5, `heightMeters` −1…1,
+   `widthMeters` 0,1…3, `opacity` 0,1…1.
+6. `VrOffset.Default` = `From(VrSettings.Default)`; der Mirror des Overlays nimmt den Offset der Start-Settings,
+   `--measure-frames vr` die Defaults (vergleichbar mit S14.0).
+
+**Befund bei der Umsetzung:** „bestehende Settings-Tests unverändert grün“ und die Regel widersprechen sich an zwei
+Zeilen von `SettingsMigrationTests.An_unknown_key_still_costs_the_file`: `"hotkey": { }` (Schema 2) und `contractTracker`
+in Schema 3 sind unbekannte Objekte und werden jetzt behalten. Nachfolger:
+`A_section_nobody_knows_is_kept_after_the_migration` (hotkey → K1-Zeile, contractTracker → keine Zeile; Schema 2 verliert
+`contractTracker` weiter durch die Migration). Alle übrigen Settings-Tests laufen unverändert, auch die Byte- und
+Texttests des Schreibens (`Ctrl+Alt+L`, camelCase, Reihenfolge).
+
+**Tests (erst rot: CS0234/CS0117/CS1061/CS0103):** `SettingsStoreTests` +30 Fälle (fremder Abschnitt verschachtelt mit
+Array und `+`, neben `vr`, zwei Abschnitte, Schema 2 nach der Migration; fremder Skalar/Array/`null` und Tippfehler in
+`vr`/`routes` → Datei ungültig; Logzeile; K1 für `hotkey`, `Hotkeys`, `apperance`, `ROUTES`, keine Zeile für `future`,
+`effectiveVrr`, `unknownSections`; `vr` fehlt/`null` → nicht geschrieben; Rundweg aller sieben Werte; Teil-`vr`; je Wert
+geklemmt), `SettingsSessionTests` +2 (fremder Abschnitt überlebt Bounds, Look, Routes, Hotkey ohne `vr`; `vr` überlebt
+eine andere Änderung), `SettingsMigrationTests` −2 Zeilen +2 Nachfolger, `VrPlacementTests` +1. Mutationen je einmal rot:
+Anhängen beim Speichern aus (5 Tests), Get/Set-Filter aus (`effectiveVrr`, `unknownSections`), `WhenWritingNull` aus
+(`…writes_no_vr`, Session-Test, die drei erwarteten Dateien von `An_old_form_loads…`). `dotnet format` sauber.
+
+**Handlauf (27.11.2026, Debug, eigener `--data-dir`):** Datei mit `future` (verschachtelt), `hotkey` und
+`"vr": { "widthMeters": 9 }`: Start ohne „settings not loaded“; Log `kept unknown section(s) "future", "hotkey" as they
+are`; zwei amber Zeilen „vr.widthMeters 9 is outside 0.1–3, using 3.“ und die K1-Zeile für `hotkey`; Fenster
+verschoben → gespeichert mit `future` und `hotkey` wertgleich am Ende, `vr` mit `widthMeters` 3, alter Stand als
+`settings.json.bak`. `vr` steht in der Datei nach `holoOpacity` (Reihenfolge des Generators: Parameter ohne
+Body-Property zuerst), wie `ship` und `overlay`; kosmetisch, kein Leser hängt an der Reihenfolge.
+
 ### [ ] T14.3b Platzierung: Hotkeys, Recenter, Reset
 
 **Warum:** Wo das Overlay hängt, entscheidet der Spieler per Taste, und es muss dort bleiben, auch wenn die Kette den
@@ -538,7 +577,8 @@ Abnahme; danach Merge `feat/p14-vr` → `main` per `--no-ff` (Martin pusht).
   found for App SC-CargoPlan.exe“ mit Piepton: Profil `SC-CargoPlan.exe_config.json` neben dem StarCitizen-Profil
   anlegen oder den Hinweis in VRto3D abschalten (Auflage 4 S14.0)
 - Known issues: „content in the exact background color turns see-through in VR“ (Auflage 2 S14.0), Kante ≤ 4096 px,
-  Takt über dem Spiel, Downgrade v0.9.0 → v0.8.0 startet mit Defaults (bis zur Reader-Toleranz)
+  Takt über dem Spiel, Downgrade v0.9.0 → v0.8.0 startet mit Defaults, nur wenn `vr` in settings.json gesetzt ist
+  (T14.3a, Punkt 1; ohne VR-Nutzung schreibt v0.9.0 kein `vr`)
 - Known issues aus T14.2: Popups (Tooltips, Schiffsliste, Kontextmenüs) erscheinen in VR nicht, nur das Overlay-Fenster
   wird gespiegelt (K8, E2); „Der Cursor ist in VR erst sichtbar, wenn er über dem CargoPlan-Fenster steht; ohne
   See-through: ESC-Menü öffnen, Maus bewegen, bis der Cursor im Overlay erscheint.“ (E3: Luma-Nutzer sehen den Monitor,

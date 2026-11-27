@@ -908,7 +908,9 @@ public partial class App : Application
     private void ComposeVr(OverlayParts parts)
     {
         var viewModel = parts.ViewModel;
-        var mirror = _vrMirror = new Vr.VrMirror(parts.Overlay, report => Dispatcher.InvokeAsync(() => Apply(report)), _vrScanPause);
+        // The offset as the start read it (T14.3a); a change while running comes with the settings window (T14.4).
+        var offset = Vr.VrOffset.From(parts.Session.Current.EffectiveVr);
+        var mirror = _vrMirror = new Vr.VrMirror(parts.Overlay, offset, report => Dispatcher.InvokeAsync(() => Apply(report)), _vrScanPause);
         viewModel.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(OverlayViewModel.IsVrOn))
@@ -953,7 +955,8 @@ public partial class App : Application
     /// </summary>
     private void MirrorMeasuring(Diagnostics.FrameMeasureWindow measuring)
     {
-        var mirror = _vrMirror = new Vr.VrMirror(measuring, report => Dispatcher.InvokeAsync(() =>
+        // The spike's placement, not the player's: the numbers stay comparable with S14.0.
+        var mirror = _vrMirror = new Vr.VrMirror(measuring, Vr.VrOffset.Default, report => Dispatcher.InvokeAsync(() =>
         {
             measuring.VrConnected = report.Connected;
             if (report.Notice is { } notice)

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using CargoPlan.Core.Json;
 using CargoPlan.Core.Routing;
@@ -57,6 +58,10 @@ namespace CargoPlan.App.Settings;
 /// release's tag ("ships-2026.11.1"). Missing (before v0.6.0) or null = check at start, skip nothing. Optional, no schema
 /// bump (R1 of the approval, as for <paramref name="Updates"/>).
 /// </param>
+/// <param name="Vr">
+/// The VR mode (T14.3a, D131). Missing or null stays null and is <b>not written</b>, so a file the player never set VR in
+/// still opens in v0.8.0 (approval T14.3a, point 1); readers take <see cref="EffectiveVr"/>.
+/// </param>
 public sealed record AppSettings(
     int SchemaVersion,
     WindowBounds? Overlay = null,
@@ -74,9 +79,22 @@ public sealed record AppSettings(
     ShipViewSettings? ShipView = null,
     UpdateSettings? Updates = null,
     UpdateSettings? ShipData = null,
-    RoutesSettings? Routes = null)
+    RoutesSettings? Routes = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] VrSettings? Vr = null)
 {
     public static AppSettings Default { get; } = new(SettingsStore.SupportedSchemaVersion);
+
+    /// <summary>The VR settings in force: the file's, or the defaults while it has none.</summary>
+    [JsonIgnore]
+    public VrSettings EffectiveVr => Vr ?? VrSettings.Default;
+
+    /// <summary>
+    /// Objects at the top level this version doesn't know, as read (T14.3a, D105 addendum): from a newer version or a
+    /// misspelt section. Written back unchanged by <see cref="SettingsStore.Save"/>; null if there were none, so records
+    /// without them stay equal. JsonElement can't change, and <c>with</c> carries it through every change of the session.
+    /// </summary>
+    [JsonIgnore]
+    public IReadOnlyDictionary<string, JsonElement>? UnknownSections { get; init; }
 
     // Edited by hand, a gap names no ship: dropped here, at the file boundary (A6). RespectNullableAnnotations doesn't
     // reach list elements ("Limitations"). Source: https://learn.microsoft.com/dotnet/standard/serialization/system-text-json/nullable-annotations
@@ -229,6 +247,46 @@ public sealed record RoutesTimes(
     /// <summary>The times as Core ranks with them.</summary>
     [JsonIgnore]
     public LoopTimes Loop => new(Station, Crate, Jump);
+}
+
+/// <summary>
+/// The VR mode (T14.3a, D131): on or off and where the overlay hangs relative to the head at the recenter. Optional, no
+/// schema bump (D105 addendum T14.0); a value out of its range is clamped with a line (<see cref="SettingsStore.Load"/>).
+/// </summary>
+/// <param name="Enabled">VR on at the start; T14.3b switches with it (until then <c>--vr-dev</c>).</param>
+/// <param name="YawDegrees">Degrees, <b>positive = right</b> of the view.</param>
+/// <param name="PitchDegrees">Degrees, <b>positive = above</b> eye height, negative below (E1 of the approval; T14.3b places it).</param>
+/// <param name="DistanceMeters">From the head.</param>
+/// <param name="HeightMeters">Up from eye height.</param>
+/// <param name="WidthMeters">The overlay's width in the headset; the height follows the window.</param>
+/// <param name="Opacity">0.1 to 1.</param>
+public sealed record VrSettings(
+    bool Enabled = false,
+    double YawDegrees = 30,
+    double PitchDegrees = 0,
+    double DistanceMeters = 1.2,
+    double HeightMeters = 0,
+    double WidthMeters = 0.5,
+    double Opacity = 1.0)
+{
+    public const double MaxYawDegrees = 90;
+
+    public const double MaxPitchDegrees = 60;
+
+    public const double MinDistanceMeters = 0.3;
+
+    public const double MaxDistanceMeters = 5;
+
+    public const double MaxHeightMeters = 1;
+
+    public const double MinWidthMeters = 0.1;
+
+    public const double MaxWidthMeters = 3;
+
+    public const double MinOpacity = 0.1;
+
+    /// <summary>The spike's values (S14.0, D131): off, 30° right, level, 1.2 m away, at eye height, 0.5 m wide, opaque.</summary>
+    public static VrSettings Default { get; } = new();
 }
 
 /// <summary>The update check (D109). Optional, no schema bump (D31); the settings window's section comes with T11.2.</summary>

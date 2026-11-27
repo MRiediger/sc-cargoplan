@@ -82,6 +82,9 @@ reach the game too, so pick a combination Star Citizen doesn't use (D97). Every 
 in `appearance` is optional: what you leave out keeps its default. `{ "schemaVersion": 3, "appearance":
 { "legend": { "fontSize": 14 } } }` changes only the legend's font size.
 
+`vr` isn't in the example on purpose: without it VR is off with the defaults under [VR](#vr), and the overlay doesn't
+write it until a VR setting is set.
+
 ## Colours and transparency
 
 Colours are `"#AARRGGBB"` (alpha, red, green, blue) or `"#RRGGBB"` (fully opaque), hex digits in any case.
@@ -345,6 +348,25 @@ using defaults (The JSON property 'routes' could not be mapped …)"). Once the 
 kept your file as `settings.json.bak`: close the overlay and rename it to `settings.json` before you start v0.8.0 again,
 since each start's first save replaces the backup.
 
+## VR
+
+`vr` holds the VR mode (T14.3a, D131): whether it is on and where the overlay hangs in the headset, relative to your head
+when it is placed. Missing or `null` means the defaults, a missing key inside it its default. **The overlay doesn't write
+`vr` until a VR setting is set**, so a file you never set VR in stays readable for v0.8.0. A number out of its range is
+set to the nearest limit, with a notice (`"widthMeters": 9` → 3), and the rest applies.
+
+| Key | What | Default | Range |
+|---|---|---|---|
+| `vr.enabled` | VR on at the start. Not used yet: until the VR hotkeys come (T14.3b) only the developer switch `--vr-dev` turns VR on. | `false` | `true`, `false` |
+| `vr.yawDegrees` | How far the overlay hangs to the side, in degrees; **positive = right** of your view, negative left. | `30` | −90 to 90 |
+| `vr.pitchDegrees` | How far the overlay hangs up or down, in degrees; **positive = above** eye height, negative below. | `0` | −60 to 60 |
+| `vr.distanceMeters` | How far from your head, in metres. | `1.2` | 0.3 to 5 |
+| `vr.heightMeters` | Up from eye height, in metres; negative is down. | `0` | −1 to 1 |
+| `vr.widthMeters` | The overlay's width in the headset, in metres; its height follows the window. | `0.5` | 0.1 to 3 |
+| `vr.opacity` | `1` is opaque. | `1` | 0.1 to 1 |
+
+The values apply when VR connects; a change while it runs comes with the settings window's VR section (T14.4).
+
 ## Look files
 
 A look file (`*.cargoplan-look.json`) carries a look from one overlay to another: **Export…** in the settings window
@@ -395,6 +417,11 @@ ship, the ship and the hologram download switch are not in it: they belong to yo
   that isn't JSON makes the whole file unreadable: the overlay starts with defaults, no hotkeys, and says so.
   It doesn't overwrite the file until you move the overlay or change a setting. Fix the file before that; if you
   don't, the first save keeps the old file as `settings.json.bak` next to it.
+- **A section the overlay doesn't know** – an object at the top level, like `"future": { … }` from a newer version – is
+  kept as it is and written back unchanged with every save; the rest of the file applies, and `cargoplan.log` has a
+  line about it. If its name is close to a known one (`"hotkey"`, `"Hotkeys"`, `"apperance"`), an amber line asks
+  "did you mean …?": those settings use their defaults until you fix the name. Since v0.9.0; an unknown key that isn't
+  an object (`"shipOutlin": "hologram"`, a list, `null`) still makes the whole file unreadable.
 
 The first save after each start copies `settings.json` as it was to `settings.json.bak`, byte for byte, even if it
 isn't JSON; later saves in the same run leave the backup alone. The next start's first save replaces it, so copy it
@@ -406,7 +433,7 @@ away if you want to keep it longer.
 |---|---|---|
 | 1 | versions before the look became a setting | `overlay`, `hotkeys` |
 | 2 | v0.1.0 to v0.3.1 | plus `appearance`, `legend`, `toolWindowTheme`, `contractTracker`, `hotkeys.syncContractTracker`, `hotkeys.replan`, `hotkeys.discardPlan`, `hotkeys.undo`, `hotkeys.redo`, `hotkeys.resetView`, `ship`, `recentShips`, `shipOutline`, `downloadShipHolograms`, `holoOpacity`, `holoHullColor`, `holoEdgeColor`, `shipView` and the newer `appearance` values, each optional within version 2 |
-| 3 | v0.4.0 and later | without `contractTracker`, `hotkeys.syncContractTracker` and a camera's `pxPerCell`, `panX`, `panY`; plus `hotkeys.scanContracts` (optional); from v0.5.0 plus `updates`, from v0.6.0 plus `shipData`, from v0.8.0 plus `routes` (all optional, no new version, D105 addenda, D120) |
+| 3 | v0.4.0 and later | without `contractTracker`, `hotkeys.syncContractTracker` and a camera's `pxPerCell`, `panX`, `panY`; plus `hotkeys.scanContracts` (optional); from v0.5.0 plus `updates`, from v0.6.0 plus `shipData`, from v0.8.0 plus `routes`, from v0.9.0 plus `vr` (all optional, no new version, D105 addenda, D120); from v0.9.0 unknown sections are kept |
 
 ### Older files
 

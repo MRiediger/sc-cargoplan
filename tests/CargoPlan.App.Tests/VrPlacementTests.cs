@@ -97,6 +97,14 @@ public class VrPlacementTests
         VrOffset.Default.Should().Be(new VrOffset(30, 0, 1.2, 0, 0.5, 1.0));
     }
 
+    [Fact]
+    public void The_offset_comes_from_the_vr_settings()
+    {
+        // T14.3a: one source for the defaults, settings.json's vr section.
+        VrOffset.From(new Settings.VrSettings(true, -12.5, 10, 2, -0.3, 1.1, 0.8)).Should().Be(new VrOffset(-12.5, 10, 2, -0.3, 1.1, 0.8));
+        VrOffset.Default.Should().Be(VrOffset.From(Settings.VrSettings.Default));
+    }
+
     /// <summary>An HMD pose turned by an OpenVR yaw (left = positive) about +Y, at a position.</summary>
     private static HmdMatrix34_t Pose(double openVrYawDegrees, (float X, float Y, float Z) at = default)
     {

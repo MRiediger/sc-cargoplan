@@ -967,4 +967,51 @@ public sealed class SettingsSessionTests : IDisposable
 
         ((SolidColorBrush)_resources[Keys.WindowBackgroundBrush]).Color.Should().Be(Color.FromArgb(0x40, 0xFF, 0, 0));
     }
+
+    // Every save the overlay makes keeps an unknown section and adds no vr (T14.3a, lesson B18).
+
+    private const string FutureSection = """{ "a": 1, "deep": { "list": [1, "x"] } }""";
+
+    private System.Text.Json.Nodes.JsonObject SavedFile() =>
+        System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(SettingsPath))!.AsObject();
+
+    private SettingsSession CreateFromFile(string content)
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(SettingsPath, content);
+        return Create(SettingsStore.Load(SettingsPath).Settings);
+    }
+
+    [Fact]
+    public void An_unknown_section_survives_every_kind_of_save_and_no_vr_is_added()
+    {
+        var session = CreateFromFile($$"""{ "schemaVersion": 3, "future": {{FutureSection}} }""");
+
+        session.ChangeBounds(Bounds);
+        var afterBounds = SavedFile();
+        session.ChangeLook(Thick, LegendSettings.Default);
+        session.ChangeRoutes(RoutesSettings.Default with { Tab = RoutesSettings.PlanTab });
+        session.ChangeHotkey(HotkeyAction.ToggleLock, Key("Ctrl+Alt+L"));
+        session.Flush();
+        var afterFlush = SavedFile();
+
+        foreach (var file in new[] { afterBounds, afterFlush })
+        {
+            System.Text.Json.Nodes.JsonNode.DeepEquals(file["future"], System.Text.Json.Nodes.JsonNode.Parse(FutureSection)).Should().BeTrue();
+            file.ContainsKey("vr").Should().BeFalse();
+        }
+
+        Saved().Routes.Tab.Should().Be(RoutesSettings.PlanTab);
+        Saved().Hotkeys.ToggleLock.Should().Be("Ctrl+Alt+L");
+    }
+
+    [Fact]
+    public void A_vr_in_the_file_survives_a_save_of_something_else()
+    {
+        var session = CreateFromFile("""{ "schemaVersion": 3, "vr": { "enabled": true, "widthMeters": 0.7 } }""");
+
+        session.ChangeBounds(Bounds);
+
+        Saved().Vr.Should().Be(VrSettings.Default with { Enabled = true, WidthMeters = 0.7 });
+    }
 }
