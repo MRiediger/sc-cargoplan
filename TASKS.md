@@ -593,6 +593,7 @@ Clear entfernt), `OverlayViewModelTests` (Toggle-Event, Report ohne Toggle, CanE
 `StartOptionsTests` (`--vr-dev` ignoriert). Fünf Läufe in Folge grün (Session, Poller, Placement). Mutationen je
 einmal rot: Alternativ-Code aus (2), Loslass-Flanke aus (3), Seated-Reset ignoriert (1), Release ohne Klemmung (5),
 `WhenWritingNull` aus (3). `dotnet format` sauber.
+Testzahlen im sauberen Worktree auf `5bdad5f`: Core 2543, App 2494 (+67 zu T14.3a), Import 430, Ocr 34.
 
 **Eigene Läufe (28.11.2026, Debug, je Lauf eigener `--data-dir`, Tasten per `keybd_event`, SteamVR ohne Brille):**
 
