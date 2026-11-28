@@ -467,7 +467,7 @@ Zwischenablage.
 Vertragstext beim F3 liegt der Vertrag vollständig im Scanbereich und wird zuverlässig gelesen. Daraus: Wiki-Satz und
 Known issue in T14.6, Gate-Punkt in T14.5, Backlog-Zeile „Vertrag im ganzen Mirror suchen“.
 
-### [ ] T14.3a Settings-Format: `vr`-Abschnitt und Reader-Toleranz
+### [x] T14.3a Settings-Format: `vr`-Abschnitt und Reader-Toleranz (27.11.2026, abgenommen 28.11.)
 
 **Warum:** Platzierung und Schalter brauchen einen Ort in settings.json, und ab jetzt soll ein neuer Abschnitt den
 Rückweg auf eine Version, die ihn nicht kennt, nicht mehr kosten (D105-Addendum T14.0). Reines Format, ohne Brille.
