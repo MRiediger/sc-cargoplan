@@ -524,33 +524,92 @@ verschoben → gespeichert mit `future` und `hotkey` wertgleich am Ende, `vr` mi
 `settings.json.bak`. `vr` steht in der Datei nach `holoOpacity` (Reihenfolge des Generators: Parameter ohne
 Body-Property zuerst), wie `ship` und `overlay`; kosmetisch, kein Leser hängt an der Reihenfolge.
 
-### [ ] T14.3b Platzierung: Hotkeys, Recenter, Reset
+### [ ] T14.3b Platzierung: Hotkeys, Recenter, Place, Reset
 
 **Warum:** Wo das Overlay hängt, entscheidet der Spieler per Taste, und es muss dort bleiben, auch wenn die Kette den
 Ursprung verschiebt (S14.0 offener Punkt 1).
-- `hotkeys.toggleVr` und `hotkeys.recenterVr`, Default `null`; D35/D104-Addendum: Numpad ohne Modifier,
-  `VK_NUMPAD5` und `VK_CLEAR` = eine Belegung (NumLock an/aus, G4 S14.0)
-- „Place in current view“: Recenter auf die aktuelle Kopf-Pose mit dem Offset aus `vr`
-- `VREvent_SeatedZeroPoseReset` → zuletzt gewählte Platzierung neu anwenden (Auflage 1 S14.0: der Reset kommt 13–18 s
-  nach dem Connect von unbekannter Quelle; wir reagieren auf das Event, statt auf Timing zu hoffen)
+- `hotkeys.toggleVr`, `hotkeys.recenterVr` und `hotkeys.placeVr` (K1 der Freigabe), Default `null`;
+  D35/D104-Addendum: Numpad ohne Modifier, `VK_NUMPAD5` und `VK_CLEAR` = eine Belegung (NumLock an/aus, G4 S14.0)
+- **Recenter** (Connect, `recenterVr`, Reset): Referenz-Yaw := Kopf-Yaw jetzt, gespeicherten Offset aus `vr` anwenden
+- **Place** (`placeVr`, K1; ersetzt „Place in current view“): solange gehalten, hängt das Overlay kopffest vor dem Kopf;
+  beim Loslassen werden `yawDegrees` und `pitchDegrees` aus der Pose gesetzt, geklemmt und gespeichert
+- `VREvent_SeatedZeroPoseReset` → Recenter mit der neuen Pose (Auflage 1 S14.0: der Reset kommt 13–18 s nach dem
+  Connect von unbekannter Quelle; wir reagieren auf das Event, statt auf Timing zu hoffen)
 - Toggle aus den Settings (`vr.enabled`) statt Entwickler-Schalter
 
 **Akzeptanz:**
 - Tests: Numpad 5 mit NumLock an und aus löst dieselbe Belegung aus; ein Reset-Event wendet die Platzierung neu an
-  (Zustandsautomat ohne SteamVR); Defaults aus T14.3a greifen
+  (Zustandsautomat ohne SteamVR); Defaults aus T14.3a greifen; Place nach K1 d) (Poller-Flanken, Transform folgt der
+  Pose, Offset aus Pose minus Referenz, Recenter stellt die Lage wieder her, Klemmung, Loslassen ohne Drücken = No-op)
 - A13: alle Schreiber von `NoticeSource.Vr` gegrept, Zusammenspiel getestet (Fehler dürfen verschwinden, Hinweise
   bleiben stehen)
 - **Gate (Martin, Brille):** dreimal Recenter in verschiedene Blickrichtungen, Overlay jeweils 30° rechts; nach dem
-  Reset 13–18 s nach dem Connect steht es weiter relativ zum Kopf; Yaw im Log
+  Reset 13–18 s nach dem Connect steht es weiter relativ zum Kopf; Yaw im Log; Place: `Num0` halten (**NumLock an**,
+  H1), nach links unten schauen, loslassen → Overlay bleibt dort; Numpad 5 → steht wieder dort; settings.json zeigt die
+  neuen `yawDegrees` und `pitchDegrees`
+
+**Präzisierung in der Planphase, ratifiziert durch Freigabe (28.11.2026, Punkte 1–10 mit K1, Hinweise H1–H3):**
+1. **Numpad:** ohne Modifier `Num0`–`Num9`, `NumAdd`, `NumSubtract`, `NumMultiply`, `NumDivide`, `NumDecimal`
+   (`+` trennt die Teile, daher ausgeschrieben). `Num5` = `VK_NUMPAD5` oder `VK_CLEAR` (`HotkeyParser.AlternateKey`),
+   ein aufgenommenes `VK_CLEAR` wird `Num5`; die übrigen Ziffern und `NumDecimal` feuern nur mit NumLock an (ohne
+   NumLock sind es die Codes der Navigationstasten). Shift allein + Numpad abgelehnt (Windows dreht es zu NumLock aus).
+2. **Toggle = `vr.enabled`:** `ToggleVr` schreibt `vr.enabled` (`SettingsSession.ChangeVr`); eine Sitzung, die von
+   selbst endet, ändert nur `IsVrOn`. Start mit `enabled` → VR an nach dem ersten Frame. Gegenargument: wer mit
+   `enabled` flach startet, bekommt bei jedem Start „SteamVR is not running“.
+3. **VR-Hotkeys nur geschrieben, wenn gesetzt** (`WhenWritingNull`): sonst kostete jeder Save v0.8.0 die Datei; Clear
+   entfernt sie (abweichend von D35).
+4. **Reset = Recenter mit der neuen Pose** (Design §3.3); `StandingZeroPoseReset` nur ins Log.
+5. **Platzierungsformel mit Pitch** (E1 T14.3a): `t = R · (0, 0, −distance) + (0, height, 0) + Kopfposition`, bei
+   Pitch 0 wie bisher; Kopf-Pitch `asin(−m6)`.
+6. Recenter und Place bei VR aus: `CanExecute = IsVrOn`, in der Sitzung ohne Verbindung verworfen; kein Thread.
+7. **`--vr-dev` entfällt** samt `VrDevKeys` (Ctrl+Alt+V/B/F), `VrFeed.Forced`, `VrMirror.Feed`, Test
+   `Forced_captures_every_tick_without_a_signal` (Funktion entfällt, kein Nachfolger) und den `--vr-dev`-Zeilen in
+   `StartOptionsTests` (Nachfolger `Vr_dev_is_gone_and_ignored`); die Gate-Werkzeuge bleiben in der Historie.
+8. Doku der Hotkeys in `settings-format.md` schon hier statt in T14.4.
+9. Für das Gate setzt Martin die Hotkeys von Hand in settings.json; bis T14.4 prüft `HotkeysViewModel` keine Konflikte
+   mit den VR-Hotkeys.
+10. **Place im Detail (K1):** beim Loslassen `yawDegrees` = Drehung von der Referenz nach rechts (OpenVR: Referenz −
+    Kopf-Yaw, auf ±180° normiert), `pitchDegrees` = Kopf-Pitch, beide auf die T14.3a-Bereiche geklemmt (Logzeile);
+    Referenz nur in der Sitzung, Kopfposition immer die aktuelle, `heightMeters` gilt schon beim Halten (kein Sprung).
+    Gespeichert über einen eigenen Callback `placed` (VR-Thread → `Dispatcher.InvokeAsync` → `ChangeVr`), nicht über
+    `VrReport` (A13). Disconnect beim Halten beendet ohne Speichern; Recenter oder Reset beim Halten verschiebt nur die
+    Referenz. Loslass-Flanke auch ungeschärft, wenn der Druck gefeuert hat.
+11. **H3:** ein Event `VrGestured` mit `VrGesture { Recenter, BeginPlace, EndPlace }` statt drei; `EndPlaceVr` ohne
+    CanExecute.
+
+**A13 (`SetNotice(NoticeSource.Vr`):** ein Schreiber, `OverlayViewModel.ApplyVrReport` (vorher das `Apply`-Lambda in
+`App.ComposeVr`), gespeist nur aus den Reports der Sitzung; das Platzieren meldet über `placed`, nie über die Zeile.
+Zusammenspiel getestet: Closed-Hinweis bleibt nach Recenter/Place bei VR aus, Erfolg nach NotRunning löscht die Zeile,
+TooLarge verschwindet, wenn das Fenster passt, die Hotkey-Zeile bleibt unberührt.
+
+**Tests (erst rot: CS0117 `HotkeyAction.ToggleVr`):** `HotkeyParserTests` (Numpad ohne Modifier, kanonisch, Shift
+allein abgelehnt, `VK_CLEAR` → `Num5`, `AlternateKey`), `HotkeyPollerTests` (`Num5` auf beiden Codes, Halten über beide,
+`Num8` nicht auf `VK_UP`, Loslass-Flanke genau einmal, auch über beide `Num5`-Codes und ungeschärft, keine ohne Druck
+oder Anmeldung), `VrPlacementTests` (Pitch auf dem Bogen zum Kopf, Hold, Release mit Normierung und Klemmung, Lage nach
+Recenter), `OpenVrSessionTests` (Recenter, Recenter aus, Seated-/Standing-Reset, Quit vor Reset, Place folgt zwei
+Posen, Release → `placed` und Recenter mit dritter Pose, Klemmung, Release ohne Press, Aus beim Halten),
+`SettingsStoreTests`/`SettingsSessionTests` (VR-Hotkeys lesen, nicht geschrieben ohne Wert, Rundweg, `ChangeVr`,
+Clear entfernt), `OverlayViewModelTests` (Toggle-Event, Report ohne Toggle, CanExecute, Gesten, A13),
+`StartOptionsTests` (`--vr-dev` ignoriert). Fünf Läufe in Folge grün (Session, Poller, Placement). Mutationen je
+einmal rot: Alternativ-Code aus (2), Loslass-Flanke aus (3), Seated-Reset ignoriert (1), Release ohne Klemmung (5),
+`WhenWritingNull` aus (3). `dotnet format` sauber.
+
+**Eigene Läufe (28.11.2026, Debug, je Lauf eigener `--data-dir`, Tasten per `keybd_event`, SteamVR ohne Brille):**
+
+| Lauf | Ergebnis |
+|---|---|
+| ohne `vr` | `openvr_api.dll` nicht im Prozess (Invariante 3), keine settings.json geschrieben |
+| `vr.enabled`, SteamVR aus | „vr.enabled: on after the first frame“, `Init_NoServerForBackgroundApp` in 85,3 ms; `enabled` bleibt `true` |
+| `vr.enabled` + drei Hotkeys, SteamVR an | verbunden in 55,5 ms, `placed (connect)` mit Kopf (0; 1,5; 0); `Num5` (0x65) und `VK_CLEAR` (0x0C) je `placed (recenter)`; `Num0` 0,9 s gehalten → „place: held“, „released … userYaw=0.0° pitch=-0.0°“ (Kopf unbewegt); 13 s nach dem Connect kam der Reset von selbst: `standing zero pose reset` und `placed (seated zero pose reset)` mit Kopf (0, 0, 0), also schon im neuen Ursprung (Risiko aus Punkt 4 hier nicht eingetreten); Ctrl+Alt+V → „turned off“; settings.json danach `enabled: false`, `yawDegrees: 0`, VR-Hotkeys wie gesetzt |
 
 ### [ ] T14.4 Settings-Fenster: Abschnitt „VR“
 
 **Warum:** Nichts in settings.json soll von Hand nötig sein (D35); Breite, Abstand und Winkel stellt der Spieler im
 Fenster ein.
-- Abschnitt „VR“: An/Aus, Breite, Abstand, Yaw, Pitch, Höhe, Deckkraft, „Place in current view“; Änderungen wirken
-  sofort
-- Hotkey-Aufnahme für `toggleVr` und `recenterVr` mit der Numpad-Regel aus T14.3b
-- `docs/settings-format.md`: die beiden Hotkeys
+- Abschnitt „VR“: An/Aus, Breite, Abstand, Yaw, Pitch, Höhe, Deckkraft, „Place in 3 s“ (Countdown, dann die
+  Loslass-Logik von `placeVr` mit der Pose am Ende, T14.3b K1); Änderungen wirken sofort
+- Hotkey-Aufnahme für `toggleVr`, `recenterVr` und `placeVr` mit der Numpad-Regel aus T14.3b, Konfliktprüfung mit den
+  übrigen Hotkeys
 
 **Akzeptanz:** jede Einstellung wirkt ohne Neustart und überlebt einen Neustart; Hotkey-Aufnahme nimmt Numpad 5 ohne
 Modifier und lehnt andere Tasten ohne Modifier ab (außer F-Tasten); VR aus → Abschnitt zeigt keinen Fehler; Look
@@ -578,8 +637,8 @@ Abnahme; danach Merge `feat/p14-vr` → `main` per `--no-ff` (Martin pusht).
   found for App SC-CargoPlan.exe“ mit Piepton: Profil `SC-CargoPlan.exe_config.json` neben dem StarCitizen-Profil
   anlegen oder den Hinweis in VRto3D abschalten (Auflage 4 S14.0)
 - Known issues: „content in the exact background color turns see-through in VR“ (Auflage 2 S14.0), Kante ≤ 4096 px,
-  Takt über dem Spiel, Downgrade v0.9.0 → v0.8.0 startet mit Defaults, nur wenn `vr` in settings.json gesetzt ist
-  (T14.3a, Punkt 1; ohne VR-Nutzung schreibt v0.9.0 kein `vr`)
+  Takt über dem Spiel, Downgrade v0.9.0 → v0.8.0 startet mit Defaults, nur wenn `vr` oder ein VR-Hotkey in
+  settings.json gesetzt ist (T14.3a, Punkt 1; T14.3b, Punkt 3; ohne VR-Nutzung schreibt v0.9.0 keins von beiden)
 - Known issues aus T14.2: Popups (Tooltips, Schiffsliste, Kontextmenüs) erscheinen in VR nicht, nur das Overlay-Fenster
   wird gespiegelt (K8, E2); „Der Cursor ist in VR erst sichtbar, wenn er über dem CargoPlan-Fenster steht; ohne
   See-through: ESC-Menü öffnen, Maus bewegen, bis der Cursor im Overlay erscheint.“ (E3: Luma-Nutzer sehen den Monitor,

@@ -1367,4 +1367,49 @@ public sealed class SettingsStoreTests : IDisposable
         var values = JsonSerializer.SerializeToNode(loaded.Vr, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
         values[key]!.GetValue<double>().Should().Be(used);
     }
+
+    // T14.3b: the three VR hotkeys, written only once set, so a file without them stays readable for v0.8.0 (like vr).
+
+    [Fact]
+    public void The_vr_hotkeys_are_read()
+    {
+        WriteFile("""{ "schemaVersion": 3, "hotkeys": { "toggleVr": "Ctrl+Alt+V", "recenterVr": "Num5", "placeVr": "Num0" } }""");
+
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+
+        problem.Should().BeNull();
+        loaded.Hotkeys.Should().Be(new HotkeySettings(ToggleVr: "Ctrl+Alt+V", RecenterVr: "Num5", PlaceVr: "Num0"));
+        loaded.Hotkeys.ScanContracts.Should().Be("F3", "missing is still the scan's default");
+    }
+
+    [Theory]
+    [InlineData("""{ "schemaVersion": 3, "hotkeys": { "toggleLock": "Ctrl+Alt+L" } }""")]
+    [InlineData("""{ "schemaVersion": 3, "hotkeys": { "toggleLock": "Ctrl+Alt+L", "toggleVr": null, "recenterVr": null, "placeVr": null } }""")]
+    public void Vr_hotkeys_missing_or_null_are_not_written(string content)
+    {
+        WriteFile(content);
+        var (loaded, _) = SettingsStore.Load(SettingsPath);
+
+        SettingsStore.Save(SettingsPath, loaded);
+
+        var hotkeys = SavedFile()["hotkeys"]!.AsObject();
+        hotkeys.Select(p => p.Key).Should().Equal("toggleLock", "toggleOverlay", "replan", "discardPlan", "undo", "redo", "resetView", "scanContracts");
+        hotkeys["toggleLock"]!.GetValue<string>().Should().Be("Ctrl+Alt+L");
+    }
+
+    [Fact]
+    public void Set_vr_hotkeys_are_written_and_read_back()
+    {
+        var settings = AppSettings.Default with { Hotkeys = new HotkeySettings(ToggleVr: "Ctrl+Alt+V", PlaceVr: "Num0") };
+
+        SettingsStore.Save(SettingsPath, settings);
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+
+        problem.Should().BeNull();
+        loaded.Should().Be(settings);
+        var hotkeys = SavedFile()["hotkeys"]!.AsObject();
+        hotkeys["toggleVr"]!.GetValue<string>().Should().Be("Ctrl+Alt+V");
+        hotkeys["placeVr"]!.GetValue<string>().Should().Be("Num0");
+        hotkeys.ContainsKey("recenterVr").Should().BeFalse();
+    }
 }

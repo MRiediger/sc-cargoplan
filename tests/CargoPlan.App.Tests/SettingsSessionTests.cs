@@ -1014,4 +1014,49 @@ public sealed class SettingsSessionTests : IDisposable
 
         Saved().Vr.Should().Be(VrSettings.Default with { Enabled = true, WidthMeters = 0.7 });
     }
+
+    // T14.3b: the VR toggle and the place mode write vr; the VR hotkeys are written only once set.
+
+    [Fact]
+    public void ChangeVr_writes_vr_on_flush_and_keeps_an_unknown_section()
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(SettingsPath, """{ "schemaVersion": 3, "future": { "x": 1 }, "vr": { "widthMeters": 0.8 } }""");
+        var session = Create(SettingsStore.Load(SettingsPath).Settings);
+
+        session.ChangeVr(session.Current.EffectiveVr with { Enabled = true });
+        session.Current.Vr.Should().Be(VrSettings.Default with { Enabled = true, WidthMeters = 0.8 });
+        session.Flush();
+
+        Saved().Vr.Should().Be(VrSettings.Default with { Enabled = true, WidthMeters = 0.8 });
+        File.ReadAllText(SettingsPath).Should().Contain("\"future\"");
+    }
+
+    [Fact]
+    public void ChangeVr_from_the_defaults_writes_vr_for_the_first_time()
+    {
+        var session = Create();
+
+        session.ChangeVr(session.Current.EffectiveVr with { YawDegrees = -15, PitchDegrees = -10 });
+        session.Flush();
+
+        Saved().Vr.Should().Be(VrSettings.Default with { YawDegrees = -15, PitchDegrees = -10 });
+    }
+
+    [Theory]
+    [InlineData(HotkeyAction.ToggleVr, "toggleVr")]
+    [InlineData(HotkeyAction.RecenterVr, "recenterVr")]
+    [InlineData(HotkeyAction.PlaceVr, "placeVr")]
+    public void ChangeHotkey_sets_a_vr_hotkey_and_clearing_removes_it(HotkeyAction action, string key)
+    {
+        var session = Create();
+
+        session.ChangeHotkey(action, new Hotkey(HotkeyModifiers.None, 0x65));
+        session.Flush();
+        File.ReadAllText(SettingsPath).Should().Contain($"\"{key}\": \"Num5\"");
+
+        session.ChangeHotkey(action, null);
+        session.Flush();
+        File.ReadAllText(SettingsPath).Should().NotContain(key, "unlike the other hotkeys, so v0.8.0 still reads the file");
+    }
 }

@@ -38,7 +38,7 @@ internal enum VrShotKind
 }
 
 /// <param name="Rent">A frame of the given size from the feed's buffers, to write the picture into.</param>
-internal sealed record VrCaptureRequest(VrFrameStyle Style, bool Force, Func<int, int, VrFrame> Rent);
+internal sealed record VrCaptureRequest(VrFrameStyle Style, Func<int, int, VrFrame> Rent);
 
 /// <param name="PrintMilliseconds">How long PrintWindow waited (E5 S14.0, K5); 0 when it didn't run.</param>
 /// <param name="PrepMilliseconds">Key, mask, cursor, comparison and the copy for SteamVR.</param>
@@ -94,7 +94,6 @@ internal sealed class VrFeed(
 
     private int _dirty;
     private VrFrame? _slot;
-    private volatile bool _forced;
     private volatile bool _tooLarge;
 
     public VrFeedStats Stats { get; } = new();
@@ -108,17 +107,6 @@ internal sealed class VrFeed(
             {
                 return _thread is not null;
             }
-        }
-    }
-
-    /// <summary>The developer's forced mode (K7): a picture every tick, uploaded even when unchanged.</summary>
-    public bool Forced
-    {
-        get => _forced;
-        set
-        {
-            _forced = value;
-            _wake.Set();
         }
     }
 
@@ -239,8 +227,6 @@ internal sealed class VrFeed(
                 }
             }
 
-            var forced = _forced;
-            dirty |= forced;
             var due = dirty || now >= trailingDue;
             if (due && (lastCapture is not { } last || now - last >= interval))
             {
@@ -257,7 +243,7 @@ internal sealed class VrFeed(
                 }
                 else
                 {
-                    dirty = Shoot(forced, ref failureLogged);
+                    dirty = Shoot(ref failureLogged);
                 }
             }
 
@@ -284,7 +270,7 @@ internal sealed class VrFeed(
     }
 
     /// <summary>One capture; true when it has to be taken again (the window was cloaked).</summary>
-    private bool Shoot(bool forced, ref bool failureLogged)
+    private bool Shoot(ref bool failureLogged)
     {
         VrFrameStyle style;
         lock (_gate)
@@ -295,7 +281,7 @@ internal sealed class VrFeed(
         VrShot shot;
         try
         {
-            shot = capture(new VrCaptureRequest(style, forced, Rent));
+            shot = capture(new VrCaptureRequest(style, Rent));
         }
         catch (Exception error)
         {

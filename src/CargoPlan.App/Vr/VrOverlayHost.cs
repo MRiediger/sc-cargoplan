@@ -53,6 +53,15 @@ internal sealed class VrOverlayHost(IOpenVr vr)
         }
     }
 
+    /// <summary>The transform alone, for the place mode's every poll (T14.3b): width and alpha stay as applied.</summary>
+    public void Move(HmdMatrix34_t transform)
+    {
+        foreach (var handle in (ulong[])[_back, _front])
+        {
+            Check("SetOverlayTransformAbsolute", vr.SetTransform(handle, transform));
+        }
+    }
+
     /// <summary>Hands the frame to the hidden overlay; SteamVR copies it within the call, so the caller may reuse it.</summary>
     public EVROverlayError Upload(VrFrame frame)
     {

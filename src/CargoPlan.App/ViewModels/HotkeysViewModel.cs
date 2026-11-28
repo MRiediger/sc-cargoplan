@@ -10,7 +10,7 @@ namespace CargoPlan.App.ViewModels;
 /// </summary>
 public sealed class HotkeysViewModel
 {
-    public const string Hint = "Ctrl, Alt or Win required, except for F keys. Hotkeys work while Star Citizen or CargoPlan is in front. The keys reach the game and Windows too, so pick ones neither uses.";
+    public const string Hint = "Ctrl, Alt or Win required, except for F keys and the numpad. Hotkeys work while Star Citizen or CargoPlan is in front. The keys reach the game and Windows too, so pick ones neither uses.";
 
     /// <summary>
     /// Under the scan's row (D108): clearing the key is how scanning is turned off, and the OCR then stays unloaded. No

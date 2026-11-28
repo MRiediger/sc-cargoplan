@@ -24,6 +24,9 @@ public sealed class HotkeyService
     private readonly Window _window;
     private readonly OverlayViewModel _viewModel;
     private readonly Dictionary<HotkeyAction, ICommand> _commands;
+
+    // Actions that act while held: their release runs a command of its own (T14.3b, K1: placeVr).
+    private readonly Dictionary<HotkeyAction, ICommand> _releaseCommands;
     private readonly HotkeyPoller<HotkeyAction> _poller = new(NativeMethods.IsKeyDown);
     private readonly DispatcherTimer _timer = new() { Interval = PollInterval };
 
@@ -61,7 +64,11 @@ public sealed class HotkeyService
             [HotkeyAction.Redo] = viewModel.RedoCommand,
             [HotkeyAction.ResetView] = viewModel.ResetViewCommand,
             [HotkeyAction.ScanContracts] = scanContracts,
+            [HotkeyAction.ToggleVr] = viewModel.ToggleVrCommand,
+            [HotkeyAction.RecenterVr] = viewModel.RecenterVrCommand,
+            [HotkeyAction.PlaceVr] = viewModel.BeginPlaceVrCommand,
         };
+        _releaseCommands = new() { [HotkeyAction.PlaceVr] = viewModel.EndPlaceVrCommand };
 
         settings ??= HotkeySettings.Default;
         (HotkeyAction, string?)[] texts =
@@ -74,6 +81,9 @@ public sealed class HotkeyService
             (HotkeyAction.Redo, settings.Redo),
             (HotkeyAction.ResetView, settings.ResetView),
             (HotkeyAction.ScanContracts, settings.ScanContracts),
+            (HotkeyAction.ToggleVr, settings.ToggleVr),
+            (HotkeyAction.RecenterVr, settings.RecenterVr),
+            (HotkeyAction.PlaceVr, settings.PlaceVr),
         ];
         foreach (var (action, text) in texts)
         {
@@ -85,7 +95,7 @@ public sealed class HotkeyService
             if (HotkeyParser.TryParse(text, out var hotkey, out var error))
             {
                 _hotkeys[action] = hotkey;
-                _poller.Set(action, hotkey);
+                _poller.Set(action, hotkey, _releaseCommands.ContainsKey(action));
             }
             else
             {
@@ -114,7 +124,7 @@ public sealed class HotkeyService
             _hotkeys[action] = hotkey;
         }
 
-        _poller.Set(action, hotkey);
+        _poller.Set(action, hotkey, _releaseCommands.ContainsKey(action));
         _problems.Remove(action);
         CheckScanKey();
     }
@@ -149,7 +159,8 @@ public sealed class HotkeyService
         // Source: https://learn.microsoft.com/dotnet/api/system.windows.input.keyboard.focusedelement
         var textInputFocused = Keyboard.FocusedElement is TextBoxBase or PasswordBox;
         var armed = HotkeyPoller.IsArmed(_suspended, textInputFocused, _ownProcessInFront, _lastProcessName);
-        foreach (var action in _poller.Poll(armed))
+        var edges = _poller.PollEdges(armed);
+        foreach (var action in edges.Pressed)
         {
             // The toolkit's commands don't check CanExecute in Execute; a button's binding does, a hotkey has to: a
             // re-plan without cargo on board does nothing.
@@ -167,6 +178,13 @@ public sealed class HotkeyService
             {
                 command.Execute(null);
             }
+        }
+
+        // A release ends what its press began, armed or not; its command decides whether there is anything to end.
+        foreach (var action in edges.Released)
+        {
+            AppLog.Write("Hotkey", $"{_hotkeys[action]} released → {Name(action)}");
+            _releaseCommands[action].Execute(null);
         }
     }
 
@@ -188,6 +206,9 @@ public sealed class HotkeyService
         HotkeyAction.Redo => "redo",
         HotkeyAction.ResetView => "resetView",
         HotkeyAction.ScanContracts => "scanContracts",
+        HotkeyAction.ToggleVr => "toggleVr",
+        HotkeyAction.RecenterVr => "recenterVr",
+        HotkeyAction.PlaceVr => "placeVr",
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
     };
 }

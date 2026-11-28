@@ -76,8 +76,15 @@ open in the mobiGlas into the plan like the editor's Scan button. In `hotkeys`, 
 "no hotkey"; the settings window writes `null` when you clear one, so you see the entry exists. The one exception is
 `scanContracts`: missing means **F3**, `null` means off (D104). With `null` (or a key that isn't valid) the OCR doesn't
 load at start; the editor's Scan button still works and loads it on its first press, setting a key in the settings
-window loads it at once (D108). A hotkey needs Ctrl, Alt or Win unless it is an F key
-(F1–F11, F13–F24); F12 and Space are reserved. Hotkeys work while Star Citizen or CargoPlan is in front, and the keys
+window loads it at once (D108). `toggleVr` turns VR on and off and keeps your choice as `vr.enabled`, `recenterVr`
+puts the overlay back where it hangs relative to your view of now, and `placeVr` works while held: the overlay hangs in
+front of your head, and where you release it, it stays, as the new `vr.yawDegrees` and `vr.pitchDegrees` ([VR](#vr)).
+Unlike the other hotkeys, the three VR hotkeys are **only written once set**, and clearing one removes it from the file,
+so a file without them stays readable for v0.8.0. A hotkey needs Ctrl, Alt or Win unless it is an F key
+(F1–F11, F13–F24) or on the numpad (`Num0`–`Num9`, `NumAdd`, `NumSubtract`, `NumMultiply`, `NumDivide`, `NumDecimal`;
+not with Shift alone, which Windows turns into the key with NumLock off). `Num5` works with NumLock on and off; the other
+numpad digits and `NumDecimal` only with NumLock on, since with it off they are the arrow and navigation keys.
+F12 and Space are reserved. Hotkeys work while Star Citizen or CargoPlan is in front, and the keys
 reach the game too, so pick a combination Star Citizen doesn't use (D97). Every section and every value
 in `appearance` is optional: what you leave out keeps its default. `{ "schemaVersion": 3, "appearance":
 { "legend": { "fontSize": 14 } } }` changes only the legend's font size.
@@ -357,7 +364,7 @@ set to the nearest limit, with a notice (`"widthMeters": 9` → 3), and the rest
 
 | Key | What | Default | Range |
 |---|---|---|---|
-| `vr.enabled` | VR on at the start. Not used yet: until the VR hotkeys come (T14.3b) only the developer switch `--vr-dev` turns VR on. | `false` | `true`, `false` |
+| `vr.enabled` | VR on at the start, after the overlay's first frame. The `toggleVr` hotkey writes it; VR that ends by itself (SteamVR closed or not running) leaves it as it is. | `false` | `true`, `false` |
 | `vr.yawDegrees` | How far the overlay hangs to the side, in degrees; **positive = right** of your view, negative left. | `30` | −90 to 90 |
 | `vr.pitchDegrees` | How far the overlay hangs up or down, in degrees; **positive = above** eye height, negative below. | `0` | −60 to 60 |
 | `vr.distanceMeters` | How far from your head, in metres. | `1.2` | 0.3 to 5 |
@@ -365,7 +372,9 @@ set to the nearest limit, with a notice (`"widthMeters": 9` → 3), and the rest
 | `vr.widthMeters` | The overlay's width in the headset, in metres; its height follows the window. | `0.5` | 0.1 to 3 |
 | `vr.opacity` | `1` is opaque. | `1` | 0.1 to 1 |
 
-The values apply when VR connects; a change while it runs comes with the settings window's VR section (T14.4).
+The values apply when VR connects and on every recenter (`recenterVr`, and when SteamVR resets the seated position).
+Releasing `placeVr` sets `vr.yawDegrees` and `vr.pitchDegrees` from where you looked, within their ranges. Any other
+change while VR runs comes with the settings window's VR section (T14.4).
 
 ## Look files
 

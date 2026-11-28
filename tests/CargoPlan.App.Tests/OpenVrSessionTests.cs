@@ -21,6 +21,7 @@ public sealed class OpenVrSessionTests : IDisposable
 
     private readonly FakeOpenVr _vr = new();
     private readonly ConcurrentQueue<VrReport> _reports = new();
+    private readonly ConcurrentQueue<VrOffset> _placed = new();
 
     // Unchanged by default: no upload, so the call lists stay those of T14.1 unless a test hands over a frame.
     private readonly FakeCapture _capture = new() { Otherwise = VrShotKind.Unchanged };
@@ -30,7 +31,7 @@ public sealed class OpenVrSessionTests : IDisposable
     public OpenVrSessionTests()
     {
         _feed = _capture.Feed();
-        _session = new OpenVrSession(_vr, _reports.Enqueue, VrOffset.Default, _feed);
+        _session = new OpenVrSession(_vr, _reports.Enqueue, VrOffset.Default, _feed, _placed.Enqueue);
     }
 
     public void Dispose()
@@ -345,6 +346,171 @@ public sealed class OpenVrSessionTests : IDisposable
         _session.IsRunning.Should().BeFalse();
         _vr.Calls.Should().Equal([.. Connected, .. Down]);
     }
+
+    // T14.3b: recenter (connect, key, seated reset) = reference yaw from the head now plus the stored offset; place (K1) =
+    // head-locked while held, the offset from the pose on release.
+
+    [Fact]
+    public void A_recenter_places_both_overlays_with_the_head_pose_of_now()
+    {
+        Connect();
+        var head = VrPoses.Pose(40, at: (0.2f, 1.1f, -0.1f));
+        _vr.Head = head;
+
+        _session.Recenter();
+
+        var expected = VrPlacement.Place(head, VrOffset.Default).Transform;
+        WaitFor(() => Placed(expected));
+        _vr.Calls.Count(c => c == "HeadPose").Should().Be(2);
+    }
+
+    [Fact]
+    public void A_recenter_while_off_starts_no_thread_and_calls_nothing()
+    {
+        _session.Recenter();
+        _session.BeginPlace();
+        _session.EndPlace();
+
+        _session.IsRunning.Should().BeFalse();
+        _vr.Calls.Should().BeEmpty();
+        _placed.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void A_seated_zero_pose_reset_places_again_with_the_new_pose()
+    {
+        // S14.0 open point 1: under VRto3D the reset comes 13–18 s after the connect and moves the seated origin.
+        _vr.Head = VrPoses.Pose(0, at: (0f, 1.6f, 0f));
+        Connect();
+        var after = VrPoses.Pose(-15);
+        _vr.Head = after;
+
+        _vr.SystemEvents.Enqueue(EVREventType.VREvent_SeatedZeroPoseReset);
+
+        WaitFor(() => Placed(VrPlacement.Place(after, VrOffset.Default).Transform));
+    }
+
+    [Fact]
+    public void A_standing_zero_pose_reset_places_nothing()
+    {
+        Connect();
+
+        _vr.SystemEvents.Enqueue(EVREventType.VREvent_StandingZeroPoseReset);
+        _vr.SystemEvents.Enqueue(EVREventType.VREvent_Quit);
+
+        WaitFor(() => !_session.IsRunning);
+        _vr.Calls.Should().Equal([.. Connected, "AcknowledgeQuit", .. Down]);
+    }
+
+    [Fact]
+    public void After_a_quit_a_reset_in_the_same_poll_places_nothing()
+    {
+        Connect();
+
+        _vr.SystemEvents.Enqueue(EVREventType.VREvent_Quit);
+        _vr.SystemEvents.Enqueue(EVREventType.VREvent_SeatedZeroPoseReset);
+
+        WaitFor(() => !_session.IsRunning);
+        _vr.Calls.Should().Equal([.. Connected, "AcknowledgeQuit", .. Down]);
+    }
+
+    [Fact]
+    public void Held_the_overlay_follows_the_head()
+    {
+        Connect();
+        _session.BeginPlace();
+
+        var first = VrPoses.Pose(25, pitch: 10);
+        _vr.Head = first;
+        WaitFor(() => Placed(VrPlacement.Hold(first, VrOffset.Default).Transform));
+
+        var second = VrPoses.Pose(-50, pitch: -20, at: (0.1f, 0.2f, 0f));
+        _vr.Head = second;
+        WaitFor(() => Placed(VrPlacement.Hold(second, VrOffset.Default).Transform));
+        _placed.Should().BeEmpty("only the release stores the place");
+    }
+
+    [Fact]
+    public void Released_the_offset_is_the_pose_minus_the_reference_and_a_recenter_brings_it_back()
+    {
+        _vr.Head = VrPoses.Pose(10);
+        Connect();
+        _session.BeginPlace();
+        var there = VrPoses.Pose(-30, pitch: -12);
+        _vr.Head = there;
+        WaitFor(() => Placed(VrPlacement.Hold(there, VrOffset.Default).Transform));
+
+        _session.EndPlace();
+
+        // The reference is the yaw read back from the connect's pose, which went through float.
+        var released = VrPlacement.Release(VrPlacement.HeadYawDegrees(VrPoses.Pose(10)), there, VrOffset.Default).Offset;
+        WaitFor(() => !_placed.IsEmpty);
+        _placed.Should().ContainSingle().Which.Should().Be(released);
+        WaitFor(() => Placed(VrPlacement.Hold(there, VrOffset.Default).Transform));
+
+        // Recentered with a third pose: the same place relative to the head, from the new offset.
+        var third = VrPoses.Pose(70, at: (0f, 0.1f, 0.3f));
+        _vr.Head = third;
+        _session.Recenter();
+        WaitFor(() => Placed(VrPlacement.Place(third, released).Transform));
+    }
+
+    [Fact]
+    public void A_release_beyond_the_ranges_stores_the_clamped_offset()
+    {
+        _vr.Head = VrPoses.Pose(0);
+        Connect();
+        _session.BeginPlace();
+        _vr.Head = VrPoses.Pose(-120, pitch: 75);
+        WaitFor(() => _vr.Calls.Count(c => c == "HeadPose") > 2);
+
+        _session.EndPlace();
+
+        WaitFor(() => !_placed.IsEmpty);
+        _placed.Single().YawDegrees.Should().BeApproximately(90, 1e-4);
+        _placed.Single().PitchDegrees.Should().BeApproximately(60, 1e-4);
+    }
+
+    [Fact]
+    public void A_release_without_a_press_does_nothing()
+    {
+        Connect();
+
+        _session.EndPlace();
+        _session.Recenter();
+
+        WaitFor(() => _vr.Calls.Count(c => c == "HeadPose") == 2);
+        Thread.Sleep(10 * (int)OpenVrSession.PollInterval.TotalMilliseconds);
+        _placed.Should().BeEmpty();
+        _vr.Calls.Count(c => c == "HeadPose").Should().Be(2, "no hold follows the head");
+    }
+
+    [Fact]
+    public void Turning_off_while_held_stores_nothing_and_ends_the_hold()
+    {
+        Connect();
+        _session.BeginPlace();
+        WaitFor(() => _vr.Calls.Count(c => c == "HeadPose") > 2);
+
+        _session.Stop();
+        WaitFor(() => !_session.IsRunning);
+        _session.EndPlace();
+
+        _placed.Should().BeEmpty();
+
+        // On again: placed once from the stored offset, no hold.
+        var head = VrPoses.Pose(30);
+        _vr.Head = head;
+        var calls = _vr.Calls.Count;
+        Connect();
+        WaitFor(() => Placed(VrPlacement.Place(head, VrOffset.Default).Transform));
+        Thread.Sleep(10 * (int)OpenVrSession.PollInterval.TotalMilliseconds);
+        _vr.Calls.Skip(calls).Count(c => c == "HeadPose").Should().Be(1);
+    }
+
+    private bool Placed(HmdMatrix34_t expected) =>
+        _vr.Transforms.TryGetValue(1, out var a) && VrPoses.Near(a, expected)
+        && _vr.Transforms.TryGetValue(2, out var b) && VrPoses.Near(b, expected);
 
     private void Connect()
     {

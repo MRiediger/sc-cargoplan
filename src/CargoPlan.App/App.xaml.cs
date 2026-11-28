@@ -57,10 +57,9 @@ public partial class App : Application
     // Only with --scan-probe; its timer keeps it alive, the field shows who owns it.
     private Diagnostics.ScanProbe? _scanProbe;
 
-    // Only with --vr-dev until T14.3b, or with --measure-frames vr (D131): the mirror of a window, ended in OnExit, and the
-    // developer's keys. Without them neither exists, so openvr_api.dll never loads and no VR thread starts (invariant 3).
+    // The mirror of the overlay (T14.3b) or of the measuring window (--measure-frames vr, D131), ended in OnExit. It loads
+    // openvr_api.dll and starts its threads only on its first On(), so VR off loads nothing (invariant 3).
     private Vr.VrMirror? _vrMirror;
-    private VrDevKeys? _vrDevKeys;
 
     // The scan's capture pauses the VR feed (D100 addendum T14.0); without a feed nobody reads it.
     private readonly Vr.VrScanPause _vrScanPause = new();
@@ -180,10 +179,7 @@ public partial class App : Application
             _scanProbe = new Diagnostics.ScanProbe(parts.Scanner, parts.Overlay, series, options.ScanProbeImages);
         }
 
-        if (options.VrDev)
-        {
-            ComposeVr(parts);
-        }
+        ComposeVr(parts);
 
         ShowWindows(parts, options);
     }
@@ -901,16 +897,26 @@ public partial class App : Application
     /// is not a frame later than before (T10.1b plan decision 2).
     /// </summary>
     /// <summary>
-    /// The VR mode with <c>--vr-dev</c> (T14.1, D131): the view model's wish turns the mirror of the overlay on and off; the
-    /// session's reports come back through InvokeAsync, never Invoke, so a hung UI thread can't hold the VR thread's quit.
-    /// VR turns on after the first frame, as the spike did. Since T14.2 the overlay itself instead of the test picture.
+    /// The VR mode (T14.1, D131; T14.3b): the view model's wish turns the mirror of the overlay on and off; the session's
+    /// reports and placements come back through InvokeAsync, never Invoke, so a hung UI thread can't hold the VR thread's
+    /// quit. On after the first frame with vr.enabled; the player's toggle is kept as vr.enabled, the place mode's release
+    /// as yaw and pitch. The mirror itself is lazy: without VR on, nothing of OpenVR loads (invariant 3).
     /// </summary>
     private void ComposeVr(OverlayParts parts)
     {
         var viewModel = parts.ViewModel;
-        // The offset as the start read it (T14.3a); a change while running comes with the settings window (T14.4).
-        var offset = Vr.VrOffset.From(parts.Session.Current.EffectiveVr);
-        var mirror = _vrMirror = new Vr.VrMirror(parts.Overlay, offset, report => Dispatcher.InvokeAsync(() => Apply(report)), _vrScanPause);
+        var session = parts.Session;
+        // The offset as the start read it (T14.3a); the session keeps a released place itself. A change from the settings
+        // window while running comes with T14.4.
+        var offset = Vr.VrOffset.From(session.Current.EffectiveVr);
+        var mirror = _vrMirror = new Vr.VrMirror(
+            parts.Overlay,
+            offset,
+            report => Dispatcher.InvokeAsync(() => viewModel.ApplyVrReport(report)),
+            placed => Dispatcher.InvokeAsync(() => session.ChangeVr(session.Current.EffectiveVr with { YawDegrees = placed.YawDegrees, PitchDegrees = placed.PitchDegrees })),
+            _vrScanPause);
+        viewModel.VrToggled += on => session.ChangeVr(session.Current.EffectiveVr with { Enabled = on });
+        viewModel.VrGestured += mirror.Apply;
         viewModel.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(OverlayViewModel.IsVrOn))
@@ -925,8 +931,12 @@ public partial class App : Application
                 }
             }
         };
-        _vrDevKeys = new VrDevKeys(viewModel, parts.Overlay, mirror);
-        AppLog.Write(Vr.OpenVrSession.LogContext, $"developer's VR mode ({StartOptions.VrDevSwitch}): Ctrl+Alt+V toggles, Ctrl+Alt+B blocks the UI thread for {VrDevKeys.BlockFor.TotalSeconds:F0} s, Ctrl+Alt+F forces the feed");
+        if (!session.Current.EffectiveVr.Enabled)
+        {
+            return;
+        }
+
+        AppLog.Write(Vr.OpenVrSession.LogContext, "vr.enabled: on after the first frame");
 
         // Once: ContentRendered follows the first frame. Source: https://learn.microsoft.com/dotnet/api/system.windows.window.contentrendered
         void TurnOn(object? sender, EventArgs e)
@@ -936,16 +946,6 @@ public partial class App : Application
         }
 
         parts.Overlay.ContentRendered += TurnOn;
-
-        // The session ended by itself (SteamVR closed or missing): the wish follows, so the next toggle turns it on again.
-        void Apply(Vr.VrReport report)
-        {
-            viewModel.SetNotice(NoticeSource.Vr, report.Notice);
-            if (!report.Connected)
-            {
-                viewModel.IsVrOn = false;
-            }
-        }
     }
 
     /// <summary>
@@ -956,14 +956,19 @@ public partial class App : Application
     private void MirrorMeasuring(Diagnostics.FrameMeasureWindow measuring)
     {
         // The spike's placement, not the player's: the numbers stay comparable with S14.0.
-        var mirror = _vrMirror = new Vr.VrMirror(measuring, Vr.VrOffset.Default, report => Dispatcher.InvokeAsync(() =>
-        {
-            measuring.VrConnected = report.Connected;
-            if (report.Notice is { } notice)
+        var mirror = _vrMirror = new Vr.VrMirror(
+            measuring,
+            Vr.VrOffset.Default,
+            report => Dispatcher.InvokeAsync(() =>
             {
-                AppLog.Write(Vr.OpenVrSession.LogContext, $"notice \"{notice}\"");
-            }
-        }), _vrScanPause);
+                measuring.VrConnected = report.Connected;
+                if (report.Notice is { } notice)
+                {
+                    AppLog.Write(Vr.OpenVrSession.LogContext, $"notice \"{notice}\"");
+                }
+            }),
+            placed: _ => { },
+            _vrScanPause);
 
         // Once: ContentRendered follows the first frame. Source: https://learn.microsoft.com/dotnet/api/system.windows.window.contentrendered
         void TurnOn(object? sender, EventArgs e)

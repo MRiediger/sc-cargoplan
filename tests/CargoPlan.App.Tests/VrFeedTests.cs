@@ -5,8 +5,7 @@ using CargoPlan.App.Vr;
 namespace CargoPlan.App.Tests;
 
 // T14.2, D131: the capture thread's timing without a window: at most 10 Hz (after G3), nothing at rest, once more after the render
-// thread (K2), the cursor (K3), the scan (K10), 4096 px (K4), the 10-s line (K5), the forced mode (K7), and a stop that
-// never waits for a hung capture (a hung UI thread holds PrintWindow, S14.0).
+// thread (K2), the cursor (K3), the scan (K10), 4096 px (K4), the 10-s line (K5), and a stop that never waits for a hung capture (a hung UI thread holds PrintWindow, S14.0).
 public sealed class VrFeedTests : IDisposable
 {
     // Longer than a start's two captures (now and after the trailing delay) with the timer's slack.
@@ -229,21 +228,6 @@ public sealed class VrFeedTests : IDisposable
         _capture.MostAtOnce.Should().Be(1);
         _capture.Captures.Select(c => c.Thread).Distinct().Should().ContainSingle();
         _capture.Releases.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void Forced_captures_every_tick_without_a_signal()
-    {
-        // K7: the memory plateau and the flicker check need a picture on every tick, changed or not.
-        StartAndSettle();
-        var before = _capture.Captures.Count;
-
-        _feed.Forced = true;
-        Thread.Sleep(500);
-
-        var forced = _capture.Captures.Skip(before).ToList();
-        forced.Count.Should().BeGreaterThanOrEqualTo(3);
-        forced.Should().OnlyContain(c => c.Request.Force);
     }
 
     [Fact]

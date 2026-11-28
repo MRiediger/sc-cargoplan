@@ -17,8 +17,8 @@ Belege aus `evidence\` sind nach der Abnahme verloren gegangen, es zählt der Be
 ## 1. Zielbild
 
 Der Hauler sitzt in VR am Frachtaufzug und sieht den Ladeplan als flaches Fenster rechts neben dem Blick (Default 30°,
-1,2 m, 0,5 m breit). Wo er ihn haben will, legt er per Taste fest („Place in current view“, Recenter auf Numpad 5); die
-Lage gilt relativ zu seinem Kopf, nicht zum Ursprung des Raums. Bedient wird am Desktop-Fenster: ESC-Menü in SC, die Maus
+1,2 m, 0,5 m breit). Wo er ihn haben will, legt er per Taste fest: Place-Taste halten, hinschauen, loslassen; Recenter
+auf Numpad 5 holt ihn dorthin zurück (T14.3b). Die Lage gilt relativ zu seinem Kopf, nicht zum Ursprung des Raums. Bedient wird am Desktop-Fenster: ESC-Menü in SC, die Maus
 auf dem gespiegelten Fenster, der Cursor ist im VR-Bild zu sehen.
 
 ## 2. Spike-Befunde
@@ -83,17 +83,27 @@ Core bleibt frei von VR (Kernregel); die Transform-Mathematik liegt in der App, 
 2. `VR_Init(VRApplication_Background)`; `Init_NoServerForBackgroundApp` → Notice „SteamVR is not running“, VR bleibt
    aus (kein Retry-Takt, nur erneutes Toggle).
 3. Zwei Overlays anlegen; `KeyInUse` → Notice (zweite Instanz), Shutdown.
-4. Platzierung aus der aktuellen Kopf-Pose und dem Offset der Settings anwenden; Feed starten.
+4. Recenter (unten); Feed starten.
 
-**Recenter / „Place in current view“:**
+**Recenter** (beim Connect, Taste `recenterVr`, `VREvent_SeatedZeroPoseReset`; T14.3b):
 1. HMD-Pose in `TrackingUniverseSeated` lesen, `headYaw = atan2(m2, m10)`, Kopfposition.
-2. `overlayYaw = headYaw − userYaw`, `R = Ry(overlayYaw) · Rx(pitch)`, `t = Ry(overlayYaw) · (0, height, −distance) +
-   Kopfposition`.
-3. Transform auf beide Overlays; im Log roher HMD-Yaw und gesetzter Overlay-Yaw.
+2. Referenz-Yaw := `headYaw` (lebt nur in der Sitzung).
+3. `overlayYaw = Referenz − userYaw`, `R = Ry(overlayYaw) · Rx(pitch)`, `t = R · (0, 0, −distance) + (0, height, 0) +
+   Kopfposition` (positiver Pitch hebt das Overlay auf dem Bogen und kippt es zum Kopf; bei Pitch 0 die Formel aus D131).
+4. Transform auf beide Overlays; im Log Ursache, Kopfposition, roher HMD-Yaw und gesetzter Overlay-Yaw.
 
-**`VREvent_SeatedZeroPoseReset`:** die zuletzt gewählte Platzierung neu anwenden (wie Recenter mit der neuen Pose).
-Grund: unter VRto3D steht der Kopf nach dem Connect auf y = 1,5 m, 13–18 s später kommt der Reset und setzt ihn auf
-(0, 0, 0), Yaw 0.
+**Place** (Taste `placeVr` halten; T14.3b, K1 der Freigabe):
+1. Drücken: Place-Modus an. Solange gehalten, setzt jeder Poll die Transform aus der aktuellen Pose: kopffest geradeaus
+   in `distanceMeters` mit `heightMeters` (Kopf-Yaw und Kopf-Pitch, User-Yaw und -Pitch 0).
+2. Loslassen: `yawDegrees` := Drehung von der Referenz nach rechts (OpenVR: Referenz − Kopf-Yaw, auf ±180° normiert),
+   `pitchDegrees` := Kopf-Pitch `asin(−m6)`, beide auf die Bereiche aus T14.3a geklemmt; Transform anwenden (das Overlay
+   bleibt, wo es gehalten wurde), Offset in der Sitzung behalten und per `ChangeVr` speichern.
+3. Ein Recenter oder Reset während des Haltens verschiebt nur die Referenz; ein Disconnect beendet den Modus ohne
+   Speichern; Loslassen ohne Drücken tut nichts.
+4. T14.4: der Button „Place in 3 s“ (Countdown, dann die Logik von Schritt 2 mit der Pose am Ende).
+
+**`VREvent_SeatedZeroPoseReset`:** Recenter mit der neuen Pose. Grund: unter VRto3D steht der Kopf nach dem Connect auf
+y = 1,5 m, 13–18 s später kommt der Reset und setzt ihn auf (0, 0, 0), Yaw 0. `StandingZeroPoseReset` nur ins Log.
 
 **Scan (F3):** solange die Scan-Aufnahme unsere Fenster cloakt (D100), lässt der Feed den Takt aus.
 

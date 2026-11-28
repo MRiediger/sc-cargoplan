@@ -26,7 +26,31 @@ internal sealed class FakeOpenVr : IOpenVr
 
     public ConcurrentDictionary<ulong, ConcurrentQueue<EVREventType>> OverlayEvents { get; } = new();
 
-    public HmdMatrix34_t? Head { get; set; } = new HmdMatrix34_t { m0 = 1, m5 = 1, m10 = 1 };
+    private readonly Lock _headGate = new();
+    private HmdMatrix34_t? _head = new HmdMatrix34_t { m0 = 1, m5 = 1, m10 = 1 };
+
+    /// <summary>The pose <see cref="HeadPose"/> hands out; set from the test thread, read on the VR thread, so whole.</summary>
+    public HmdMatrix34_t? Head
+    {
+        get
+        {
+            lock (_headGate)
+            {
+                return _head;
+            }
+        }
+
+        set
+        {
+            lock (_headGate)
+            {
+                _head = value;
+            }
+        }
+    }
+
+    /// <summary>The last transform set per handle (T14.3b); the call list only names the handle.</summary>
+    public ConcurrentDictionary<ulong, HmdMatrix34_t> Transforms { get; } = new();
 
     public byte[]? LastRaw { get; private set; }
 
@@ -66,7 +90,11 @@ internal sealed class FakeOpenVr : IOpenVr
 
     public EVROverlayError SetAlpha(ulong handle, float alpha) => Recorded(string.Create(CultureInfo.InvariantCulture, $"Alpha {handle} {alpha}"));
 
-    public EVROverlayError SetTransform(ulong handle, HmdMatrix34_t transform) => Recorded($"Transform {handle}");
+    public EVROverlayError SetTransform(ulong handle, HmdMatrix34_t transform)
+    {
+        Transforms[handle] = transform;
+        return Recorded($"Transform {handle}");
+    }
 
     public EVROverlayError SetRaw(ulong handle, byte[] rgba, int width, int height)
     {

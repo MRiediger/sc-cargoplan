@@ -74,7 +74,8 @@ public sealed class SettingsSession
     /// <summary>
     /// From the settings window, once the hotkey is set (D35): saved after <see cref="Debounce"/> as canonical
     /// text. null clears the action and is written as null, so the key stays visible in the file; missing reads the same,
-    /// except for the scan, whose missing key is F3 (D104): there the written null is what keeps it off.
+    /// except for the scan, whose missing key is F3 (D104): there the written null is what keeps it off. The VR hotkeys
+    /// are the exception the other way: cleared, they leave the file (T14.3b, <see cref="HotkeySettings"/>).
     /// </summary>
     public void ChangeHotkey(HotkeyAction action, Hotkey? hotkey)
     {
@@ -92,6 +93,9 @@ public sealed class SettingsSession
                 HotkeyAction.Redo => hotkeys with { Redo = text },
                 HotkeyAction.ResetView => hotkeys with { ResetView = text },
                 HotkeyAction.ScanContracts => hotkeys with { ScanContracts = text },
+                HotkeyAction.ToggleVr => hotkeys with { ToggleVr = text },
+                HotkeyAction.RecenterVr => hotkeys with { RecenterVr = text },
+                HotkeyAction.PlaceVr => hotkeys with { PlaceVr = text },
                 _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
             },
         };
@@ -264,6 +268,23 @@ public sealed class SettingsSession
         _timer.Stop();
         _timer.Start();
         RoutesChanged?.Invoke(this, routes);
+    }
+
+    /// <summary>
+    /// The VR toggle (vr.enabled) and the place mode's release (yaw, pitch) (T14.3b): saved after <see cref="Debounce"/>
+    /// like every change (D30). The first change writes <c>vr</c> into the file (T14.3a: not before). Applying it is the
+    /// caller's: the toggle is the view model's wish, the place the session's.
+    /// </summary>
+    public void ChangeVr(VrSettings vr)
+    {
+        if (vr == Current.Vr)
+        {
+            return;
+        }
+
+        Current = Current with { Vr = vr };
+        _timer.Stop();
+        _timer.Start();
     }
 
     private void ChangeShipData(UpdateSettings shipData)

@@ -6,17 +6,16 @@ namespace CargoPlan.App.Vr;
 /// <summary>
 /// One window mirrored into the headset (T14.2, D131): the session, the feed on that window and the dirty signal, made on
 /// the first <see cref="On"/>, so VR off loads no OpenVR, starts no thread and hooks nothing (invariant 3). The overlay
-/// with <c>--vr-dev</c> and the measuring window of <c>--measure-frames vr</c> (E4) use it alike. UI thread only.
+/// and the measuring window of <c>--measure-frames vr</c> (E4) use it alike. UI thread only.
 /// </summary>
 /// <param name="offset">Where the overlay hangs (settings.json's <c>vr</c>, T14.3a); read at the first <see cref="On"/>.</param>
 /// <param name="report">The session's reports; called on the VR thread, so it must queue (Dispatcher.InvokeAsync).</param>
-internal sealed class VrMirror(Window window, VrOffset offset, Action<VrReport> report, VrScanPause pause) : IDisposable
+/// <param name="placed">The offset of a place mode's release (T14.3b); called on the VR thread, so it must queue too.</param>
+internal sealed class VrMirror(Window window, VrOffset offset, Action<VrReport> report, Action<VrOffset> placed, VrScanPause pause) : IDisposable
 {
     private OpenVrSession? _session;
     private RenderSignal? _signal;
-
-    /// <summary>The feed once VR was on; for the developer's forced mode (K7).</summary>
-    public VrFeed? Feed { get; private set; }
+    private VrFeed? _feed;
 
     /// <summary>After the window has its handle (the first frame).</summary>
     public void On()
@@ -25,13 +24,13 @@ internal sealed class VrMirror(Window window, VrOffset offset, Action<VrReport> 
         {
             var hwnd = new WindowInteropHelper(window).Handle;
             var capture = new WindowCapture(hwnd);
-            var feed = Feed = new VrFeed(
+            var feed = _feed = new VrFeed(
                 () => WindowCapture.CursorOver(hwnd), capture.Capture, capture.Release, pause, line => AppLog.Write(OpenVrSession.LogContext, line));
-            _session = new OpenVrSession(new OpenVrApi(), report, offset, feed);
+            _session = new OpenVrSession(new OpenVrApi(), report, offset, feed, placed);
             _signal = new RenderSignal(window.Dispatcher, () => feed.MarkDirty(VrFrameStyle.Of(window)));
         }
 
-        Feed!.MarkDirty(VrFrameStyle.Of(window));
+        _feed!.MarkDirty(VrFrameStyle.Of(window));
         _signal!.Attach();
         _session.Start();
     }
@@ -40,6 +39,23 @@ internal sealed class VrMirror(Window window, VrOffset offset, Action<VrReport> 
     {
         _signal?.Detach();
         _session?.Stop();
+    }
+
+    /// <summary>The player's recenter and place mode (T14.3b); nothing before the first <see cref="On"/>.</summary>
+    public void Apply(VrGesture gesture)
+    {
+        switch (gesture)
+        {
+            case VrGesture.Recenter:
+                _session?.Recenter();
+                break;
+            case VrGesture.BeginPlace:
+                _session?.BeginPlace();
+                break;
+            case VrGesture.EndPlace:
+                _session?.EndPlace();
+                break;
+        }
     }
 
     /// <summary>App exit: turns VR off and waits up to 3 s for the VR thread (OpenVrSession.Dispose).</summary>

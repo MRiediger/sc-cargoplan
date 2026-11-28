@@ -81,7 +81,7 @@ internal sealed class WindowCapture(nint hwnd)
         FramePixels.ClearCorners(span, Mask(bounds.Width, bounds.Height, request.Style.CornerRadiusPixels));
         DrawCursor(_dib, bounds.X, bounds.Y);
 
-        if (!request.Force && span.SequenceEqual(_previous))
+        if (span.SequenceEqual(_previous))
         {
             return new VrShot(VrShotKind.Unchanged, null, print, watch.Elapsed.TotalMilliseconds);
         }
