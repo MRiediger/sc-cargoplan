@@ -625,7 +625,7 @@ ob ein VRto3D-Profil `SC-CargoPlan.exe_config.json` `auto_focus` abschaltet, ist
 | `vr.enabled`, SteamVR aus | „vr.enabled: on after the first frame“, `Init_NoServerForBackgroundApp` in 85,3 ms; `enabled` bleibt `true` |
 | `vr.enabled` + drei Hotkeys, SteamVR an | verbunden in 55,5 ms, `placed (connect)` mit Kopf (0; 1,5; 0); `Num5` (0x65) und `VK_CLEAR` (0x0C) je `placed (recenter)`; `Num0` 0,9 s gehalten → „place: held“, „released … userYaw=0.0° pitch=-0.0°“ (Kopf unbewegt); 13 s nach dem Connect kam der Reset von selbst: `standing zero pose reset` und `placed (seated zero pose reset)` mit Kopf (0, 0, 0), also schon im neuen Ursprung (Risiko aus Punkt 4 hier nicht eingetreten); Ctrl+Alt+V → „turned off“; settings.json danach `enabled: false`, `yawDegrees: 0`, VR-Hotkeys wie gesetzt |
 
-### [ ] T14.4 Settings-Fenster: Abschnitt „VR“
+### [x] T14.4 Settings-Fenster: Abschnitt „VR“ (29.11.2026, abgenommen 29.11.)
 
 **Warum:** Nichts in settings.json soll von Hand nötig sein (D35); Breite, Abstand und Winkel stellt der Spieler im
 Fenster ein.
@@ -696,8 +696,12 @@ per `keybd_event`):**
 Zwei frühe Läufe zeigten Defaults statt der Werte: das Binary stammte aus der letzten Mutation (`VrChanged` mit
 `VrSettings.Default`), nach dem Zurückkopieren nicht neu gebaut; mit frischem Build in drei Läufen nicht mehr.
 
-**Gate (Martin):** Look des Abschnitts (Taste-Gate); in der Brille: Breite, Abstand, Yaw, Pitch, Höhe, Deckkraft per
-Slider wirken sofort; Place in 3 s; Neustart behält die Werte.
+**Gate (29.11.2026, Martin):**
+
+| Gate | Ergebnis |
+|---|---|
+| Look des Abschnitts (Taste-Gate) | **bestanden** (Martin) |
+| Brille: Slider wirken sofort, Place in 3 s, Neustart behält die Werte | **bestanden** (Martin) |
 
 ### [ ] T14.5 Gate im Spiel (Martin)
 
