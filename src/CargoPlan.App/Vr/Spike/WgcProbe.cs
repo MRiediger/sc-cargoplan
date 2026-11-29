@@ -227,8 +227,17 @@ internal static partial class WgcProbe
         canvas.Children.Add(red);
         var window = new Window
         {
-            AllowsTransparency = true, WindowStyle = WindowStyle.None, Background = Brushes.Transparent, Topmost = true,
-            ShowActivated = false, ShowInTaskbar = false, Width = 320, Height = 100, Left = 200, Top = 200, Content = canvas,
+            AllowsTransparency = true,
+            WindowStyle = WindowStyle.None,
+            Background = Brushes.Transparent,
+            Topmost = true,
+            ShowActivated = false,
+            ShowInTaskbar = false,
+            Width = 320,
+            Height = 100,
+            Left = 200,
+            Top = 200,
+            Content = canvas,
         };
         window.Show();
         await Delay(1500);
@@ -300,9 +309,16 @@ internal static partial class WgcProbe
         const double Pad = 20;
         var backdrop = new Window
         {
-            WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, Background = Brushes.Black, Topmost = true,
-            ShowActivated = false, ShowInTaskbar = false,
-            Left = overlay.Left - Pad, Top = overlay.Top - Pad, Width = overlay.ActualWidth + (2 * Pad), Height = overlay.ActualHeight + (2 * Pad),
+            WindowStyle = WindowStyle.None,
+            ResizeMode = ResizeMode.NoResize,
+            Background = Brushes.Black,
+            Topmost = true,
+            ShowActivated = false,
+            ShowInTaskbar = false,
+            Left = overlay.Left - Pad,
+            Top = overlay.Top - Pad,
+            Width = overlay.ActualWidth + (2 * Pad),
+            Height = overlay.ActualHeight + (2 * Pad),
         };
         backdrop.Show();
         SetWindowPos(Handle(backdrop), Handle(overlay), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
