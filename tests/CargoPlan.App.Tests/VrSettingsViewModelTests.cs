@@ -136,7 +136,7 @@ public sealed class VrSettingsViewModelTests
 
         _written.Should().Equal(VrSettings.Default with { Enabled = true });
         (viewModel.YawDegrees, viewModel.PitchDegrees, viewModel.DistanceMeters, viewModel.HeightMeters, viewModel.WidthMeters, viewModel.OpacityPercent)
-            .Should().Be((30.0, 0.0, 1.2, 0.0, 0.5, 100));
+            .Should().Be((28.0, 1.0, 1.45, 0.1, 0.6, 100));
     }
 
     [Fact]
@@ -237,7 +237,7 @@ public sealed class VrSettingsViewModelTests
         Session(VrSettings.Default with { WidthMeters = 2 });
         _overlay.IsVrOn = true;
 
-        viewModel.WidthMeters.Should().Be(0.5);
+        viewModel.WidthMeters.Should().Be(0.6);
         changes.Should().BeEmpty();
     }
 

@@ -125,7 +125,9 @@ und in D131, nicht in den Tasks.
 5. Nichts im Spielprozess (EAC): eigener Prozess, IPC zu `vrserver`.
 
 **Branch und Merge (K1 der Freigabe T14.0):** alle Tasks auf `feat/p14-vr`, Abnahme je Task wie gehabt; **ein** Merge
-`--no-ff` nach `main` nach dem Gate T14.5 (Muster Phase 8), nicht nach jedem Task. Grund: v0.8.0 ist frisch draußen;
+`--no-ff` nach `main` nach T14.7a (Muster Phase 8), nicht nach jedem Task. **Vorgezogen (Martin, 29.11.2026):** ursprünglich
+nach dem Gate T14.5; das Gate fand das Holo-Alpha (`PrintWindow` liefert kein Alpha), das vor Merge und Release behoben
+wird. Reihenfolge: T14.5 → S14.7 → T14.7a → Merge → T14.6. Grund für einen Merge: v0.8.0 ist frisch draußen;
 ein Bugfix v0.8.x muss von `main` möglich sein, ohne einen halben VR-Modus mitzunehmen (T14.1 = Testbild ohne Schalter,
 T14.2 = Feed ohne Settings). Bugfixes während Phase 14 kommen von `main` und werden nach `feat/p14-vr` gemergt. Gates
 mit „funktioniert“ brauchen SC im Vordergrund (Lehre B10), Frame-Zeiten über dem Spiel (Lehre Phase 8).
@@ -744,7 +746,147 @@ danach wird gemergt (K1).
   CargoPlan einschalten – recentert VRto3Ds `auto_focus` nach ≈ 12 s auch die Sicht in SC?
 
 **Akzeptanz:** jeder Punkt mit Ergebnis im Task; Abweichungen in der Desktop-Bedienung sind Rückfragen, keine
-Abnahme; danach Merge `feat/p14-vr` → `main` per `--no-ff` (Martin pusht).
+Abnahme; ~~danach Merge `feat/p14-vr` → `main` per `--no-ff` (Martin pusht)~~ **kein Merge**: der Merge folgt nach
+T14.7a (Entscheidung Martin, 29.11.2026, s. u.).
+
+**Präzisierung in der Planphase, ratifiziert durch Freigabe (29.11.2026; Teil 1: Punkte 1–5 mit K1, E1, E2; Teil 2:
+Punkte 1–5 mit E1, E2):**
+1. G1 Frame-Zeit = G3 wie T14.2 (5 Runden, Median, 10 Hz, `--over-game`). **E1:** Δ ≤ +2 pp bestanden; +2…+4 pp
+   angenommen mit Known issue „VR feed costs about N % frame rate while the overlay changes“ (T14.6); > +4 pp =
+   Backlog-Auslöser Pfad c eingetreten.
+2. **E2:** Breitenreihe als Paar Abstand + Breite (Winkelgröße zählt), Reihe bei 1,2 m und 1,35 m, erster Kandidat
+   Martins Profil 0,4 m / 1,35 m; ändern sich die Defaults, gilt das für beide Werte (Tests zuerst).
+3. Handling: Ist = Branch **mit VR an**; VR aus prüft CC (Invariante 3); gewollte Änderungen mit D-Addendum (Abschnitt
+   „VR“, Numpad ohne Modifier, Hinweistext „… and the numpad“) zählen nicht als Abweichung, wenn Martin sie bestätigt.
+4. Datenordner: `main` nie auf dem echten Profil (es trägt `vr`); G2–G5 auf dem echten Profil mit dem Branch-Build;
+   Werkzeug außerhalb des Repos (`..\sc-cargoplan-t145-run`: `t145.ps1`, `GATE.md`, Builds, Datenordner, Sicherung).
+5. Doku-Fund: in `HotkeysViewModel.cs` stand seit T14.4 der `<summary>` von `ScanHint` über `VrHint`; im T14.5-Commit
+   gerichtet.
+6. **K1:** CI vor dem Merge – Draft-PR `feat/p14-vr` → `main` nur als CI-Auslöser, grün abwarten, dann lokal
+   `--no-ff`, Martin pusht `main` (gilt jetzt für den Merge nach T14.7a).
+7. Teil 2: Umbau der Phase nach der Entscheidung unten; T14.5 endet ohne Merge, Run-Ordner und Worktree
+   `..\sc-cargoplan-t145-main` bleiben bis zum Gate T14.7a (G1 und B6 werden dort wiederholt). B6 (Holo-Schwelle) wird
+   trotzdem gemessen: Vorher-Wert für T14.7a, kein Known issue.
+8. Statt des Paars aus E2 übernimmt Martin im Gate **alle sechs Werte** seines Settings-Abschnitts als Defaults: Yaw
+   28°, Pitch 1°, Abstand 1,45 m, Höhe 0,10 m, Breite 0,60 m, Deckkraft 100 % (Tests zuerst, s. u.).
+9. Nach dem Gate (Martin): Freeze (G5a) ist Merge-Blocker und wird in S14.7 geklärt (G7); VR-Scan (G3) bleibt
+   Known issue für v0.9.0 (T14.6), der Backlog-Auslöser „Vertrag im ganzen Mirror suchen“ ist eingetreten.
+
+**Gate (29.11.2026, Release-Build von `feat/p14-vr` 8ec8a0a, SteamVR mit Luma über VRto3D, SC im Vordergrund, Martin):**
+
+| Punkt | Ergebnis | Beleg |
+|---|---|---|
+| G1 Frame-Zeit über dem Spiel (`t145.ps1 -G3`, 10:28–10:34) | **+3,3 pp → angenommen mit Known issue (E1)** | `hull_c` 2,0 / 1,9 / 2,2 / 0,2 / 0,8 → **1,9 %** (60,2–78,0 fps); `vr` 5,2 / 7,2 / 4,8 / 7,9 / 0,7 → **5,2 %** (59,9–63,8 fps); „holo no“ bei beiden Zielen wie T14.2; wird in T14.7a mit WGC wiederholt |
+| G2 Hull B am Aufzug, VR an | **bestanden** mit Befund Holo-Alpha (oben) | Bild stabil nach dem Connect; alle Buttons und Recenter gehen; bedienbar nur mit ESC und der Maus links auf dem Desktop; mit F1 zeigt SC seinen Kreis-Cursor und behält die Maus (Martin) |
+| G3 VR-Scan, 10:46–10:47 | **gerissen: 0 von 7 mit Reward** | 6 × `Added`, 1 × `AlreadyInPlan`, alle 7 mit `doubt (NoReward)`, 0 Beobachtungen; Zielnamen am **rechten Rand** abgeschnitten, je Kopfhaltung anders: `to Greycat St` / `to Gre` / `to Greycat §`, `to Ray` / `to Rayar` / `to Rayari C`, `to Port TI` / `to Port Tress` → eine Station wird mehrere Stopps („to Gre“ doppelt im Plan) |
+| G4 Breite/Abstand | **neue Defaults** (Präzisierung 8) | 28° / 1° / 1,45 m / 0,10 m / 0,60 m / 100 % aus Martins Settings-Abschnitt |
+| B6 Holo-Schwelle (Vorher-Wert) | **≥ 20 % erträglich**, darunter schwarzer Block | Martin |
+| G5a CargoPlan schließen / VR aus mit laufendem SC | **Befund: Brille friert ein** | `vrto3d.txt` nach jedem Disconnect „Unload = CargoPlan.App.exe“, „Dx11Renderer: app-disconnect – caches cleared, renderer paused“, obwohl SC weiter Layer liefert; Standbild, kein Tracking; VR in CargoPlan wieder an → „app-connect – renderer resumed“ |
+| G5b VR an mit laufendem SC | **Befund: SC-Sicht springt** beim Recenter durch `auto_focus` ≈ 12 s nach dem Connect (Martin) | `TriggerOpenVRRecenter[auto_focus#1]: ResetZeroPose issued` |
+| G6 Handling gegen `main` (H1–H14, `-Main` / `-Hand` mit VR an) | **bestanden** (Martin) | Ist = Soll; gewollte Änderungen (Abschnitt „VR“, Numpad ohne Modifier, Hinweistext) bestätigt |
+
+**Weitere Befunde:**
+- VRto3D nennt das Profil nach dem Prozess: „No profile (or unreadable) for CargoPlan.App.exe_config.json“ (die App
+  läuft als `CargoPlan.App.exe`, im ZIP unter `current\`); Auflage 4 S14.0 nennt `SC-CargoPlan.exe_config.json`. Welcher
+  Name in der Release-Kette zählt, prüft T14.6.
+- Um 10:35:52 lief ein `main`-Build aus `t145-run\main\` **ohne `--data-dir`** auf Martins Profil (nicht über
+  `t145.ps1 -Main`), meldete „Settings not loaded (… 'vr' …)“ und schrieb Defaults: `vr` und die VR-Hotkeys waren weg,
+  darum blieb VR beim folgenden `-Branch` aus und das Bild eingefroren. Wiederhergestellt aus `settings.json.bak` (10:09),
+  die zurückgesetzte Datei liegt im Run-Ordner. Das ist der Downgrade-Known-issue aus T14.6 in echt.
+
+**Eigene Läufe (CC, 29.11.2026, Release, Run-Ordner):** Invariante 3 am Merge-Kandidaten (Datenordner ohne `vr`): kein
+`openvr*`-Modul, Fenster verschoben → settings.json gespeichert ohne `vr`, keine VR-Logzeile, Exit 0; `t145.ps1 -G3`
+eine Runde am Desktop (`hull_c` 2,1 %, `vr` 4,2 %, „vr connected“); `-Scans` gegen die Serie vom 27.11. (9 × `Added`,
+9 × `doubt (NoReward)`, 0 Beobachtungen, wie T14.2).
+
+**Tests (Defaults, erst rot: 12 Fehler):** `The_vr_defaults_are_the_values_of_the_game_gate` (SettingsStore) und
+`The_defaults_are_the_values_of_the_game_gate` (VrPlacement) als Nachfolger der `…spike_values`-Tests, Reset- und
+Detach-Test im `VrSettingsViewModel`, die Aufruffolge `Width 1 0.6` in `OpenVrSessionTests`. Drei Placement-Tests
+setzen Pitch und Höhe jetzt selbst (hingen an Pitch 0 / Höhe 0). **Fund:** `OpenVrSessionTests.Placed()` prüfte fest
+die Handles 1 und 2; nach einem Reconnect sind es 3 und 4, `Turning_off_while_held…` war nur grün, weil 30° rechts bei
+Kopf-Yaw 30° die alte Lage traf. `Placed()` prüft jetzt die zwei jüngsten Handles; Session-Tests dreimal in Folge grün.
+
+**Befund im Gate (29.11.2026, Martin): Holo bei geringer Deckkraft in VR dunkel und deckend.** Holo-Deckkraft 6 % (damit
+man die Kisten sieht): am Desktop ein blasses Holo über dem Spiel, in der Brille eine fast schwarze, deckende Silhouette.
+Ursache: `PrintWindow` liefert das Fenster auf Schwarz vormultipliziert mit Alpha 255 (S14.0 G2); der Color-Key
+(`FramePixels.ApplyKey`) gibt nur Pixeln in der Hintergrundfarbe (±1) ihr Alpha zurück, alles andere bleibt deckend
+(ebenso Kisten mit `fillAlpha` 208 und Halos, dort kaum sichtbar). **Scratch-Test im Prozess** (gitignort, gelöscht):
+geschichtetes WPF-Fenster mit 50-%-weißem Rechteck, deckend rotem Rechteck und leerer Fläche, `PrintWindow
+PW_RENDERFULLCONTENT` in ein DIB, vorher gefüllt mit Schwarz A0, Weiß A255, Weiß A0 und Grau A128: **alle vier Bilder
+identisch** (0 von 36 686 Pixeln verschieden; 50 % Weiß → `FF808080`, leer → `FF000000`). `PrintWindow` überschreibt
+das Ziel und kann kein Alpha liefern; eine Doppelaufnahme (Schwarz/Weiß) scheidet aus. **Erste Entscheidung (Martin,
+ersetzt, s. u.):** für v0.9.0 Known issue (T14.6); der Backlog-Auslöser Pfad c gilt als **eingetreten**, wegen Alpha,
+nicht wegen Takt; Spike T14.7 nach dem Release.
+
+**Messung „Holo-Key“ (T14.5a-Vorschlag, Martin; Scratch, gelöscht):** zweiter Key auf der Strecke Hintergrund →
+`holoHullColor`, Alpha = t. Hull B mit Martins Plan, Settings und Holo-Cache (die Hull A hat kein Holo im Cache), 420 ×
+400, Wahrheit aus `RenderTargetBitmap` (echtes Alpha), PrintWindow-Bild = dieselben RGB mit A 255; Holo-Pixel = die, die
+sich zwischen 6 % und 30 % unterscheiden (≈ 16 200), Abstand Chebyshev, Regel ≤ 2:
+
+| Hintergrund | Look | Holo-Pixel erfasst (Ziel ≥ 90 %) | Fremdpixel darauf (Ziel < 1 %) |
+|---|---|---|---|
+| `#01141414` (Profil jetzt) | flat 6 % / 30 % | 81,9 % / 86,8 % | 3,9 % (103 von 2 619) |
+| | shaded 6 % / 30 % | 81,4 % / 86,9 % | 3,9 % |
+| `#4A141414` (Profil bei Gate-Start) | flat 6 % / 30 % | 81,4 % / 87,1 % | 4,0 % (105 von 2 611) |
+| | shaded 6 % / 30 % | 81,0 % / 87,1 % | 4,0 % |
+
+Beide Ziele gerissen. Die Fremdpixel sind Halos und Schatten (`#E0121212`, `#8C0B0B0B` …): bei fast schwarzem
+Hintergrund liegt jedes dunkle Grau nahe am Anfang der Strecke. Dazu stimmt das Alpha nicht: das Holo ist auch in
+„flat“ dunkler als `holoHullColor` (≈ 0,78, Licht der Szene), t unterschätzt das wahre Alpha um ≈ 20 % (Stichproben
+wahres A 129 → t-Alpha 101, A 210 → 176). **Folge (Martins Regel):** kein T14.5a.
+
+**Entscheidung (Martin, 29.11.2026), ersetzt die erste:** Das Holo-Alpha wird **vor Release und Merge** behoben, kein
+Known issue für v0.9.0. T14.7 wird vorgezogen und blockiert den Merge; Reihenfolge T14.5 Gate zu Ende (ohne Merge) →
+S14.7 → T14.7a → Merge `--no-ff` → T14.6.
+
+### [ ] T14.7 Echtes Alpha im VR-Bild: Pfad c (vorgezogen, Merge-Blocker)
+
+**Warum:** `PrintWindow` kann kein Alpha liefern (Befund T14.5): halbtransparente Inhalte (Holo bei geringer Deckkraft,
+Kisten, Halos) kommen in der Brille deckend auf Schwarz an; VR ist an dieser Stelle kein Spiegel (Invariante 1). Der
+Backlog-Auslöser Pfad c ist eingetreten, und Martin will es vor v0.9.0 behoben haben (29.11.2026).
+
+#### [ ] S14.7 Spike WGC (eine Session, Worktree, kein Prod-Code)
+
+Szene für jede Zahl: Hull B, Holo 6 %, Martins Plan (wie die Holo-Key-Messung T14.5).
+- **G1** Liefert `Windows.Graphics.Capture` für das `AllowsTransparency`-Fenster (D11) echtes Alpha? Pixelvergleich
+  gegen `RenderTargetBitmap` wie in der Holo-Key-Messung
+- **G2** Geht die WGC-Textur ohne CPU-Kopie als D3D11-Shared-Texture an `SetOverlayTexture`, und was kostet ein Frame
+  (Median/p95, über dem Spiel)?
+- **G3** TFM `net10.0-windows10.0.19041.0` (App und App.Tests) mit der WinRT-Projektion in CI: Windows **und Ubuntu**
+  (der Ubuntu-Job baut die App mit `EnableWindowsTargeting`, nur die App-Tests schalten sich ab, D12); ob ein eigenes
+  CsWinRT-Paket nötig ist (A3), D3D11-Interop eigenes COM oder Paket mit Begründung; Publish-Größe, Velopack-Delta,
+  minimale Windows-Version (Release-Notes T14.6)
+- **G4** Cursor (`IsCursorCaptureEnabled`) und Cloak-Pause des Scans (Opacity 0, D100) unter WGC
+- **G5** gelber Capture-Rahmen am Desktop (Invariante 1): ab welchem Build `IsBorderRequired = false` geht, ob
+  `GraphicsCaptureAccess.RequestAccessAsync(Borderless)` bei einer unpaketierten App still durchgeht; nur Fakten,
+  „Windows-11-Pflicht für VR“ oder „Rahmen unter Windows 10 dokumentiert“ entscheidet sich mit dem Befund; keine zwei
+  Feeds im Prod-Code (E2 der Freigabe T14.5 Teil 2)
+- **G6** Liefert der Frame-Pool Frames nur bei Änderung (`FrameArrived` im Ruhezustand = 0 über 60 s, Zahl wie der
+  Ruhezustand T14.2)? Dann ist WGC selbst das Dirty-Signal und `RenderSignal` (`Dispatcher.Hooks`, WPF-Interna) kann in
+  T14.7a mit fallen (E1 der Freigabe T14.5 Teil 2)
+
+- **G7** Freeze (Befund T14.5, Merge-Blocker, Martin): trennt CargoPlan die VR-Sitzung, pausiert VRto3D seinen Renderer
+  auch bei laufendem SC (`Unload = CargoPlan.App.exe` → `renderer paused`), die Brille friert ein. Fakten: woran VRto3D
+  CargoPlan als „App“ festmacht (Events im Log: 1306, 1702, 1703, 409), ob ein anderer Weg (App-Typ, Profil
+  `CargoPlan.App.exe_config.json`, Reihenfolge beim Trennen) das verhindert; nur Fakten mit Beleg, Entscheidung mit dem
+  Befund
+
+**Stopp-Regel:** liefert WGC kein Alpha (G1), Stopp mit Befund und dem nächsten Kandidaten; keine Umsetzung ohne Zahl.
+Das ist die einzige Stelle mit erneuter Rückfrage an Martin.
+
+**Akzeptanz:** jedes Gate mit Zahl bzw. Fakt und Quelle (A3); Empfehlung für T14.7a mit Gegenargument; kein Prod-Code.
+
+#### [ ] T14.7a Umsetzung: WGC-Feed (nach Freigabe des Spikes)
+
+- WGC-Feed ersetzt `PrintWindow`; Key, Rot/Blau-Tausch und Double-Buffer entfallen, wenn G2 hält; `RenderSignal`, wenn
+  G6 hält
+- Nachfolger-Test für jeden gestrichenen Test (Lehre Phase 8)
+- D131-Addendum: Pfad c ist die Entscheidung, Pfad b die Geschichte
+- Freeze (S14.7 G7): umsetzen, was der Spike-Befund trägt; sonst Known issue in T14.6 nach Martins Entscheidung
+
+**Akzeptanz / Gate:** Hull B mit Holo 6 % in der Brille = Desktop-Bild (Martin); G1-Frame-Zeit über dem Spiel
+(`t145.ps1 -G3`) und B6 aus T14.5 einmal wiederholen; danach Merge `feat/p14-vr` → `main` nach K1 der Freigabe T14.5
+(Draft-PR als CI-Auslöser, grün, lokal `--no-ff`, Martin pusht).
 
 ### [ ] T14.6 Release v0.9.0
 
@@ -761,11 +903,18 @@ Abnahme; danach Merge `feat/p14-vr` → `main` per `--no-ff` (Martin pusht).
   See-through: ESC-Menü öffnen, Maus bewegen, bis der Cursor im Overlay erscheint.“ (E3: Luma-Nutzer sehen den Monitor,
   Quest-Nutzer nicht)
 - Befund T14.3b (VRto3D): Known issue und Wiki-Satz im VRto3D-Abschnitt, etwa „Closing CargoPlan without a running
-  game leaves its last picture in the headset; VRto3D pauses its renderer.“; dazu das Recenter durch `auto_focus` und
-  ggf. das Profil, je nach Ergebnis aus T14.5
-- VR-Scan (Befund T14.2): Known issue „F3 in VR liest nur, was im gezoomten Desktop-Mirror im Scanbereich liegt“ und
-  ein Wiki-Satz (englisch, Text liefert Claude.ai): beim F3 auf Reward und Vertragstext schauen, dann liegt der Vertrag
-  vollständig im Scanbereich
+  game leaves its last picture in the headset; VRto3D pauses its renderer.“ – mit laufendem SC gilt das auch (T14.5
+  G5a), Text je nach Ergebnis von S14.7 G7 / T14.7a; dazu **T14.5 G5b: VRto3Ds `auto_focus` recentert ≈ 12 s nach dem
+  Connect auch die Sicht in SC** (Known issue + Wiki-Satz); Profilname prüfen: VRto3D sucht
+  `CargoPlan.App.exe_config.json` (T14.5), Auflage 4 nennt `SC-CargoPlan.exe_config.json`
+- VR-Scan (Befund T14.2, T14.5 G3: 0 von 7 mit Reward): Known issue „F3 in VR liest nur, was im gezoomten
+  Desktop-Mirror im Scanbereich liegt“ **mit Folge**: Zielnamen können abgeschnitten werden, eine Station wird dann zu
+  mehreren Stopps (Plan in VR prüfen oder am Desktop scannen); Wiki-Satz (englisch, Text liefert Claude.ai). Der Satz
+  „mit Blick auf Reward und Vertragstext liegt der Vertrag vollständig im Bereich“ hält nach T14.5 nicht
+- Takt über dem Spiel (T14.5 G1 +3,3 pp, E1): „VR feed costs about N % frame rate while the overlay changes“, N aus der
+  Wiederholung in T14.7a
+- Cursor (T14.5 G2): mit F1 (Interaktionsmodus) behält SC die Maus und zeigt seinen Kreis; bedienen über ESC und die
+  Maus am Desktop-Fenster (Ergänzung zum Cursor-Known-issue aus T14.2)
 - README, Release-Notes, OpenVR-NOTICE
 - README-Credits nennen OpenVR (Valve, BSD-3) neben Fleetyards/Motherlode: `openvr\LICENSE.txt` liegt im ZIP, aber kein
   Nutzer liest ein ZIP; die Credits sind die sichtbare Stelle (E3 der Freigabe T14.1)
@@ -791,7 +940,8 @@ Kein Plan, sondern Reaktion: wird erst zum Task, wenn der Anlass eintritt.
 - VR-Textur als D3D11-Textur per `SetOverlayTexture` (Pfad c, D131): spart Rot/Blau-Tausch, CPU-Kopie und den zweiten
   Overlay, hebt die Grenze von 4096 px. Gegen: ein D3D-Gerät, Interop mit WPF und deutlich mehr Code; bei den Zahlen
   aus S14.0 nicht nötig. **Auslöser:** ein Fenster > 4096 px oder Takt über dem Spiel stört im Gate T14.5 oder per
-  Nutzer-Report.
+  Nutzer-Report. → **Eingetreten (T14.5), wegen Alpha:** `PrintWindow` liefert kein Alpha → T14.7 (vorgezogen,
+  Merge-Blocker).
 - Owned Popups (Tooltip, Schiffsliste, Kontextmenü) per `PrintWindow` je Popup-HWND aufnehmen und an ihrer
   Bildschirmposition einkomponieren (T14.2, E2). Gegen: je Popup eine Aufnahme mehr, Lage und Z-Ordnung selbst
   nachbauen. **Auslöser:** VR-Nutzer vermissen Kisten-Tooltips oder die Schiffswahl am Aufzug.
@@ -800,7 +950,8 @@ Kein Plan, sondern Reaktion: wird erst zum Task, wenn der Anlass eintritt.
   halber Auflösung lesen (ähnlich viele Pixel wie der Ausschnitt am Monitor) und den Vertrag darin finden. Gegen: OCR
   auf dem ganzen Fenster, Zeit gegen die 1500-ms-Grenze (T10.1b), braucht ganze Mirror-Bilder als Testmaterial; ein
   Scan aus dem Compositor-Bild hilft nicht (Lage hängt ebenso an der Kopfhaltung). **Auslöser:** Scans ohne Reward trotz
-  Blick auf den Vertrag, oder < 8/10 im Gate T14.5.
+  Blick auf den Vertrag, oder < 8/10 im Gate T14.5. → **Eingetreten (T14.5: 0 von 7 mit Reward, abgeschnittene
+  Zielnamen)**; Entscheidung Martin: für v0.9.0 Known issue, bleibt hier bis zum nächsten Anlass.
 - VR-Feed: bei reiner Cursor-Bewegung nur den Cursor auf das letzte Bild neu zeichnen statt `PrintWindow` (T14.2, K3).
   Gegen: zweiter Pfad mit gemerktem Bild ohne Cursor; 15 Hz Aufnahme bei Maus über dem Fenster hat G3 in S14.0 bestanden.
   **Auslöser:** Takt über dem Spiel stört, während die Maus über dem Overlay steht (Gate T14.5 oder Nutzer-Report).

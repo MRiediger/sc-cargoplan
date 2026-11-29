@@ -262,11 +262,11 @@ public sealed record RoutesTimes(
 /// <param name="Opacity">0.1 to 1.</param>
 public sealed record VrSettings(
     bool Enabled = false,
-    double YawDegrees = 30,
-    double PitchDegrees = 0,
-    double DistanceMeters = 1.2,
-    double HeightMeters = 0,
-    double WidthMeters = 0.5,
+    double YawDegrees = 28,
+    double PitchDegrees = 1,
+    double DistanceMeters = 1.45,
+    double HeightMeters = 0.1,
+    double WidthMeters = 0.6,
     double Opacity = 1.0)
 {
     public const double MaxYawDegrees = 90;
@@ -285,7 +285,10 @@ public sealed record VrSettings(
 
     public const double MinOpacity = 0.1;
 
-    /// <summary>The spike's values (S14.0, D131): off, 30° right, level, 1.2 m away, at eye height, 0.5 m wide, opaque.</summary>
+    /// <summary>
+    /// Martin's values at the Luma in the game gate (T14.5, D131 addendum): off, 28° right, 1° up, 1.45 m away, 0.1 m
+    /// above eye height, 0.6 m wide, opaque. Before: the spike's 30 / 0 / 1.2 / 0 / 0.5 (S14.0).
+    /// </summary>
     public static VrSettings Default { get; } = new();
 }
 

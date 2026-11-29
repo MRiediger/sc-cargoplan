@@ -366,11 +366,11 @@ set to the nearest limit, with a notice (`"widthMeters": 9` → 3), and the rest
 | Key | What | Default | Range |
 |---|---|---|---|
 | `vr.enabled` | VR on at the start, after the overlay's first frame. The `toggleVr` hotkey and the settings window's "Show the overlay in VR" write it; VR that ends by itself (SteamVR closed or not running) leaves it as it is. | `false` | `true`, `false` |
-| `vr.yawDegrees` | How far the overlay hangs to the side, in degrees; **positive = right** of your view, negative left. | `30` | −90 to 90 |
-| `vr.pitchDegrees` | How far the overlay hangs up or down, in degrees; **positive = above** eye height, negative below. | `0` | −60 to 60 |
-| `vr.distanceMeters` | How far from your head, in metres. | `1.2` | 0.3 to 5 |
-| `vr.heightMeters` | Up from eye height, in metres; negative is down. | `0` | −1 to 1 |
-| `vr.widthMeters` | The overlay's width in the headset, in metres; its height follows the window. | `0.5` | 0.1 to 3 |
+| `vr.yawDegrees` | How far the overlay hangs to the side, in degrees; **positive = right** of your view, negative left. | `28` | −90 to 90 |
+| `vr.pitchDegrees` | How far the overlay hangs up or down, in degrees; **positive = above** eye height, negative below. | `1` | −60 to 60 |
+| `vr.distanceMeters` | How far from your head, in metres. | `1.45` | 0.3 to 5 |
+| `vr.heightMeters` | Up from eye height, in metres; negative is down. | `0.1` | −1 to 1 |
+| `vr.widthMeters` | The overlay's width in the headset, in metres; its height follows the window. | `0.6` | 0.1 to 3 |
 | `vr.opacity` | `1` is opaque. | `1` | 0.1 to 1 |
 
 The values apply when VR connects and on every recenter (`recenterVr`, and when SteamVR resets the seated position).

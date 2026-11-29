@@ -32,7 +32,7 @@ public class VrPlacementTests
     public void A_positive_user_yaw_puts_the_overlay_right_of_the_view(double userYaw, double x)
     {
         // Head at the origin looking down −Z: right is +X.
-        var t = VrPlacement.Place(Pose(0), VrOffset.Default with { YawDegrees = userYaw, DistanceMeters = 1.2 }).Transform;
+        var t = VrPlacement.Place(Pose(0), VrOffset.Default with { YawDegrees = userYaw, PitchDegrees = 0, DistanceMeters = 1.2, HeightMeters = 0 }).Transform;
 
         ((double)t.m3).Should().BeApproximately(x, Precision);
         ((double)t.m7).Should().BeApproximately(0, Precision);
@@ -43,7 +43,7 @@ public class VrPlacementTests
     public void The_overlay_faces_back_along_its_own_yaw()
     {
         // Pitch 0: the overlay's own yaw is the overlay yaw, so it faces the head.
-        var place = VrPlacement.Place(Pose(40), VrOffset.Default with { YawDegrees = 25 });
+        var place = VrPlacement.Place(Pose(40), VrOffset.Default with { YawDegrees = 25, PitchDegrees = 0 });
 
         VrPlacement.HeadYawDegrees(place.Transform).Should().BeApproximately(place.OverlayYawDegrees, Precision);
         place.OverlayYawDegrees.Should().BeApproximately(15, Precision);
@@ -52,7 +52,7 @@ public class VrPlacementTests
     [Fact]
     public void Height_and_the_head_position_are_added()
     {
-        var offset = VrOffset.Default with { YawDegrees = 0, DistanceMeters = 1.2, HeightMeters = 0.1 };
+        var offset = VrOffset.Default with { YawDegrees = 0, PitchDegrees = 0, DistanceMeters = 1.2, HeightMeters = 0.1 };
 
         var t = VrPlacement.Place(Pose(0, (0.1f, 1.5f, -0.2f)), offset).Transform;
 
@@ -92,10 +92,10 @@ public class VrPlacementTests
     }
 
     [Fact]
-    public void The_defaults_are_the_spike_values()
+    public void The_defaults_are_the_values_of_the_game_gate()
     {
-        // D131: off / 30 / 0 / 1.2 / 0 / 0.5 / 1.0; on and off is the session's, not the offset's.
-        VrOffset.Default.Should().Be(new VrOffset(30, 0, 1.2, 0, 0.5, 1.0));
+        // T14.5 (D131 addendum): 28 / 1 / 1.45 / 0.1 / 0.6 / 1.0; on and off is the session's, not the offset's.
+        VrOffset.Default.Should().Be(new VrOffset(28, 1, 1.45, 0.1, 0.6, 1.0));
     }
 
     [Fact]

@@ -14,7 +14,7 @@ public sealed class OpenVrSessionTests : IDisposable
     private static readonly string[] Connected =
     [
         "TryLoad", "Init VRApplication_Background", $"Create {A}", $"Create {B}", "HeadPose",
-        "Width 1 0.5", "Alpha 1 1", "Transform 1", "Width 2 0.5", "Alpha 2 1", "Transform 2",
+        "Width 1 0.6", "Alpha 1 1", "Transform 1", "Width 2 0.6", "Alpha 2 1", "Transform 2",
     ];
 
     private static readonly string[] Down = ["Destroy 1", "Destroy 2", "Shutdown"];
@@ -578,7 +578,7 @@ public sealed class OpenVrSessionTests : IDisposable
 
         WaitFor(() => Placed(VrPlacement.Place(head, VrOffset.Default).Transform));
         Thread.Sleep(10 * (int)OpenVrSession.PollInterval.TotalMilliseconds);
-        _vr.Calls.Skip(calls).Should().Equal("HeadPose", "Width 1 0.5", "Alpha 1 1", "Transform 1", "Width 2 0.5", "Alpha 2 1", "Transform 2");
+        _vr.Calls.Skip(calls).Should().Equal("HeadPose", "Width 1 0.6", "Alpha 1 1", "Transform 1", "Width 2 0.6", "Alpha 2 1", "Transform 2");
     }
 
     [Fact]
@@ -595,9 +595,13 @@ public sealed class OpenVrSessionTests : IDisposable
         WaitFor(() => TestLog.Text().Contains("width=0.73 m", StringComparison.Ordinal));
     }
 
-    private bool Placed(HmdMatrix34_t expected) =>
-        _vr.Transforms.TryGetValue(1, out var a) && VrPoses.Near(a, expected)
-        && _vr.Transforms.TryGetValue(2, out var b) && VrPoses.Near(b, expected);
+    // The two newest overlays are the live ones: a reconnect makes new handles (3 and 4), and 1 and 2 keep their last
+    // transform (T14.5: checking 1 and 2 passed a reconnect only while 30° right of a head at 30° matched the old hold).
+    private bool Placed(HmdMatrix34_t expected)
+    {
+        ulong[] live = [.. _vr.Transforms.Keys.OrderDescending().Take(2)];
+        return live.Length == 2 && live.All(handle => VrPoses.Near(_vr.Transforms[handle], expected));
+    }
 
     private void Connect()
     {

@@ -17,7 +17,7 @@ Belege aus `evidence\` sind nach der Abnahme verloren gegangen, es zählt der Be
 ## 1. Zielbild
 
 Der Hauler sitzt in VR am Frachtaufzug und sieht den Ladeplan als flaches Fenster rechts neben dem Blick (Default 30°,
-1,2 m, 0,5 m breit). Wo er ihn haben will, legt er per Taste fest: Place-Taste halten, hinschauen, loslassen; Recenter
+1,2 m, 0,5 m breit; seit dem Gate T14.5 28°, 1,45 m, 0,6 m breit, 1° hoch, 0,1 m über Augenhöhe). Wo er ihn haben will, legt er per Taste fest: Place-Taste halten, hinschauen, loslassen; Recenter
 auf Numpad 5 holt ihn dorthin zurück (T14.3b). Die Lage gilt relativ zu seinem Kopf, nicht zum Ursprung des Raums. Bedient wird am Desktop-Fenster: ESC-Menü in SC, die Maus
 auf dem gespiegelten Fenster, der Cursor ist im VR-Bild zu sehen.
 

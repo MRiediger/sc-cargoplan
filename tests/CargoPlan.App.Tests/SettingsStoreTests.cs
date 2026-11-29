@@ -1299,9 +1299,10 @@ public sealed class SettingsStoreTests : IDisposable
     // vr (T14.3a, D131): optional, written only once set.
 
     [Fact]
-    public void The_vr_defaults_are_the_spike_values()
+    public void The_vr_defaults_are_the_values_of_the_game_gate()
     {
-        VrSettings.Default.Should().Be(new VrSettings(false, 30, 0, 1.2, 0, 0.5, 1.0));
+        // T14.5 (Martin at the Luma): 28° right, 1° up, 1.45 m away, 0.1 m above eye height, 0.6 m wide, opaque.
+        VrSettings.Default.Should().Be(new VrSettings(false, 28, 1, 1.45, 0.1, 0.6, 1.0));
         AppSettings.Default.Vr.Should().BeNull();
         AppSettings.Default.EffectiveVr.Should().Be(VrSettings.Default);
     }
