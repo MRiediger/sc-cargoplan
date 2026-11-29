@@ -101,6 +101,43 @@ internal sealed class VrOverlayHost(IOpenVr vr)
         return flips;
     }
 
+    /// <summary>S14.7 spike: one overlay (single) or flip at once after the call (double); returns the error.</summary>
+    public EVROverlayError UploadTexture(nint texture, bool single, bool premultiplied)
+    {
+        if (!_flagsSet)
+        {
+            _flagsSet = true;
+            foreach (var handle in (ulong[])[_back, _front])
+            {
+                Check("SetOverlayFlag(IsPremultiplied)", vr.SetFlag(handle, VROverlayFlags.IsPremultiplied, premultiplied));
+            }
+        }
+
+        var error = vr.SetTexture(_back, texture);
+        Check("SetOverlayTexture", error);
+        if (error != EVROverlayError.None)
+        {
+            return error;
+        }
+
+        if (single)
+        {
+            if (!_frontShown)
+            {
+                Check("ShowOverlay", vr.Show(_back));
+                _frontShown = true;
+            }
+
+            return error;
+        }
+
+        _loading = true;
+        Flip();
+        return error;
+    }
+
+    private bool _flagsSet;
+
     public void Destroy()
     {
         foreach (var handle in (ulong[])[_back, _front])
@@ -111,7 +148,7 @@ internal sealed class VrOverlayHost(IOpenVr vr)
             }
         }
 
-        (_back, _front, _frontShown, _loading) = (0, 0, false, false);
+        (_back, _front, _frontShown, _loading, _flagsSet) = (0, 0, false, false, false);
     }
 
     // The new one first, then the old one away: the headset is never without a picture.

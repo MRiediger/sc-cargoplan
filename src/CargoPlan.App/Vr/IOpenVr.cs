@@ -32,6 +32,12 @@ internal interface IOpenVr
 
     EVROverlayError Show(ulong handle);
 
+    /// <summary>S14.7 spike: an ID3D11Texture2D* as the overlay's texture.</summary>
+    EVROverlayError SetTexture(ulong handle, nint texture) => EVROverlayError.None;
+
+    /// <summary>S14.7 spike.</summary>
+    EVROverlayError SetFlag(ulong handle, VROverlayFlags flag, bool on) => EVROverlayError.None;
+
     EVROverlayError Hide(ulong handle);
 
     /// <summary>The next event on the system's queue (Quit and the like), or null when it is empty.</summary>
@@ -110,6 +116,14 @@ internal sealed class OpenVrApi : IOpenVr
     }
 
     public EVROverlayError Show(ulong handle) => OpenVR.Overlay.ShowOverlay(handle);
+
+    public EVROverlayError SetTexture(ulong handle, nint texture)
+    {
+        var t = new Texture_t { handle = texture, eType = ETextureType.DirectX, eColorSpace = EColorSpace.Auto };
+        return OpenVR.Overlay.SetOverlayTexture(handle, ref t);
+    }
+
+    public EVROverlayError SetFlag(ulong handle, VROverlayFlags flag, bool on) => OpenVR.Overlay.SetOverlayFlag(handle, flag, on);
 
     public EVROverlayError Hide(ulong handle) => OpenVR.Overlay.HideOverlay(handle);
 

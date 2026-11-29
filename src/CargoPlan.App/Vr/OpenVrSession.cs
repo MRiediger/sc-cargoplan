@@ -51,8 +51,14 @@ internal enum VrWish
 /// The offset of a place mode's release (T14.3b), called on the VR thread; must queue like <paramref name="report"/>. Not a
 /// <see cref="VrReport"/>: its null notice would clear the line (A13).
 /// </param>
-internal sealed class OpenVrSession(IOpenVr vr, Action<VrReport> report, VrOffset offset, VrFeed? feed = null, Action<VrOffset>? placed = null) : IDisposable
+internal sealed class OpenVrSession(IOpenVr vr, Action<VrReport> report, VrOffset offset, VrFeed? feed = null, Action<VrOffset>? placed = null, Func<Spike.WgcVrFeed>? wgc = null) : IDisposable
 {
+    private Spike.WgcVrFeed? _wgc;
+
+    /// <summary>S14.7 spike G7 variant (c): VR off destroys the overlays but keeps the OpenVR connection.</summary>
+    private static readonly bool KeepConnection = Environment.GetEnvironmentVariable("CARGOPLAN_S147_KEEP") == "1";
+
+
     public const string LogContext = "VR";
     public const string ThreadName = "CargoPlan VR";
 
@@ -248,6 +254,13 @@ internal sealed class OpenVrSession(IOpenVr vr, Action<VrReport> report, VrOffse
     {
         // A change made while off counts from this connect.
         TakeRequested();
+        if (_initialized)
+        {
+            AppLog.Write(LogContext, "S14.7 keep: still initialized, overlays only");
+            Overlays();
+            return;
+        }
+
         if (!vr.TryLoad())
         {
             AppLog.Write(LogContext, $"{OpenVrApi.LibraryFile} doesn't load");
@@ -265,6 +278,11 @@ internal sealed class OpenVrSession(IOpenVr vr, Action<VrReport> report, VrOffse
         }
 
         _initialized = true;
+        Overlays();
+    }
+
+    private void Overlays()
+    {
         var created = _host.Create();
         if (created != EVROverlayError.None)
         {
@@ -278,6 +296,7 @@ internal sealed class OpenVrSession(IOpenVr vr, Action<VrReport> report, VrOffse
         (_connected, _toldTooLarge, _placing) = (true, false, false);
         report(new VrReport(true, null));
         feed?.Start();
+        _wgc = wgc?.Invoke();
     }
 
     /// <summary>The head's yaw of now becomes the reference, the offset applies (D131); the log names why (T14.3b).</summary>
@@ -375,6 +394,12 @@ internal sealed class OpenVrSession(IOpenVr vr, Action<VrReport> report, VrOffse
             Follow();
         }
 
+        if (_wgc is not null)
+        {
+            _wgc.Pump(_host);
+            return;
+        }
+
         if (feed is null)
         {
             _host.Poll();
@@ -408,15 +433,23 @@ internal sealed class OpenVrSession(IOpenVr vr, Action<VrReport> report, VrOffse
             vr.AcknowledgeQuit();
         }
 
-        ShutDown();
-        AppLog.Write(LogContext, Invariant($"{(quit ? "VREvent_Quit acknowledged and shut down" : "turned off")} in {watch.Elapsed.TotalMilliseconds:F1} ms"));
+        ShutDown(keep: !quit && KeepConnection);
+        AppLog.Write(LogContext, Invariant($"{(quit ? "VREvent_Quit acknowledged and shut down" : !quit && KeepConnection ? "turned off (S14.7 keep: connection stays)" : "turned off")} in {watch.Elapsed.TotalMilliseconds:F1} ms"));
         report(new VrReport(false, quit ? ClosedText : null));
     }
 
-    private void ShutDown()
+    private void ShutDown(bool keep = false)
     {
         feed?.Stop();
+        _wgc?.Dispose();
+        _wgc = null;
         _host.Destroy();
+        if (keep)
+        {
+            (_connected, _placing) = (false, false);
+            return;
+        }
+
         vr.Shutdown();
         (_initialized, _connected, _placing) = (false, false, false);
     }

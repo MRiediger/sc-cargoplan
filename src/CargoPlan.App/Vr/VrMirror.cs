@@ -24,6 +24,14 @@ internal sealed class VrMirror(Window window, VrOffset offset, Action<VrReport> 
         if (_session is null)
         {
             var hwnd = new WindowInteropHelper(window).Handle;
+            if (Spike.WgcVrFeed.Wanted)
+            {
+                AppLog.Write(OpenVrSession.LogContext, $"S14.7 spike: WGC feed ({Spike.WgcVrFeed.Describe()})");
+                _session = new OpenVrSession(new OpenVrApi(), report, _offset, null, placed, () => new Spike.WgcVrFeed(hwnd));
+                _session.Start();
+                return;
+            }
+
             var capture = new WindowCapture(hwnd);
             var feed = _feed = new VrFeed(
                 () => WindowCapture.CursorOver(hwnd), capture.Capture, capture.Release, pause, line => AppLog.Write(OpenVrSession.LogContext, line));
@@ -31,8 +39,8 @@ internal sealed class VrMirror(Window window, VrOffset offset, Action<VrReport> 
             _signal = new RenderSignal(window.Dispatcher, () => feed.MarkDirty(VrFrameStyle.Of(window)));
         }
 
-        _feed!.MarkDirty(VrFrameStyle.Of(window));
-        _signal!.Attach();
+        _feed?.MarkDirty(VrFrameStyle.Of(window));
+        _signal?.Attach();
         _session.Start();
     }
 

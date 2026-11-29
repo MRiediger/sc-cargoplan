@@ -960,6 +960,34 @@ public partial class App : Application
         }
 
         parts.Overlay.ContentRendered += TurnOn;
+
+        // S14.7 spike G7: CARGOPLAN_S147_CYCLE = seconds on,off,on,... after the first VR on, then the app ends.
+        if (Environment.GetEnvironmentVariable("CARGOPLAN_S147_CYCLE") is { Length: > 0 } cycle)
+        {
+            var steps = new Queue<int>(cycle.Split(',').Select(int.Parse));
+            var timer = new System.Windows.Threading.DispatcherTimer();
+            void Next()
+            {
+                if (steps.Count == 0)
+                {
+                    AppLog.Write(Vr.OpenVrSession.LogContext, "S14.7 cycle: app exit");
+                    Shutdown();
+                    return;
+                }
+
+                timer.Interval = TimeSpan.FromSeconds(steps.Dequeue());
+                timer.Start();
+            }
+
+            timer.Tick += (_, _) =>
+            {
+                timer.Stop();
+                viewModel.IsVrOn = !viewModel.IsVrOn;
+                AppLog.Write(Vr.OpenVrSession.LogContext, $"S14.7 cycle: VR {(viewModel.IsVrOn ? "on" : "off")}");
+                Next();
+            };
+            Next();
+        }
     }
 
     /// <summary>
