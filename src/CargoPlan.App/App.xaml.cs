@@ -180,6 +180,7 @@ public partial class App : Application
         }
 
         ComposeVr(parts);
+        Vr.Spike.WgcProbe.Attach(parts.Overlay, parts.Session);
 
         ShowWindows(parts, options);
     }
