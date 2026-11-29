@@ -25,11 +25,13 @@ public partial class SettingsWindow : Window
     private readonly UpdateSettingsViewModel _updates;
     private readonly UpdateSettingsViewModel _shipData;
     private readonly RoutesSettingsViewModel _routes;
+    private readonly VrSettingsViewModel _vr;
 
     /// <param name="hotkeys">The Hotkeys section's own data context: hotkeys are no part of the look (D35).</param>
     /// <param name="updates">The Updates section's own data context (T11.2): no part of the look either.</param>
     /// <param name="shipData">The Ship data section's own data context (T12.3), the same kind as <paramref name="updates"/>.</param>
     /// <param name="routes">The Plan tab section's own data context (T13.3).</param>
+    /// <param name="vr">The VR section's own data context (T14.4); its hotkey rows take <paramref name="hotkeys"/>.</param>
     /// <param name="theme">The tool windows' mode (D36); the overlay switches it later through <see cref="ToolWindowThemer"/>.</param>
     /// <param name="owner">Must already be shown: Owner rejects a window that was never shown.</param>
     public SettingsWindow(
@@ -38,6 +40,7 @@ public partial class SettingsWindow : Window
         UpdateSettingsViewModel updates,
         UpdateSettingsViewModel shipData,
         RoutesSettingsViewModel routes,
+        VrSettingsViewModel vr,
         OverlayViewModel overlay,
         ToolWindowTheme theme,
         Window owner)
@@ -51,7 +54,10 @@ public partial class SettingsWindow : Window
         _updates = updates;
         _shipData = shipData;
         _routes = routes;
+        _vr = vr;
         HotkeysSection.DataContext = hotkeys;
+        VrSection.DataContext = vr;
+        VrHotkeysPanel.DataContext = hotkeys;
         UpdatesSection.DataContext = updates;
         ShipDataSection.DataContext = shipData;
         RoutesSection.DataContext = routes;
@@ -74,6 +80,7 @@ public partial class SettingsWindow : Window
         _updates.Detach();
         _shipData.Detach();
         _routes.Detach();
+        _vr.Detach();
         base.OnClosed(e);
     }
 

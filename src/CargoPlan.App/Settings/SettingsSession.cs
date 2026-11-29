@@ -270,14 +270,18 @@ public sealed class SettingsSession
         RoutesChanged?.Invoke(this, routes);
     }
 
+    /// <summary>Raised after a VR change: the settings window's VR section and the mirror follow it (T14.4).</summary>
+    public event EventHandler<VrSettings>? VrChanged;
+
     /// <summary>
-    /// The VR toggle (vr.enabled) and the place mode's release (yaw, pitch) (T14.3b): saved after <see cref="Debounce"/>
-    /// like every change (D30). The first change writes <c>vr</c> into the file (T14.3a: not before). Applying it is the
-    /// caller's: the toggle is the view model's wish, the place the session's.
+    /// The VR toggle (vr.enabled), the place mode's release (yaw, pitch) (T14.3b) and the settings window's VR section
+    /// (T14.4): saved after <see cref="Debounce"/> like every change (D30). The first change writes <c>vr</c> into the file
+    /// (T14.3a: not before); the values in force again are no change, so a reset with nothing set writes no <c>vr</c>.
+    /// Applying it is the listeners' of <see cref="VrChanged"/> and the caller's: the toggle is the view model's wish.
     /// </summary>
     public void ChangeVr(VrSettings vr)
     {
-        if (vr == Current.Vr)
+        if (vr == Current.EffectiveVr)
         {
             return;
         }
@@ -285,6 +289,7 @@ public sealed class SettingsSession
         Current = Current with { Vr = vr };
         _timer.Stop();
         _timer.Start();
+        VrChanged?.Invoke(this, vr);
     }
 
     private void ChangeShipData(UpdateSettings shipData)

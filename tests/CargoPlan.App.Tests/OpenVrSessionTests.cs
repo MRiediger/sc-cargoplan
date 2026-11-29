@@ -508,6 +508,93 @@ public sealed class OpenVrSessionTests : IDisposable
         _vr.Calls.Skip(calls).Count(c => c == "HeadPose").Should().Be(1);
     }
 
+    // T14.4: the settings window's changes apply at once (Configure), from the reference of the last recenter.
+
+    [Fact]
+    public void A_change_while_connected_sets_width_and_alpha_and_places_from_the_reference_with_the_head_of_now()
+    {
+        _vr.Head = VrPoses.Pose(10);
+        Connect();
+        var now = VrPoses.Pose(-40, at: (0.1f, 0.2f, 0f));
+        _vr.Head = now;
+        var offset = VrOffset.Default with { YawDegrees = -20, DistanceMeters = 2, WidthMeters = 0.8, Opacity = 0.5 };
+
+        _session.Configure(offset);
+
+        // The reference stays the connect's (no recenter); the position is the head's of now, as on a release (T14.3b).
+        var expected = VrPlacement.Place(VrPlacement.HeadYawDegrees(VrPoses.Pose(10)), (0.1, 0.2, 0), offset).Transform;
+        WaitFor(() => Placed(expected));
+        _vr.Calls.Skip(Connected.Length).Should().Contain(["Width 1 0.8", "Alpha 1 0.5", "Width 2 0.8", "Alpha 2 0.5"]);
+        _placed.Should().BeEmpty("a change from the window is stored by the window");
+    }
+
+    [Fact]
+    public void A_change_while_held_moves_the_hold_with_the_new_distance()
+    {
+        Connect();
+        _session.BeginPlace();
+        var head = VrPoses.Pose(15, pitch: 5);
+        _vr.Head = head;
+        var offset = VrOffset.Default with { DistanceMeters = 2.5, HeightMeters = 0.2 };
+
+        _session.Configure(offset);
+
+        WaitFor(() => Placed(VrPlacement.Hold(head, offset).Transform));
+        _session.EndPlace();
+        WaitFor(() => !_placed.IsEmpty);
+        _placed.Single().DistanceMeters.Should().Be(2.5, "the release keeps the window's distance");
+    }
+
+    [Fact]
+    public void A_change_while_off_starts_no_thread_and_the_next_connect_uses_it()
+    {
+        var offset = VrOffset.Default with { WidthMeters = 0.8, Opacity = 0.5 };
+
+        _session.Configure(offset);
+
+        _session.IsRunning.Should().BeFalse();
+        _vr.Calls.Should().BeEmpty();
+
+        var head = VrPoses.Pose(20);
+        _vr.Head = head;
+        Connect();
+        _vr.Calls.Take(Connected.Length).Should().Equal(
+            "TryLoad", "Init VRApplication_Background", $"Create {A}", $"Create {B}", "HeadPose",
+            "Width 1 0.8", "Alpha 1 0.5", "Transform 1", "Width 2 0.8", "Alpha 2 0.5", "Transform 2");
+        Placed(VrPlacement.Place(head, offset).Transform).Should().BeTrue();
+    }
+
+    [Fact]
+    public void The_same_offset_again_does_nothing()
+    {
+        // A release's offset comes back from the settings through VrChanged: no second placement.
+        Connect();
+        var calls = _vr.Calls.Count;
+        var head = VrPoses.Pose(-25);
+        _vr.Head = head;
+
+        _session.Configure(VrOffset.Default);
+        _session.Recenter();
+
+        WaitFor(() => Placed(VrPlacement.Place(head, VrOffset.Default).Transform));
+        Thread.Sleep(10 * (int)OpenVrSession.PollInterval.TotalMilliseconds);
+        _vr.Calls.Skip(calls).Should().Equal("HeadPose", "Width 1 0.5", "Alpha 1 1", "Transform 1", "Width 2 0.5", "Alpha 2 1", "Transform 2");
+    }
+
+    [Fact]
+    public void The_newest_change_wins_and_its_line_reaches_the_log()
+    {
+        // E1 of the T14.4 approval: every step of a drag applies, the log keeps at most one line a second, the last one.
+        Connect();
+
+        _session.Configure(VrOffset.Default with { WidthMeters = 0.71 });
+        _session.Configure(VrOffset.Default with { WidthMeters = 0.72 });
+        _session.Configure(VrOffset.Default with { WidthMeters = 0.73 });
+
+        WaitFor(() => _vr.Calls.Contains("Width 2 0.73"));
+        WaitFor(() => TestLog.Text().Contains("width=0.73 m", StringComparison.Ordinal));
+    }
+
     private bool Placed(HmdMatrix34_t expected) =>
         _vr.Transforms.TryGetValue(1, out var a) && VrPoses.Near(a, expected)
         && _vr.Transforms.TryGetValue(2, out var b) && VrPoses.Near(b, expected);

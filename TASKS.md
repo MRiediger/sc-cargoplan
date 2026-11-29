@@ -638,6 +638,66 @@ Fenster ein.
 Modifier und lehnt andere Tasten ohne Modifier ab (außer F-Tasten); VR aus → Abschnitt zeigt keinen Fehler; Look
 gehört Martin (Taste-Gate).
 
+**Präzisierung in der Planphase, ratifiziert durch Freigabe (29.11.2026, Punkte 1–7, Antworten 1–3, E1; D131-Addendum T14.4):**
+1. `SettingsSession.VrChanged` wie `RoutesChanged`; `ChangeVr` vergleicht mit `EffectiveVr`, die geltenden Werte sind
+   keine Änderung (ein Reset ohne `vr` in der Datei schreibt keins, T14.3a Punkt 1).
+2. `OpenVrSession.Configure` (`VrWish.Configure`, der neueste wartende Offset gewinnt): verbunden Breite, Alpha und
+   Lage aus dem **Referenz-Yaw** und der Kopfposition von jetzt (wie das Loslassen, T14.3b Punkt 10; kein Recenter);
+   beim Halten nur der Offset (das Folgen nimmt Abstand und Höhe); getrennt gemerkt für den nächsten Connect, ohne
+   Thread (Invariante 3); gleicher Offset = nichts.
+3. `VrMirror.Configure` reicht durch, vor dem ersten `On` nur gemerkt; `ComposeVr` hängt an `VrChanged`.
+4. `VrSettingsViewModel` (WPF-frei, Muster `RoutesSettingsViewModel`): folgt der Session; ein Slider schreibt nur seinen
+   Wert gerundet (1°, 0,01 m, Prozent), die übrigen wie gehalten (ein platzierter Yaw 17,55° bleibt); Schalter =
+   `IsVrOn` über `ToggleVrCommand` (wie die Taste); „Place in 3 s“ = asynchroner Befehl, nur bei `IsVrOn`, einer zur Zeit.
+5. Drei Editoren in `HotkeysViewModel` (`All`, Konfliktprüfung in beide Richtungen), Labels mit „VR“, Hinweis
+   „Numpad keys need NumLock on; Numpad 5 works either way.“
+6. Abschnitt „VR“ nach „Plan tab“, vor „Updates“; Schritte 1°, 0,05 m, 5 %; `Func<VrSettingsViewModel>` durch
+   `OverlayWindow` bis `App`.
+7. Doku: `settings-format.md`, D131-Addendum T14.4, Design §3, CLAUDE.md-Zeile VR, dieser Task.
+- **Antwort 1:** Place in 3 s: das Overlay folgt dem Kopf ab dem Klick (`BeginPlace`), nach 3 s `EndPlace`, immer
+  (`finally`: VR aus oder Fenster zu mitten im Countdown); das folgende Overlay ist das einzige Feedback in der Brille.
+- **Antwort 2:** die drei VR-Hotkeys als Zeilen im Abschnitt „VR“ (`VrHotkeysPanel`, DataContext `HotkeysViewModel`),
+  kein Verweis im Abschnitt „Hotkeys“.
+- **Antwort 3:** **Reset to defaults** (D30, Pflicht je Abschnitt): Yaw, Pitch, Abstand, Höhe, Breite, Deckkraft auf die
+  Defaults, An/Aus und Hotkeys bleiben (Muster D63-Addendum), über `ChangeVr`, also live.
+- **E1:** Configure wendet jede Raste an, loggt höchstens eine Zeile je Sekunde, die neueste (`ThrottledLine`); Recenter
+  und Place loggen weiter jede Anwendung.
+
+**Befund bei der Umsetzung:** `Every_action_has_its_label` (HotkeysViewModelTests) erwartete `All` mit 8 Editoren;
+erweitert auf 11 (Nachfolger ist derselbe Test). A3 Slider: ein Slider mit `IsSnapToTickEnabled` rastet nur, was der
+Spieler bewegt, nicht einen Wert aus der Bindung (Test `A_snapping_slider_keeps_a_placed_value_and_writes_nothing_back`,
+17,55° bleibt beim Öffnen). A13: kein neuer Schreiber von `NoticeSource.Vr`.
+
+**Tests (erst rot: CS0246 `VrSettingsViewModel`, `ThrottledLine`):** `VrSettingsViewModelTests` (neu, 12: Werte beim
+Öffnen, Bereiche, Rundung je Slider, Schlüssel, Session-Änderung ohne Rückschreiben, Reset, Schalter folgt `IsVrOn`,
+Place nicht ohne VR, Countdown Begin/3/2/1/End, Release bei VR aus und geschlossenem Fenster, Detach, Slider-Raste),
+`ThrottledLineTests` (neu, 4), `OpenVrSessionTests` +5 (verbunden, beim Halten, getrennt vor dem Connect, gleicher
+Offset, neuester gewinnt mit Logzeile), `HotkeysViewModelTests` +4 Tests mit 7 Fällen (Datei, Num5 mit `VK_NUMPAD5` und `VK_CLEAR` je
+VR-Editor, L abgelehnt / F5 angenommen, Konflikt beide Richtungen, `VK_CLEAR` im Konflikt), `SettingsSessionTests` +2
+(`VrChanged` einmal, Defaults ohne `vr` schreiben keins), `SettingsWindowXamlTests` +1. Fünf Läufe in Folge grün
+(Session, ViewModel, Throttle). Mutationen je einmal rot: gleicher Offset nicht übersprungen (1), Release nur bei VR an
+(1), `ChangeVr` gegen `Vr` statt `EffectiveVr` (1), `VrChanged` mit falschem Wert (1), Drossel aus (2), VR-Editoren
+nicht in `All` (6). `dotnet format` sauber.
+
+**Eigene Läufe (29.11.2026, Debug, je Lauf eigener `--data-dir`, SteamVR ohne Brille, Fenster per UI Automation, Tasten
+per `keybd_event`):**
+
+| Lauf | Ergebnis |
+|---|---|
+| Werte live | Breite 0,8 → „configured: … width=0.80 m“ sofort; Yaw-Zug 10→30 in 21 Schritten → 3 Zeilen in 3 s (28,2 / 29,2 / 30,2 s, die letzte mit Yaw 30 und Deckkraft 0,70); Abstand 2,5 nach Aus/An → „configured … distance=2.50 m“ mit dem platzierten Yaw/Pitch |
+| Place in 3 s | Button „Placing… 2“ während des Countdowns, „place: held“ 31,36 s → „released“ 34,40 s (3,0 s), danach wieder „Place in 3 s“ und aktiv |
+| Schalter | aus → „turned off“, Place-Button inaktiv; an → verbunden in 43,7 ms |
+| Neustart | Slider zeigen 0,003° / −22,8° / 2,5 m / 0 / 0,8 m / 70 %, `enabled: true` |
+| Reset | Slider 30 / 0 / 1,2 / 0 / 0,5 / 100, Datei `enabled: true`, `recenterVr: "Num5"` bleibt |
+| ohne `vr` | Schalter aus, Place inaktiv, kein Fehlertext; Reset → kein `vr` in der Datei, keine VR-Logzeile |
+| Hotkey-Aufnahme | VR on/off + L → „Refused: it needs Ctrl, Alt or Win unless it is an F key or on the numpad …“; + `VK_NUMPAD5` → Num5; Recenter + `VK_CLEAR` → „Num5 is already used for VR on / off.“; + F5 → F5; Place + `VK_NUMPAD0` → Num0; Datei `toggleVr` Num5, `recenterVr` F5, `placeVr` Num0 |
+
+Zwei frühe Läufe zeigten Defaults statt der Werte: das Binary stammte aus der letzten Mutation (`VrChanged` mit
+`VrSettings.Default`), nach dem Zurückkopieren nicht neu gebaut; mit frischem Build in drei Läufen nicht mehr.
+
+**Gate (Martin):** Look des Abschnitts (Taste-Gate); in der Brille: Breite, Abstand, Yaw, Pitch, Höhe, Deckkraft per
+Slider wirken sofort; Place in 3 s; Neustart behält die Werte.
+
 ### [ ] T14.5 Gate im Spiel (Martin)
 
 **Warum:** Erst im Spiel zeigt sich, ob der VR-Modus am Aufzug trägt und die Desktop-Bedienung nichts verloren hat; erst

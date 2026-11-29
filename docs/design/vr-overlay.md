@@ -100,7 +100,12 @@ Core bleibt frei von VR (Kernregel); die Transform-Mathematik liegt in der App, 
    bleibt, wo es gehalten wurde), Offset in der Sitzung behalten und per `ChangeVr` speichern.
 3. Ein Recenter oder Reset während des Haltens verschiebt nur die Referenz; ein Disconnect beendet den Modus ohne
    Speichern; Loslassen ohne Drücken tut nichts.
-4. T14.4: der Button „Place in 3 s“ (Countdown, dann die Logik von Schritt 2 mit der Pose am Ende).
+4. T14.4: der Button „Place in 3 s“ im Settings-Fenster: Schritt 1 beim Klick (das Overlay folgt dem Kopf, das einzige
+   Zeichen in der Brille, das Settings-Fenster wird nicht gespiegelt), nach 3 s Schritt 2 mit der Pose am Ende.
+
+**Settings-Fenster (T14.4):** jede Änderung im Abschnitt „VR“ wirkt sofort: `SettingsSession.VrChanged` → `VrMirror.Configure`
+→ Wunsch an den VR-Thread; verbunden setzt er Breite, Alpha und die Lage aus dem Referenz-Yaw und der Kopfposition von
+jetzt (kein Recenter), beim Halten nur den Offset; getrennt merkt er ihn für den nächsten Connect.
 
 **`VREvent_SeatedZeroPoseReset`:** Recenter mit der neuen Pose. Grund: unter VRto3D steht der Kopf nach dem Connect auf
 y = 1,5 m, 13–18 s später kommt der Reset und setzt ihn auf (0, 0, 0), Yaw 0. `StandingZeroPoseReset` nur ins Log.

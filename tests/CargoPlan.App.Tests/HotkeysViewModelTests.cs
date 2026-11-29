@@ -10,6 +10,10 @@ public sealed class HotkeysViewModelTests
     private const uint VK_H = 0x48;
     private const uint VK_F12 = 0x7B;
     private const uint VK_F3 = 0x72;
+    private const uint VK_CLEAR = 0x0C;
+    private const uint VK_NUMPAD0 = 0x60;
+    private const uint VK_NUMPAD5 = 0x65;
+    private const uint VK_F5 = 0x74;
     private const HotkeyModifiers CtrlAlt = HotkeyModifiers.Control | HotkeyModifiers.Alt;
 
     private readonly List<string> _calls = [];
@@ -243,8 +247,15 @@ public sealed class HotkeysViewModelTests
         viewModel.Redo.Label.Should().Be("Redo");
         viewModel.ResetView.Action.Should().Be(HotkeyAction.ResetView);
         viewModel.ResetView.Label.Should().Be("Reset view");
+        viewModel.ToggleVr.Action.Should().Be(HotkeyAction.ToggleVr);
+        viewModel.ToggleVr.Label.Should().Be("VR on / off");
+        viewModel.RecenterVr.Action.Should().Be(HotkeyAction.RecenterVr);
+        viewModel.RecenterVr.Label.Should().Be("Recenter in VR");
+        viewModel.PlaceVr.Action.Should().Be(HotkeyAction.PlaceVr);
+        viewModel.PlaceVr.Label.Should().Be("Place in VR (hold)");
         viewModel.All.Should().Equal(
-            viewModel.Lock, viewModel.Overlay, viewModel.Scan, viewModel.Replan, viewModel.Discard, viewModel.Undo, viewModel.Redo, viewModel.ResetView);
+            viewModel.Lock, viewModel.Overlay, viewModel.Scan, viewModel.Replan, viewModel.Discard, viewModel.Undo, viewModel.Redo, viewModel.ResetView,
+            viewModel.ToggleVr, viewModel.RecenterVr, viewModel.PlaceVr);
     }
 
     [Fact]
@@ -350,5 +361,84 @@ public sealed class HotkeysViewModelTests
         viewModel.Overlay.Capture(CtrlAlt, VK_H);
 
         viewModel.Overlay.Problem.Should().Contain("already used for");
+    }
+    // T14.4: the three VR hotkeys in the settings window's VR section, with the numpad rule of T14.3b and the same
+    // conflict check as every other hotkey (one list, All).
+
+    [Fact]
+    public void The_vr_hotkeys_come_from_the_file_and_are_not_set_by_default()
+    {
+        Create().ToggleVr.Hotkey.Should().BeNull();
+        Create().RecenterVr.Hotkey.Should().BeNull();
+        Create().PlaceVr.Hotkey.Should().BeNull();
+
+        var viewModel = Create(new HotkeySettings(ToggleVr: "Ctrl+Alt+V", RecenterVr: "Num5", PlaceVr: "Num0"));
+
+        viewModel.ToggleVr.Display.Should().Be("Ctrl+Alt+V");
+        viewModel.RecenterVr.Display.Should().Be("Num5");
+        viewModel.PlaceVr.Display.Should().Be("Num0");
+        _calls.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(HotkeyAction.ToggleVr)]
+    [InlineData(HotkeyAction.RecenterVr)]
+    [InlineData(HotkeyAction.PlaceVr)]
+    public void Numpad_5_without_a_modifier_is_taken_with_numlock_on_and_off(HotkeyAction action)
+    {
+        var viewModel = Create();
+        var editor = viewModel.All.Single(e => e.Action == action);
+
+        editor.RecordCommand.Execute(null);
+        editor.Capture(HotkeyModifiers.None, VK_NUMPAD5);
+        editor.RecordCommand.Execute(null);
+        editor.Capture(HotkeyModifiers.None, VK_CLEAR);
+
+        editor.Problem.Should().BeNull();
+        editor.Display.Should().Be("Num5");
+        _set.Should().Equal((action, Key("Num5")), (action, Key("Num5")));
+    }
+
+    [Fact]
+    public void A_letter_without_a_modifier_is_refused_and_an_f_key_taken()
+    {
+        var viewModel = Create();
+
+        viewModel.RecenterVr.RecordCommand.Execute(null);
+        viewModel.RecenterVr.Capture(HotkeyModifiers.None, VK_L);
+
+        viewModel.RecenterVr.Problem.Should().Contain("needs Ctrl, Alt or Win");
+        viewModel.RecenterVr.IsRecording.Should().BeTrue();
+
+        viewModel.RecenterVr.Capture(HotkeyModifiers.None, VK_F5);
+
+        viewModel.RecenterVr.Display.Should().Be("F5");
+        _set.Should().Equal((HotkeyAction.RecenterVr, Key("F5")));
+    }
+
+    [Fact]
+    public void A_vr_hotkey_is_refused_for_another_action_and_the_other_way_round()
+    {
+        var viewModel = Create(new HotkeySettings("Ctrl+Alt+L", null, PlaceVr: "Num0"));
+
+        viewModel.ToggleVr.RecordCommand.Execute(null);
+        viewModel.ToggleVr.Capture(CtrlAlt, VK_L);
+        viewModel.Undo.RecordCommand.Execute(null);
+        viewModel.Undo.Capture(HotkeyModifiers.None, VK_NUMPAD0);
+
+        viewModel.ToggleVr.Problem.Should().Be($"Ctrl+Alt+L is already used for {HotkeyEditor.LockLabel}.");
+        viewModel.Undo.Problem.Should().Be($"Num0 is already used for {HotkeyEditor.PlaceVrLabel}.");
+        _set.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Numpad_5_with_numlock_off_counts_as_numpad_5_in_the_conflict_check()
+    {
+        var viewModel = Create(new HotkeySettings(RecenterVr: "Num5"));
+
+        viewModel.ToggleVr.RecordCommand.Execute(null);
+        viewModel.ToggleVr.Capture(HotkeyModifiers.None, VK_CLEAR);
+
+        viewModel.ToggleVr.Problem.Should().Be($"Num5 is already used for {HotkeyEditor.RecenterVrLabel}.");
     }
 }

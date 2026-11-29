@@ -511,6 +511,7 @@ public partial class App : Application
             () => CreateUpdateSettingsViewModel(session),
             () => CreateShipDataSettingsViewModel(session),
             () => CreateRoutesSettingsViewModel(session, routes),
+            () => CreateVrSettingsViewModel(session, viewModel),
             scan.Start,
             _activeShipData is { } active ? HoloSource.UnavailableText(active) : null);
         if (settings.Overlay is { } saved)
@@ -786,6 +787,17 @@ public partial class App : Application
     }
 
     /// <summary>
+    /// The settings window's VR section (T14.4): its values into the session's vr section, which the mirror follows
+    /// (<see cref="ComposeVr"/>); on / off and the place through the overlay's VR commands, as the hotkeys.
+    /// </summary>
+    private static VrSettingsViewModel CreateVrSettingsViewModel(SettingsSession session, OverlayViewModel overlay) => new(
+        session.Current.EffectiveVr,
+        session.ChangeVr,
+        handler => session.VrChanged += handler,
+        handler => session.VrChanged -= handler,
+        overlay);
+
+    /// <summary>
     /// The settings window's Plan tab section (T13.3): rank, faction, times and the measured times' switch (T13.6c) into the
     /// session's routes section; under the switch the Plan tab's count of measured loops, through its interface only.
     /// </summary>
@@ -906,8 +918,8 @@ public partial class App : Application
     {
         var viewModel = parts.ViewModel;
         var session = parts.Session;
-        // The offset as the start read it (T14.3a); the session keeps a released place itself. A change from the settings
-        // window while running comes with T14.4.
+        // The offset as the start read it (T14.3a); the session keeps a released place itself, a change from the settings
+        // window comes through VrChanged (T14.4). A release coming back that way is no change to the session.
         var offset = Vr.VrOffset.From(session.Current.EffectiveVr);
         var mirror = _vrMirror = new Vr.VrMirror(
             parts.Overlay,
@@ -917,6 +929,7 @@ public partial class App : Application
             _vrScanPause);
         viewModel.VrToggled += on => session.ChangeVr(session.Current.EffectiveVr with { Enabled = on });
         viewModel.VrGestured += mirror.Apply;
+        session.VrChanged += (_, vr) => mirror.Configure(Vr.VrOffset.From(vr));
         viewModel.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(OverlayViewModel.IsVrOn))

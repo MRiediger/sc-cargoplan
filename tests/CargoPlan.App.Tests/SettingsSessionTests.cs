@@ -1043,6 +1043,38 @@ public sealed class SettingsSessionTests : IDisposable
         Saved().Vr.Should().Be(VrSettings.Default with { YawDegrees = -15, PitchDegrees = -10 });
     }
 
+    // T14.4: the settings window's VR section and the mirror follow vr through VrChanged.
+
+    [Fact]
+    public void A_vr_change_is_told_once_and_the_same_values_not_at_all()
+    {
+        var session = Create();
+        List<VrSettings> told = [];
+        session.VrChanged += (_, vr) => told.Add(vr);
+
+        session.ChangeVr(session.Current.EffectiveVr with { WidthMeters = 0.9 });
+        session.ChangeVr(session.Current.EffectiveVr with { WidthMeters = 0.9 });
+
+        told.Should().Equal(VrSettings.Default with { WidthMeters = 0.9 });
+    }
+
+    [Fact]
+    public void The_defaults_without_vr_in_the_file_are_no_change_and_write_no_vr()
+    {
+        // The VR section's reset with nothing set (T14.4): vr stays out of the file, so v0.8.0 still reads it (T14.3a).
+        var session = Create();
+        List<VrSettings> told = [];
+        session.VrChanged += (_, vr) => told.Add(vr);
+
+        session.ChangeVr(VrSettings.Default);
+        session.ChangeBounds(Bounds);
+        session.Flush();
+
+        session.Current.Vr.Should().BeNull();
+        told.Should().BeEmpty();
+        File.ReadAllText(SettingsPath).Should().NotContain("\"vr\"");
+    }
+
     [Theory]
     [InlineData(HotkeyAction.ToggleVr, "toggleVr")]
     [InlineData(HotkeyAction.RecenterVr, "recenterVr")]

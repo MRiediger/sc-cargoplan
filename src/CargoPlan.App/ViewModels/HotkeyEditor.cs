@@ -26,6 +26,13 @@ public sealed partial class HotkeyEditor : ObservableObject
 
     public const string ResetViewLabel = "Reset view";
 
+    // The VR section's rows (T14.4): named with VR, so a conflict seen from another section still says which key it is.
+    public const string ToggleVrLabel = "VR on / off";
+
+    public const string RecenterVrLabel = "Recenter in VR";
+
+    public const string PlaceVrLabel = "Place in VR (hold)";
+
     public const string NotSetText = "Not set";
 
     public const string RecordingText = "Press the keys…";

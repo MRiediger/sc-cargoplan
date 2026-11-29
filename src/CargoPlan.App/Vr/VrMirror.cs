@@ -8,11 +8,12 @@ namespace CargoPlan.App.Vr;
 /// the first <see cref="On"/>, so VR off loads no OpenVR, starts no thread and hooks nothing (invariant 3). The overlay
 /// and the measuring window of <c>--measure-frames vr</c> (E4) use it alike. UI thread only.
 /// </summary>
-/// <param name="offset">Where the overlay hangs (settings.json's <c>vr</c>, T14.3a); read at the first <see cref="On"/>.</param>
+/// <param name="offset">Where the overlay hangs (settings.json's <c>vr</c>, T14.3a); <see cref="Configure"/> changes it (T14.4).</param>
 /// <param name="report">The session's reports; called on the VR thread, so it must queue (Dispatcher.InvokeAsync).</param>
 /// <param name="placed">The offset of a place mode's release (T14.3b); called on the VR thread, so it must queue too.</param>
 internal sealed class VrMirror(Window window, VrOffset offset, Action<VrReport> report, Action<VrOffset> placed, VrScanPause pause) : IDisposable
 {
+    private VrOffset _offset = offset;
     private OpenVrSession? _session;
     private RenderSignal? _signal;
     private VrFeed? _feed;
@@ -26,7 +27,7 @@ internal sealed class VrMirror(Window window, VrOffset offset, Action<VrReport> 
             var capture = new WindowCapture(hwnd);
             var feed = _feed = new VrFeed(
                 () => WindowCapture.CursorOver(hwnd), capture.Capture, capture.Release, pause, line => AppLog.Write(OpenVrSession.LogContext, line));
-            _session = new OpenVrSession(new OpenVrApi(), report, offset, feed, placed);
+            _session = new OpenVrSession(new OpenVrApi(), report, _offset, feed, placed);
             _signal = new RenderSignal(window.Dispatcher, () => feed.MarkDirty(VrFrameStyle.Of(window)));
         }
 
@@ -39,6 +40,16 @@ internal sealed class VrMirror(Window window, VrOffset offset, Action<VrReport> 
     {
         _signal?.Detach();
         _session?.Stop();
+    }
+
+    /// <summary>
+    /// A change from the settings window (T14.4): applied at once while connected; before the first <see cref="On"/> only
+    /// kept, so nothing of OpenVR loads for it (invariant 3).
+    /// </summary>
+    public void Configure(VrOffset offset)
+    {
+        _offset = offset;
+        _session?.Configure(offset);
     }
 
     /// <summary>The player's recenter and place mode (T14.3b); nothing before the first <see cref="On"/>.</summary>

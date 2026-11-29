@@ -80,7 +80,8 @@ window loads it at once (D108). `toggleVr` turns VR on and off and keeps your ch
 puts the overlay back where it hangs relative to your view of now, and `placeVr` works while held: the overlay hangs in
 front of your head, and where you release it, it stays, as the new `vr.yawDegrees` and `vr.pitchDegrees` ([VR](#vr)).
 Unlike the other hotkeys, the three VR hotkeys are **only written once set**, and clearing one removes it from the file,
-so a file without them stays readable for v0.8.0. A hotkey needs Ctrl, Alt or Win unless it is an F key
+so a file without them stays readable for v0.8.0. The settings window sets them in its **VR** section, checked against
+every other hotkey. A hotkey needs Ctrl, Alt or Win unless it is an F key
 (F1–F11, F13–F24) or on the numpad (`Num0`–`Num9`, `NumAdd`, `NumSubtract`, `NumMultiply`, `NumDivide`, `NumDecimal`;
 not with Shift alone, which Windows turns into the key with NumLock off). `Num5` works with NumLock on and off; the other
 numpad digits and `NumDecimal` only with NumLock on, since with it off they are the arrow and navigation keys.
@@ -364,7 +365,7 @@ set to the nearest limit, with a notice (`"widthMeters": 9` → 3), and the rest
 
 | Key | What | Default | Range |
 |---|---|---|---|
-| `vr.enabled` | VR on at the start, after the overlay's first frame. The `toggleVr` hotkey writes it; VR that ends by itself (SteamVR closed or not running) leaves it as it is. | `false` | `true`, `false` |
+| `vr.enabled` | VR on at the start, after the overlay's first frame. The `toggleVr` hotkey and the settings window's "Show the overlay in VR" write it; VR that ends by itself (SteamVR closed or not running) leaves it as it is. | `false` | `true`, `false` |
 | `vr.yawDegrees` | How far the overlay hangs to the side, in degrees; **positive = right** of your view, negative left. | `30` | −90 to 90 |
 | `vr.pitchDegrees` | How far the overlay hangs up or down, in degrees; **positive = above** eye height, negative below. | `0` | −60 to 60 |
 | `vr.distanceMeters` | How far from your head, in metres. | `1.2` | 0.3 to 5 |
@@ -373,8 +374,16 @@ set to the nearest limit, with a notice (`"widthMeters": 9` → 3), and the rest
 | `vr.opacity` | `1` is opaque. | `1` | 0.1 to 1 |
 
 The values apply when VR connects and on every recenter (`recenterVr`, and when SteamVR resets the seated position).
-Releasing `placeVr` sets `vr.yawDegrees` and `vr.pitchDegrees` from where you looked, within their ranges. Any other
-change while VR runs comes with the settings window's VR section (T14.4).
+Releasing `placeVr` sets `vr.yawDegrees` and `vr.pitchDegrees` from where you looked, within their ranges.
+
+The settings window's **VR** section (T14.4) sets every value of `vr` with a slider and applies it at once in the
+headset, from where you looked at the last recenter: yaw and pitch in whole degrees, distance, height and width in
+steps of 0.05 m, opacity in steps of 5 %. A value placed with `placeVr` (17.55°) stays as it is until you move its
+slider. "Show the overlay in VR" turns VR on and off like `toggleVr`; it unchecks itself when SteamVR isn't running or
+closes. **Place in 3 s** works like holding `placeVr` for three seconds: the overlay follows your head from the click,
+and where you look when the countdown ends, it stays. The section also sets the three VR hotkeys. **Reset to
+defaults** sets the six placement values back and leaves `vr.enabled` and the hotkeys as they are; with no `vr` in the
+file it writes none.
 
 ## Look files
 

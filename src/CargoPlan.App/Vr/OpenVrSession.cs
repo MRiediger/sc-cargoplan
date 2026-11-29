@@ -17,7 +17,10 @@ public enum VrGesture
     EndPlace,
 }
 
-/// <summary>What the VR thread is asked to do, in order (T14.3b: recenter and the place mode next to on and off).</summary>
+/// <summary>
+/// What the VR thread is asked to do, in order (T14.3b: recenter and the place mode next to on and off; T14.4: a change
+/// from the settings window, whose offset waits in the session, the newest only).
+/// </summary>
 internal enum VrWish
 {
     On,
@@ -25,6 +28,7 @@ internal enum VrWish
     Recenter,
     BeginPlace,
     EndPlace,
+    Configure,
 }
 
 /// <summary>
@@ -36,6 +40,7 @@ internal enum VrWish
 /// Placement (T14.3b): a recenter (connect, <see cref="Recenter"/>, <c>VREvent_SeatedZeroPoseReset</c>) takes the head's
 /// yaw of now as the reference and applies the offset; the place mode (<see cref="BeginPlace"/> … <see cref="EndPlace"/>)
 /// holds the overlay in front of the head and on release keeps it there as the new offset. The reference lives only here.
+/// A change from the settings window (<see cref="Configure"/>, T14.4) applies at once, placed from that reference.
 /// </summary>
 /// <param name="report">Called on the VR thread; must queue, never wait for the UI thread (Dispatcher.InvokeAsync).</param>
 /// <param name="feed">
@@ -62,6 +67,9 @@ internal sealed class OpenVrSession(IOpenVr vr, Action<VrReport> report, VrOffse
 
     private static readonly TimeSpan JoinTimeout = TimeSpan.FromSeconds(3);
 
+    /// <summary>A slider drag applies every step but logs at most one line this often, the newest (T14.4 E1).</summary>
+    private static readonly TimeSpan ConfigureLogInterval = TimeSpan.FromSeconds(1);
+
     private readonly Lock _gate = new();
     private readonly ConcurrentQueue<VrWish> _wishes = new();
     private readonly AutoResetEvent _wake = new(false);
@@ -70,6 +78,7 @@ internal sealed class OpenVrSession(IOpenVr vr, Action<VrReport> report, VrOffse
     // Under _gate.
     private Thread? _thread;
     private bool _disposed;
+    private VrOffset? _requested;
 
     // VR thread only.
     private bool _initialized;
@@ -78,6 +87,8 @@ internal sealed class OpenVrSession(IOpenVr vr, Action<VrReport> report, VrOffse
     private VrOffset _offset = offset;
     private double _referenceYaw;
     private bool _placing;
+    private readonly ThrottledLine _configureLog = new(ConfigureLogInterval, line => AppLog.Write(LogContext, line));
+    private readonly long _started = Stopwatch.GetTimestamp();
 
     /// <summary>Whether the VR thread exists: from <see cref="Start"/> until the connection has ended.</summary>
     internal bool IsRunning
@@ -105,6 +116,31 @@ internal sealed class OpenVrSession(IOpenVr vr, Action<VrReport> report, VrOffse
 
     /// <summary>The place mode's release: the overlay stays where it is, and its offset goes to <c>placed</c>.</summary>
     public void EndPlace() => Wish(VrWish.EndPlace);
+
+    /// <summary>
+    /// A change from the settings window (T14.4): applied at once while connected, kept for the next connect otherwise.
+    /// No thread is started for it (invariant 3); the newest of several waiting changes wins.
+    /// </summary>
+    public void Configure(VrOffset offset)
+    {
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _requested = offset;
+            if (_thread is null)
+            {
+                return;
+            }
+
+            _wishes.Enqueue(VrWish.Configure);
+        }
+
+        _wake.Set();
+    }
 
     /// <summary>Turns VR off and waits up to 3 s for the VR thread to end (app exit).</summary>
     public void Dispose()
@@ -182,6 +218,9 @@ internal sealed class OpenVrSession(IOpenVr vr, Action<VrReport> report, VrOffse
                     case VrWish.EndPlace when _connected && _placing:
                         Guarded(EndPlacing);
                         break;
+                    case VrWish.Configure:
+                        Guarded(TakeRequested);
+                        break;
                 }
             }
 
@@ -190,11 +229,13 @@ internal sealed class OpenVrSession(IOpenVr vr, Action<VrReport> report, VrOffse
                 Guarded(Poll);
             }
 
+            _configureLog.Flush(Stopwatch.GetElapsedTime(_started));
             lock (_gate)
             {
                 if (!_connected && _wishes.IsEmpty)
                 {
                     _thread = null;
+                    _configureLog.Flush(Stopwatch.GetElapsedTime(_started), force: true);
                     return;
                 }
             }
@@ -205,6 +246,8 @@ internal sealed class OpenVrSession(IOpenVr vr, Action<VrReport> report, VrOffse
 
     private void Connect()
     {
+        // A change made while off counts from this connect.
+        TakeRequested();
         if (!vr.TryLoad())
         {
             AppLog.Write(LogContext, $"{OpenVrApi.LibraryFile} doesn't load");
@@ -248,6 +291,38 @@ internal sealed class OpenVrSession(IOpenVr vr, Action<VrReport> report, VrOffse
         var t = place.Transform;
         AppLog.Write(LogContext, Invariant(
             $"placed ({cause}): pose valid={head is not null} head at ({pose.m3:F3}, {pose.m7:F3}, {pose.m11:F3}) headYaw(openvr)={place.HeadYawDegrees:F1}° userYaw={_offset.YawDegrees:F1}° pitch={_offset.PitchDegrees:F1}° → overlayYaw(openvr)={place.OverlayYawDegrees:F1}° at ({t.m3:F3}, {t.m7:F3}, {t.m11:F3})"));
+    }
+
+    /// <summary>
+    /// The settings window's newest offset, if it differs (T14.4): while connected applied with width and alpha, placed
+    /// from the reference and the head's position of now like a release (T14.3b point 10), or held in front of the head
+    /// while placing; otherwise kept for the connect. A release's offset coming back through the settings is no change.
+    /// </summary>
+    private void TakeRequested()
+    {
+        VrOffset? requested;
+        lock (_gate)
+        {
+            (requested, _requested) = (_requested, null);
+        }
+
+        if (requested is null || requested == _offset)
+        {
+            return;
+        }
+
+        _offset = requested;
+        if (!_connected)
+        {
+            return;
+        }
+
+        var head = vr.HeadPose() ?? VrPlacement.Identity;
+        var place = _placing ? VrPlacement.Hold(head, _offset) : VrPlacement.Place(_referenceYaw, (head.m3, head.m7, head.m11), _offset);
+        _host.Apply(_offset, place.Transform);
+        _configureLog.Write(
+            Invariant($"configured: userYaw={_offset.YawDegrees:F1}° pitch={_offset.PitchDegrees:F1}° distance={_offset.DistanceMeters:0.00} m height={_offset.HeightMeters:0.00} m width={_offset.WidthMeters:0.00} m opacity={_offset.Opacity:0.00}{(_placing ? " (held)" : "")}"),
+            Stopwatch.GetElapsedTime(_started));
     }
 
     /// <summary>While held: in front of the head, every poll (T14.3b, K1). Transform only; width and alpha stay.</summary>

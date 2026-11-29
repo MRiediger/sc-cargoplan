@@ -856,7 +856,7 @@ public sealed partial class OverlayViewModel(Ship ship, ShipCatalog? ships = nul
     /// <summary>The player's recenter and place mode (T14.3b, K1): the app hands them to the mirror.</summary>
     public event Action<VrGesture>? VrGestured;
 
-    /// <summary>Run by the toggleVr hotkey (T14.3b); the settings window's switch comes with T14.4.</summary>
+    /// <summary>Run by the toggleVr hotkey (T14.3b) and the settings window's VR switch (T14.4).</summary>
     [RelayCommand]
     private void ToggleVr()
     {
@@ -868,7 +868,10 @@ public sealed partial class OverlayViewModel(Ship ship, ShipCatalog? ships = nul
     [RelayCommand(CanExecute = nameof(IsVrOn))]
     private void RecenterVr() => VrGestured?.Invoke(VrGesture.Recenter);
 
-    /// <summary>The placeVr hotkey's press: the overlay follows the head while held (T14.3b, K1). Only while VR is on.</summary>
+    /// <summary>
+    /// The placeVr hotkey's press: the overlay follows the head while held (T14.3b, K1). Only while VR is on. The settings
+    /// window's "Place in 3 s" runs it and the release too (T14.4).
+    /// </summary>
     [RelayCommand(CanExecute = nameof(IsVrOn))]
     private void BeginPlaceVr() => VrGestured?.Invoke(VrGesture.BeginPlace);
 
