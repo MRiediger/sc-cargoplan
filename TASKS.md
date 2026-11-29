@@ -80,7 +80,7 @@ Regeln aus Fehlern, die durchgerutscht sind. Gelten für jeden Task.
 
 ## Bugfix B19 – Stationsleiste im Scrollbereich der Legende (29.11.2026, Branch `fix/b19-station-bar-scroll` von `main`)
 
-### [ ] B19 Stationsleiste im Scrollbereich (D126-Addendum B19)
+### [x] B19 Stationsleiste im Scrollbereich (D126-Addendum B19, `c3493a6`, abgenommen 29.11.)
 
 **Warum:** Die Stationsleiste (‹ Station 1/6 · … ›, darunter die accept/collect-Zeilen) stand über dem Scrollbereich der
 Legende (U9.3, „never scrolls away“); „Max. height“ (D80) hielt nur den Block „Plan“ und die Ziele, die Leiste kam
@@ -99,8 +99,9 @@ scrollt mit, U9.3 „never scrolls away“ entfällt (D126-Addendum B19); keine 
 `The_block_Plan_is_the_first_thing_in_the_legends_scroll…` wurde beim Umbau rot (Block jetzt Zweiter) und heißt jetzt
 `The_block_Plan_follows_the_station_bar_in_the_legends_scroll_so_it_scrolls_with_the_legend` (Leiste, dann Block).
 
-**Gate (Martin):** mit aktiver Route und langer Legende scrollt die Leiste mit; Leiste, Block und Ziele zusammen
-höchstens „Max. height“.
+**Gate (29.11.2026, Release, eigener `--data-dir` mit Kopie von plan.json, routes.json, ships und settings.json ohne
+`vr`, Martin):** mit aktiver Route (Everus Harbor ring, HUR-L1 1/6) und langer Legende scrollt die Leiste mit; Leiste,
+Block und Ziele zusammen höchstens „Max. height“ – **bestanden** (Martin).
 
 ---
 
