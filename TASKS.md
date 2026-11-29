@@ -678,6 +678,7 @@ VR-Editor, L abgelehnt / F5 angenommen, Konflikt beide Richtungen, `VK_CLEAR` im
 (Session, ViewModel, Throttle). Mutationen je einmal rot: gleicher Offset nicht übersprungen (1), Release nur bei VR an
 (1), `ChangeVr` gegen `Vr` statt `EffectiveVr` (1), `VrChanged` mit falschem Wert (1), Drossel aus (2), VR-Editoren
 nicht in `All` (6). `dotnet format` sauber.
+Testzahlen im sauberen Worktree auf `2bc5668`: Core 2543, App 2525 (+31 zu T14.3b), Import 430, Ocr 34.
 
 **Eigene Läufe (29.11.2026, Debug, je Lauf eigener `--data-dir`, SteamVR ohne Brille, Fenster per UI Automation, Tasten
 per `keybd_event`):**
