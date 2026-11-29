@@ -732,7 +732,7 @@ Zwei frühe Läufe zeigten Defaults statt der Werte: das Binary stammte aus der 
 | Look des Abschnitts (Taste-Gate) | **bestanden** (Martin) |
 | Brille: Slider wirken sofort, Place in 3 s, Neustart behält die Werte | **bestanden** (Martin) |
 
-### [ ] T14.5 Gate im Spiel (Martin)
+### [x] T14.5 Gate im Spiel (Martin) (29.11.2026, abgenommen 29.11., ohne Merge)
 
 **Warum:** Erst im Spiel zeigt sich, ob der VR-Modus am Aufzug trägt und die Desktop-Bedienung nichts verloren hat; erst
 danach wird gemergt (K1).
