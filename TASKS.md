@@ -524,7 +524,7 @@ verschoben → gespeichert mit `future` und `hotkey` wertgleich am Ende, `vr` mi
 `settings.json.bak`. `vr` steht in der Datei nach `holoOpacity` (Reihenfolge des Generators: Parameter ohne
 Body-Property zuerst), wie `ship` und `overlay`; kosmetisch, kein Leser hängt an der Reihenfolge.
 
-### [ ] T14.3b Platzierung: Hotkeys, Recenter, Place, Reset
+### [x] T14.3b Platzierung: Hotkeys, Recenter, Place, Reset (28.11.2026, abgenommen 29.11.)
 
 **Warum:** Wo das Overlay hängt, entscheidet der Spieler per Taste, und es muss dort bleiben, auch wenn die Kette den
 Ursprung verschiebt (S14.0 offener Punkt 1).
@@ -595,6 +595,28 @@ einmal rot: Alternativ-Code aus (2), Loslass-Flanke aus (3), Seated-Reset ignori
 `WhenWritingNull` aus (3). `dotnet format` sauber.
 Testzahlen im sauberen Worktree auf `5bdad5f`: Core 2543, App 2494 (+67 zu T14.3a), Import 430, Ocr 34.
 
+**Gate (29.11.2026, Release, SteamVR mit Luma über VRto3D, Martin):**
+
+| Gate | Ergebnis | Beleg |
+|---|---|---|
+| 1 settings.json von Hand | eingerichtet nach Reparatur | der erste Versuch kostete die Datei („A key appears twice … Key: hotkeys“): der Schnipsel der Anleitung stand als zweiter `hotkeys`-Block neben dem bestehenden; aus `settings.json.bak` zusammengeführt, danach geladen |
+| 2 dreimal Recenter, 30° rechts | **bestanden** (Martin) | je Num5 `placed (recenter)` mit dem Yaw im Log, z. B. headYaw −12,9° → overlayYaw −30,4°, headYaw 9,9° → −7,6° (userYaw 17,6° aus dem Place davor) |
+| 3 Reset nach dem Connect | **bestanden** (Martin) | Connect 06:57:37,51Z, `placed (seated zero pose reset)` 06:57:49,86Z (12,3 s), Kopf (0, 0, 0); das Overlay blieb relativ zum Kopf |
+| 4 Place (Num0, NumLock an) | **bestanden** (Martin) | drei Releases, zuletzt „headYaw −5,5° reference 12,0° → userYaw 17,6° pitch −1,0°“; Num5 stellte die Lage wieder her; settings.json `yawDegrees` 17,55, `pitchDegrees` −0,98 |
+| 5 Toggle und Neustart | **bestanden** (Martin) | Ctrl+Alt+V „turned off“; Neustart „vr.enabled: on after the first frame“ |
+| Tests | **bestanden** (Martin) | |
+
+**Befund beim Gate (Martin): nach dem Schließen bleibt das Bild eingefroren in der Brille.** Nicht unser Overlay:
+CargoPlan meldet „turned off in 63.3 ms“, der Compositor zur selben Zeit „Process CargoPlan.App (8704) disconnected“;
+`vrto3d.txt` danach „Unload = CargoPlan.App.exe“ und „Dx11Renderer: app-disconnect – caches cleared, renderer paused“.
+Ohne laufendes Spiel hält VRto3D CargoPlan für die App, pausiert beim Trennen seinen Renderer, und die Luma zeigt das
+letzte Bild weiter. Folgt in T14.5 (mit SC) und T14.6 (Known issue).
+
+**S14.0 offener Punkt 1 geklärt:** den Reset 13–18 s nach dem Connect löst **VRto3D** aus, als Antwort auf unseren
+Connect: `vrto3d.txt` „TriggerOpenVRRecenter[auto_focus#1]: ResetZeroPose issued“, der Compositor meldet
+„VREvent_StandingZeroPoseReset (bResetManually)“. Offen: ob das mit laufendem SC auch dessen Sicht recentert (T14.5);
+ob ein VRto3D-Profil `SC-CargoPlan.exe_config.json` `auto_focus` abschaltet, ist nicht belegt (A3).
+
 **Eigene Läufe (28.11.2026, Debug, je Lauf eigener `--data-dir`, Tasten per `keybd_event`, SteamVR ohne Brille):**
 
 | Lauf | Ergebnis |
@@ -626,6 +648,8 @@ danach wird gemergt (K1).
 - Handling gegen `main`: Gesten der Desktop-Bedienung Soll `main` / Ist, unverändert
 - VR-Scan (Befund T14.2): 10 Scans mit Blick auf den Reward, kein `doubt (NoReward)` in `scans.log`, der Plan-Reiter
   trägt die Beobachtungen; unter 8/10 gilt der Backlog-Auslöser „Vertrag im ganzen Mirror suchen“
+- VRto3D mit laufendem SC (Befund T14.3b): CargoPlan schließen – bleibt das letzte Bild in der Brille stehen? VR in
+  CargoPlan einschalten – recentert VRto3Ds `auto_focus` nach ≈ 12 s auch die Sicht in SC?
 
 **Akzeptanz:** jeder Punkt mit Ergebnis im Task; Abweichungen in der Desktop-Bedienung sind Rückfragen, keine
 Abnahme; danach Merge `feat/p14-vr` → `main` per `--no-ff` (Martin pusht).
@@ -644,6 +668,9 @@ Abnahme; danach Merge `feat/p14-vr` → `main` per `--no-ff` (Martin pusht).
   wird gespiegelt (K8, E2); „Der Cursor ist in VR erst sichtbar, wenn er über dem CargoPlan-Fenster steht; ohne
   See-through: ESC-Menü öffnen, Maus bewegen, bis der Cursor im Overlay erscheint.“ (E3: Luma-Nutzer sehen den Monitor,
   Quest-Nutzer nicht)
+- Befund T14.3b (VRto3D): Known issue und Wiki-Satz im VRto3D-Abschnitt, etwa „Closing CargoPlan without a running
+  game leaves its last picture in the headset; VRto3D pauses its renderer.“; dazu das Recenter durch `auto_focus` und
+  ggf. das Profil, je nach Ergebnis aus T14.5
 - VR-Scan (Befund T14.2): Known issue „F3 in VR liest nur, was im gezoomten Desktop-Mirror im Scanbereich liegt“ und
   ein Wiki-Satz (englisch, Text liefert Claude.ai): beim F3 auf Reward und Vertragstext schauen, dann liegt der Vertrag
   vollständig im Scanbereich
