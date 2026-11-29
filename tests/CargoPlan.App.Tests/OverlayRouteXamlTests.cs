@@ -104,16 +104,17 @@ public class OverlayRouteXamlTests
     }
 
     [Fact]
-    public void The_block_Plan_is_the_first_thing_in_the_legends_scroll_so_it_scrolls_with_the_legend()
+    public void The_block_Plan_follows_the_station_bar_in_the_legends_scroll_so_it_scrolls_with_the_legend()
     {
-        // U9.1: above the legend, in its look; "scrolls with the legend, not on its own" (startprompt 6a).
+        // U9.1: above the legend, in its look; "scrolls with the legend, not on its own" (startprompt 6a). Since B19 the
+        // station bar stands first in the scroll, the block right after it.
         var root = Root();
         var scroll = Named(root, "StopLinesScroll");
         var block = Named(root, "RouteBlock");
 
         var content = scroll.Elements().Single(e => !e.Name.LocalName.StartsWith("ScrollViewer.", StringComparison.Ordinal));
         content.Name.LocalName.Should().Be("StackPanel");
-        content.Elements().First(e => !e.Name.LocalName.Contains('.')).Should().BeSameAs(block);
+        content.Elements().Where(e => !e.Name.LocalName.Contains('.')).Take(2).Should().Equal(Named(root, "StationBar"), block);
         content.Elements().Last().Attribute("ItemsSource")!.Value.Should().Contain("Scene.Legend");
         ((string?)block.Attribute("DataContext")).Should().Be("{Binding ActiveRoute}");
         block.ToString().Should().Contain("HasRoute");
@@ -169,14 +170,16 @@ public class OverlayRouteXamlTests
     }
 
     [Fact]
-    public void The_station_bar_stands_right_above_the_legends_scroll_so_it_never_scrolls_away()
+    public void The_station_bar_is_the_first_thing_in_the_legends_scroll()
     {
-        // U9.3: one line above the block "Plan", the Cargo view below unchanged; 6b, D126.
+        // B19 (D126 addendum): above the block "Plan" as in U9.3, but inside the scroll, so the legend's "Max. height"
+        // holds bar, block and stop lines together; successor of "…stands_right_above_the_legends_scroll…".
         var root = Root();
         var bar = Named(root, "StationBar");
-        var scroll = Named(root, "StopLinesScroll");
+        var lines = Named(root, "StopLinesScroll").Elements().Single(e => e.Name.LocalName == "StackPanel");
 
-        bar.ElementsAfterSelf().First().Should().BeSameAs(scroll);
+        lines.Elements().First().Should().BeSameAs(bar);
+        bar.ElementsAfterSelf().First().Should().BeSameAs(Named(root, "RouteBlock"));
         ((string?)bar.Attribute("DataContext")).Should().Be("{Binding ActiveRoute}");
         bar.ToString().Should().Contain("HasRoute").And.Contain("StationText").And.Contain("StationRows");
     }
