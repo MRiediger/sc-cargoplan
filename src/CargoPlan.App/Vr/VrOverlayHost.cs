@@ -110,6 +110,7 @@ internal sealed class VrOverlayHost(IOpenVr vr)
             foreach (var handle in (ulong[])[_back, _front])
             {
                 Check("SetOverlayFlag(IsPremultiplied)", vr.SetFlag(handle, VROverlayFlags.IsPremultiplied, premultiplied));
+                AppLog.Write(OpenVrSession.LogContext, $"S14.7: overlay {handle} IsPremultiplied set {premultiplied}, reads {vr.GetFlag(handle, VROverlayFlags.IsPremultiplied)?.ToString() ?? "error"}, colour space {(Environment.GetEnvironmentVariable("CARGOPLAN_S147_COLORSPACE") == "auto" ? "Auto" : "Gamma")}");
             }
         }
 

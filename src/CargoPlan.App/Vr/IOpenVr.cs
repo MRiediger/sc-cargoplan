@@ -38,6 +38,9 @@ internal interface IOpenVr
     /// <summary>S14.7 spike.</summary>
     EVROverlayError SetFlag(ulong handle, VROverlayFlags flag, bool on) => EVROverlayError.None;
 
+    /// <summary>S14.7 spike: the flag as SteamVR holds it, or null on an error.</summary>
+    bool? GetFlag(ulong handle, VROverlayFlags flag) => null;
+
     EVROverlayError Hide(ulong handle);
 
     /// <summary>The next event on the system's queue (Quit and the like), or null when it is empty.</summary>
@@ -119,11 +122,19 @@ internal sealed class OpenVrApi : IOpenVr
 
     public EVROverlayError SetTexture(ulong handle, nint texture)
     {
-        var t = new Texture_t { handle = texture, eType = ETextureType.DirectX, eColorSpace = EColorSpace.Auto };
+        // S14.7 (Martin): gamma explicitly; CARGOPLAN_S147_COLORSPACE=auto for the comparison.
+        var space = Environment.GetEnvironmentVariable("CARGOPLAN_S147_COLORSPACE") == "auto" ? EColorSpace.Auto : EColorSpace.Gamma;
+        var t = new Texture_t { handle = texture, eType = ETextureType.DirectX, eColorSpace = space };
         return OpenVR.Overlay.SetOverlayTexture(handle, ref t);
     }
 
     public EVROverlayError SetFlag(ulong handle, VROverlayFlags flag, bool on) => OpenVR.Overlay.SetOverlayFlag(handle, flag, on);
+
+    public bool? GetFlag(ulong handle, VROverlayFlags flag)
+    {
+        var on = false;
+        return OpenVR.Overlay.GetOverlayFlag(handle, flag, ref on) == EVROverlayError.None ? on : null;
+    }
 
     public EVROverlayError Hide(ulong handle) => OpenVR.Overlay.HideOverlay(handle);
 
