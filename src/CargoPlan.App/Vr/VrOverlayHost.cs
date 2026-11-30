@@ -110,7 +110,7 @@ internal sealed class VrOverlayHost(IOpenVr vr)
             foreach (var handle in (ulong[])[_back, _front])
             {
                 Check("SetOverlayFlag(IsPremultiplied)", vr.SetFlag(handle, VROverlayFlags.IsPremultiplied, premultiplied));
-                AppLog.Write(OpenVrSession.LogContext, $"S14.7: overlay {handle} IsPremultiplied set {premultiplied}, reads {vr.GetFlag(handle, VROverlayFlags.IsPremultiplied)?.ToString() ?? "error"}, colour space {(Environment.GetEnvironmentVariable("CARGOPLAN_S147_COLORSPACE") == "auto" ? "Auto" : "Gamma")}");
+                AppLog.Write(OpenVrSession.LogContext, $"S14.7: overlay {handle} IsPremultiplied set {premultiplied}, reads {vr.GetFlag(handle, VROverlayFlags.IsPremultiplied)?.ToString() ?? "error"}, colour space {OpenVrApi.SpikeColorSpace} ({(int)OpenVrApi.SpikeColorSpace}), Texture_t size {System.Runtime.InteropServices.Marshal.SizeOf<Texture_t>()} offsets handle {System.Runtime.InteropServices.Marshal.OffsetOf<Texture_t>(nameof(Texture_t.handle))} eType {System.Runtime.InteropServices.Marshal.OffsetOf<Texture_t>(nameof(Texture_t.eType))} eColorSpace {System.Runtime.InteropServices.Marshal.OffsetOf<Texture_t>(nameof(Texture_t.eColorSpace))}");
             }
         }
 

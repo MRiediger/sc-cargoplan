@@ -122,13 +122,21 @@ internal sealed class OpenVrApi : IOpenVr
 
     public EVROverlayError SetTexture(ulong handle, nint texture)
     {
-        // S14.7 (Martin): gamma explicitly; CARGOPLAN_S147_COLORSPACE=auto for the comparison.
-        var space = Environment.GetEnvironmentVariable("CARGOPLAN_S147_COLORSPACE") == "auto" ? EColorSpace.Auto : EColorSpace.Gamma;
+        // S14.7 (Martin): gamma explicitly; CARGOPLAN_S147_COLORSPACE=auto|linear for the comparison.
+        var space = SpikeColorSpace;
         var t = new Texture_t { handle = texture, eType = ETextureType.DirectX, eColorSpace = space };
         return OpenVR.Overlay.SetOverlayTexture(handle, ref t);
     }
 
     public EVROverlayError SetFlag(ulong handle, VROverlayFlags flag, bool on) => OpenVR.Overlay.SetOverlayFlag(handle, flag, on);
+
+    /// <summary>S14.7 spike: the colour space handed in Texture_t.</summary>
+    public static EColorSpace SpikeColorSpace => Environment.GetEnvironmentVariable("CARGOPLAN_S147_COLORSPACE") switch
+    {
+        "auto" => EColorSpace.Auto,
+        "linear" => EColorSpace.Linear,
+        _ => EColorSpace.Gamma,
+    };
 
     public bool? GetFlag(ulong handle, VROverlayFlags flag)
     {

@@ -79,7 +79,7 @@ internal sealed class WgcVrFeed : IDisposable
                             MiscFlags = Shared ? D3D.D3D11_RESOURCE_MISC_SHARED : 0,
                         });
                         _textureSize = (desc.Width, desc.Height);
-                        AppLog.Write(OpenVrSession.LogContext, string.Create(CultureInfo.InvariantCulture, $"S14.7 wgc: texture {desc.Width}×{desc.Height} format {desc.Format} misc 0x{desc.MiscFlags:X} bind 0x{desc.BindFlags:X}"));
+                        AppLog.Write(OpenVrSession.LogContext, string.Create(CultureInfo.InvariantCulture, $"S14.7 wgc: WGC frame texture {desc.Width}×{desc.Height} format {desc.Format} misc 0x{desc.MiscFlags:X} bind 0x{desc.BindFlags:X}; ours format {D3D.Desc(_texture).Format} misc 0x{D3D.Desc(_texture).MiscFlags:X} bind 0x{D3D.Desc(_texture).BindFlags:X} (87 = B8G8R8A8_UNORM, 91 = _UNORM_SRGB, 90 = _TYPELESS)"));
                     }
 
                     D3D.CopyResource(_source.Context, _texture, texture);
