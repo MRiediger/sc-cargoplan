@@ -44,7 +44,11 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- The Windows SDK projection for Windows.Graphics.Capture (VR feed, T14.7a, D131): IsBorderRequired is contract 12
+         (20348), MinUpdateInterval contract 19 (26100); both are called behind OperatingSystem.IsWindowsVersionAtLeast,
+         so the app still starts on Windows 10 2004 (S14.7 G3). Source: Windows Kits 10.0.26100.0 winrt\windows.graphics.capture.idl -->
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
     <UseWPF>true</UseWPF>
     <!-- [LibraryImport] generates unsafe marshalling code.
          Source: https://learn.microsoft.com/en-us/dotnet/standard/native-interop/pinvoke-source-generation -->
