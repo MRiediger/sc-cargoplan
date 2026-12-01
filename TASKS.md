@@ -845,7 +845,7 @@ S14.7 → T14.7a → Merge `--no-ff` → T14.6.
 Kisten, Halos) kommen in der Brille deckend auf Schwarz an; VR ist an dieser Stelle kein Spiegel (Invariante 1). Der
 Backlog-Auslöser Pfad c ist eingetreten, und Martin will es vor v0.9.0 behoben haben (29.11.2026).
 
-#### [ ] S14.7 Spike WGC (eine Session, Worktree, kein Prod-Code)
+#### [x] S14.7 Spike WGC (eine Session, Worktree, kein Prod-Code) (29.11.–01.12.2026, abgenommen 01.12.)
 
 Szene für jede Zahl: Hull B, Holo 6 %, Martins Plan (wie die Holo-Key-Messung T14.5).
 - **G1** Liefert `Windows.Graphics.Capture` für das `AllowsTransparency`-Fenster (D11) echtes Alpha? Pixelvergleich
@@ -876,6 +876,99 @@ Das ist die einzige Stelle mit erneuter Rückfrage an Martin.
 
 **Akzeptanz:** jedes Gate mit Zahl bzw. Fakt und Quelle (A3); Empfehlung für T14.7a mit Gegenargument; kein Prod-Code.
 
+**Branches und Werkzeug (29.11.–01.12.2026):** Spike-Code auf `spike/s14-7-wgc` (Worktree `..\sc-cargoplan-s147`, ab
+`bc8e488`: `0404b03` TFM 19041, `e1b9bb2` Probe, `6b4e041` Format – gepusht für Draft-PR #33 –, `fa2bd95` G2/G7,
+`698efb6`/`8dcac22` Farbraum, `b04f01b` Exit-Varianten; wird nie gemergt). Run-Ordner `..\sc-cargoplan-s147-run`
+außerhalb des Repos: `s147.ps1`, `GATE.md`, `watch-fg.ps1`, `g1ana.py`, Datenordner (Kopien des Profils), Belege in
+`evidence\` (Holo = CIG-Material). Profil-Hashes vor und nach den CC-Läufen gleich (26 Dateien). VRto3D-Quelle: V5.1.0
+(`f7d1e95`) mit VRto3DLib `589ba82`, Logs `Steam\logs\vrto3d.txt` und `vrserver.txt`.
+
+**Präzisierung in der Planphase, ratifiziert durch Freigabe (29.11.2026, Punkte 1–7 mit E1–E3):**
+1. Spike-Code auf `spike/s14-7-wgc` im Worktree, nie gemergt; Befund als Commit auf `feat/p14-vr` nach Abnahme.
+2. Run-Ordner außerhalb des Repos; Szene aller Zahlen = Kopie von Martins Profil (Plan vom 29.11. 08:57, Hull B,
+   Holo 6 %); Profil-Hashes vorher = nachher.
+3. G1-Kriterium: WGC gegen `RenderTargetBitmap`, Chebyshev ≤ 2, ≥ 99 % aller und der Holo-Pixel; synthetisches Fenster;
+   PrintWindow als Vergleichszeile; gerissen → Stopp-Regel.
+4. G2 über dem Spiel nach Regel E1 von T14.5, PrintWindow als dritte Reihe.
+5. G3 Ubuntu: Draft-PR `spike/s14-7-wgc` → `feat/p14-vr` nur als CI-Auslöser, danach geschlossen.
+6. CC startet SteamVR ohne Brille selbst; Läufe mit SC und Brille bei Martin (Halt 1).
+7. G6-Kriterium: Ruhe = 0 `FrameArrived` über 60 s, getrennt ohne Cursor, ruhend und bewegt über dem Fenster.
+8. **E1:** welches VRto3D-Profil vor, während und nach CargoPlans Connect aktiv ist (Depth/Convergence).
+9. **E2:** Skip-Liste konfigurierbar → Doku-Zeile T14.6; hartkodiert → PR an `oneup03/VRto3D`, bis dahin Variante (c).
+10. **E3:** welchen Prozessnamen der Release-Lauf bei VRto3D trägt; Auflage 4 in T14.6 danach korrigieren.
+11. Martin (30.11./01.12.): vor dem Urteil Single/Double `IsPremultiplied` und `ColorSpace_Gamma` explizit; Gegenprobe
+    Gamma/Auto/Linear; Exit-Varianten 0 / 250 / 1000 ms (Punkte 1–4 vom 01.12.), je ein Lauf reicht (Martin).
+
+**Befunde bei der Umsetzung:**
+- **RTB taugt nicht als Wahrheit (G1):** `RenderTargetBitmap` rendert `Viewport3D` in Software (andere Kantenglättung):
+  WGC gegen RTB nur 88,1 % aller und 45,5 % der Holo-Pixel ≤ 2, die Abweichungen an den Holo-Kanten. Stattdessen
+  **Doppelaufnahme am Bildschirm**: Overlay über einem schwarzen und einem weißen Fenster direkt darunter
+  (`BitBlt` + `CAPTUREBLT`), WGC-Bild darüber komponiert und verglichen (`g1ana.py`). Strenger als das Kriterium aus 3:
+  zwei Hintergründe, ±1.
+- **TFM 19041 reicht nicht (G3/G5/G6):** `IsBorderRequired` ist UniversalApiContract 12 (20348), `MinUpdateInterval`
+  und `IncludeSecondaryWindows` sind Contract 19 (26100) (Windows Kits 10.0.26100.0 `winrt\windows.graphics.capture.idl`);
+  die Projektion zu 19041 kennt sie nicht. Spike ab `e1b9bb2` mit `net10.0-windows10.0.26100.0` und
+  `SupportedOSPlatformVersion` 10.0.19041.0, Aufrufe hinter `OperatingSystem.IsWindowsVersionAtLeast` (CA1416 sauber).
+- **Linear ist kein Testfall (G2):** `ColorSpace_Linear` mit `B8G8R8A8_UNORM` lehnt SteamVR mit `InvalidTexture` ab
+  (64 Fehler, 0 Uploads in drei Läufen, 30.11. 18:16–18:18 UTC); in diesen Läufen kam kein WGC-Bild in die Brille.
+- **Der helle Eindruck (30.11.)** kam von der Brille auf 100 % Helligkeit (Martin), nicht vom Farbraum.
+
+**Befund (Zahlen aus `evidence\`, Logs und Martins Halt 1, 01.12.2026):**
+
+| Gate | Ergebnis | Beleg |
+|---|---|---|
+| **G1 Alpha** | **bestanden** | Synthetisch (50 % Weiß / deckend Rot / leer): WGC `808080 A80` / `FF0000 AFF` / `000000 A00` = RTB; PrintWindow `808080 AFF` / … / `000000 AFF`. Overlay Hull B 464 × 508 px, WGC über Schwarz und Weiß komponiert = Bildschirm: **100 % von 234 112 Pixeln ±1**, davon 41 503 (Holo 6 %) bzw. 40 061 (30 %) halbtransparent, ebenfalls 100 %; PrintWindow 1,4 % / 1,9 %. Ausgenommen 1 600 Pixel unter dem Schloss-Fenster (`LockWindow`, eigenes Fenster: WGC nimmt es nicht mit, auch nicht mit `IncludeSecondaryWindows`) |
+| **G2 Textur** | **bestanden am Desktop; über dem Spiel nicht gemessen** | `SetOverlayTexture` (DirectX) mit GPU-Kopie in eine eigene Textur (`B8G8R8A8_UNORM` 87, `BIND_SHADER_RESOURCE`, ohne `MISC_SHARED`) ohne Fehler; Kopie 0,09 / 0,15 ms, Submit 0,02 / 0,03 ms (Median / p95; PrintWindow 8,2 ms, S14.0); Working Set 322–331 MB über 2 min Dauer-Änderung (≈ 9,1 Uploads/s), GDI 53 konstant; Aufbau der Quelle 0,4–1,2 s auf dem VR-Thread. Frame-Zeit (Martin, 5 Runden, **ohne SC**): `hull_c` 0,5 %, PrintWindow 6,6 % (+6,1 pp), **WGC 0,5 % (+0,0 pp)**. Brille (Martin): Holo 6 % = Desktop, Farben richtig, **`-Single` flackert nicht**. `IsPremultiplied` von SteamVR zurückgelesen: True; Gamma = Auto (openvr.h v2.15.6 Z. 153: Auto = Gamma bei 8 Bit); `Texture_t` 16 Byte, Offsets 0 / 8 / 12 |
+| **G3 TFM** | Fakten | Projektion als Targeting Pack `Microsoft.Windows.SDK.NET.Ref` (Download-Abhängigkeit, vom SDK gewählt, keine PackageReference): 10.0.19041.57 → `Microsoft.Windows.SDK.NET.dll` 24,9 MB, 10.0.26100.55 → 26,3 MB, dazu `WinRT.Runtime.dll` 2.2.0 (0,5 MB). Build 0 Warnungen, Tests grün (Core 2543, App 2525, Import 430, Ocr 34). **CI grün auf Ubuntu und Windows** (PR #33, Run 46299184058; Ubuntu baut App und App.Tests mit `EnableWindowsTargeting`). Publish 203,6 → 229,3 MiB (+25,7), 392 → 394 Dateien; ZIP 93,25 → 99,96 MB; Delta von v0.8.0 1,14 → 7,92 MB (einmalig). D3D11-Interop eigenes COM über Vtable-Slots (`D3D.cs`, Slots aus `d3d11.h` 10.0.26100.0), kein Paket. Mindest-Windows je API: `CreateForWindow` 1903, `IsCursorCaptureEnabled` 2004 (19041), `IsBorderRequired` 20348, `MinUpdateInterval` 26100 |
+| **G4 Cursor, Cloak** | **bestanden** | `IsCursorCaptureEnabled` an: Cursor im Bild (115 Pixel im 96-px-Feld), Bewegung liefert Frames; aus: 0. `DWMWA_CLOAK` an: 0 Frames in 1 s; danach 1 Frame, identisch mit dem vor dem Cloak – kein verborgenes Bild erreicht die Brille |
+| **G5 Rahmen** | **bestanden ab 20348** | `RequestAccessAsync(Borderless)` und `(Programmatic)` = `Allowed` ohne Rückfrage (unpaketiert, Windows 10.0.26300); `IsBorderRequired = false` → 0 gelbe Pixel (sonst 3 872); Martin: kein gelber Rahmen. Unter Windows 10 (< 20348) lässt sich der Rahmen nicht abschalten (learn.microsoft.com, `IsBorderRequired`) |
+| **G6 Ruhe** | **bestanden** | 60 s ohne Cursor: **0** `FrameArrived` bei 229 WPF-Render-Operationen; Cursor ruhend über dem Fenster 6; bewegt 1 297 (21,6/s); mit `MinUpdateInterval` 100 ms 190 in 20 s (9,5/s) |
+| **G7 Freeze** | Ursache gefunden, eigene Abhilfe belegt | s. u. |
+
+**G7 im Einzelnen (Quelle + Logs):**
+- VRto3D macht **jeden** OpenVR-Client, dessen Exe nicht auf der Skip-Liste steht, zur „App“ – auch
+  `VRApplication_Background` – bei den Events 1306, 409, 404, 1701–1703 (`device_provider.cpp` Z. 181–222). Die
+  Skip-Liste ist **hartkodiert** (`VRto3DLib/include/vrto3dlib/win32_helper.hpp` Z. 771; enthält u. a. `xsoverlay.exe`,
+  `ovrtoolkit.exe`, `ovradvancedsettings.exe`) → **E2: PR**, keine Doku-Zeile.
+- Folgen bei jedem CargoPlan-Connect (`hmd_device_driver.cpp` Z. 1938–2020): Profil `CargoPlan.App.exe_config.json`
+  laden, sonst **Piepton „kein Profil“**; ein vorhandenes CargoPlan-Profil **ersetzt die SC-Werte** (E1; Martins
+  Profil vom 30.11. war eine Kopie des SC-Profils, entstanden beim Speichern im VRto3D-Menü, während CargoPlan „App“
+  war); `auto_focus` recentert 8 + 4 s nach dem Connect (`TriggerOpenVRRecenter[auto_focus#1]`) = **Ursache von T14.5 G5b**.
+- **Freeze:** `Unload` + Renderer pausiert beim Trennen dieses Clients, aber nur bei `wait_count_ == 0`
+  (`device_provider.cpp` Z. 228; 500 je App-Event, Z. 210; −1 je RunFrame, Z. 147–149). SteamVR meldet
+  `ProcessDisconnected` in jedem Fall (`vrserver.txt`). Gemessen (01.12.): Trennen 3,0 / 3,2 / 4,4 s nach dem Connect
+  → kein `Unload`; 7,8 / 10,3 / 41 s → `Unload`. Auch „VR aus“ ≥ ≈ 5 s nach dem Connect pausiert.
+- **Exit-Varianten (Martin, je ein Lauf, SC in VR):** heute (Overlays zerstören, 0 ms, Shutdown), 250 ms, 1000 ms →
+  **Freeze** (`vrto3d.txt` Z. 1137 / 1237 / 1334); **Re-Init** (Shutdown, sofort `VR_Init` Background, sofort
+  Shutdown; 89,6 ms) → **kein Freeze**: `Unload` 08:42:08.549, Re-Connect .626 → `renderer resumed` (Z. 1437–1438),
+  letztes Trennen .639 ignoriert. Danach hält VRto3D die PID des beendeten CargoPlan als App.
+- **Variante (c)** „VR aus ohne Shutdown“: kein `Unload` bei VR aus (zweimal), wohl beim Beenden.
+- **E3:** Der Velopack-Stub `SC-CargoPlan.exe` startet `current\CargoPlan.App.exe` und beendet sich; VRto3D sieht
+  **`CargoPlan.App.exe`** (Portable-ZIP von `bc8e488`).
+- **Zähe Maus nach dem Freeze (Martin):** bis zum Öffnen des Task-Managers. Hypothese „Fokus / Klickdurchlässigkeit“
+  per `watch-fg.log` widerlegt (VRto3D-Fenster durchgehend topmost und click-through, CargoPlan nie im Vordergrund);
+  Ursache offen, tritt nur mit dem Freeze auf. Ausweg aus dem Freeze heute: CargoPlan neu starten (Martin).
+
+**Empfehlung für T14.7a:**
+- WGC ersetzt PrintWindow: `CreateFreeThreaded` (B8G8R8A8), Cursor an, Rahmen aus ab 20348, `MinUpdateInterval`
+  100 ms ab 26100 (sonst das Tor im Feed), GPU-Kopie in eine eigene Textur, `SetOverlayTexture` mit
+  **`ColorSpace_Gamma` explizit** und **`IsPremultiplied`**, **ein Overlay** (G2 `-Single`). Es fallen: `WindowCapture`
+  (PrintWindow, DIB, Cursor-Zeichnen), Key, Rot/Blau-Tausch, Ecken-Maske (WGC liefert echtes Alpha), Double-Buffer,
+  `RenderSignal` (G6) und `VrScanPause` (G4: der Cloak liefert keine Frames) – je mit Nachfolger-Test.
+- TFM `net10.0-windows10.0.26100.0`, `SupportedOSPlatformVersion` 10.0.19041.0, eigenes COM ohne Paket.
+- Freeze: **Re-Init beim Trennen** (VR aus und App-Ende), keine Wartekonstante; parallel PR an `oneup03/VRto3DLib`:
+  `cargoplan.app.exe` auf die Skip-Liste, im Text der Mechanismus (Background-App wird App, `Unload` pausiert trotz
+  laufender Scene-App).
+- **Gegenargumente:** ZIP +6,7 MB und ein einmaliges Update von 7,9 MB; unter Windows 10 bleibt der gelbe Rahmen (VR
+  ab Windows 11 oder Rahmen dokumentieren: **Entscheidung Martin**); ≈ 150 Zeilen unsafe Vtable-Code als Wartungslast
+  statt eines Pakets; der Aufbau der Quelle hält den VR-Thread beim Connect bis 1,2 s; Re-Init lebt von VRto3Ds
+  `wait_count_` und lässt eine tote PID als App zurück (Folge für `auto_exit` beim Spielende nicht gemessen); die
+  Frame-Zeit über dem Spiel fehlt bis zum Gate von T14.7a.
+
+**Entscheidung (Martin, 01.12.2026): VR nur ab Windows 11** (Rahmen abschaltbar ab 20348, G5). Folgen: T14.7a legt fest,
+was VR unter Windows 10 zeigt (Schalter, Hinweis); `MinUpdateInterval` erst ab 26100, darunter das eigene Tor im Feed;
+T14.6 nennt Windows 11 als Voraussetzung für VR (Release-Notes, Wiki-Seite „VR“). **Abgenommen 01.12.2026 (Martin).**
+
 #### [ ] T14.7a Umsetzung: WGC-Feed (nach Freigabe des Spikes)
 
 - WGC-Feed ersetzt `PrintWindow`; Key, Rot/Blau-Tausch und Double-Buffer entfallen, wenn G2 hält; `RenderSignal`, wenn
@@ -883,6 +976,9 @@ Das ist die einzige Stelle mit erneuter Rückfrage an Martin.
 - Nachfolger-Test für jeden gestrichenen Test (Lehre Phase 8)
 - D131-Addendum: Pfad c ist die Entscheidung, Pfad b die Geschichte
 - Freeze (S14.7 G7): umsetzen, was der Spike-Befund trägt; sonst Known issue in T14.6 nach Martins Entscheidung
+- Aus dem Befund S14.7: Gate „CargoPlan mit VR an und sichtbarem Overlay schließen, SC in VR vorn → kein Freeze“
+  dreimal, dazu „VR aus ≥ 15 s nach dem Connect“ dreimal (Martin, 01.12.); der Workaround „CargoPlan neu starten“ bleibt
+  nur als Hinweis für ältere Builds
 
 **Akzeptanz / Gate:** Hull B mit Holo 6 % in der Brille = Desktop-Bild (Martin); G1-Frame-Zeit über dem Spiel
 (`t145.ps1 -G3`) und B6 aus T14.5 einmal wiederholen; danach Merge `feat/p14-vr` → `main` nach K1 der Freigabe T14.5
@@ -892,9 +988,11 @@ Das ist die einzige Stelle mit erneuter Rückfrage an Martin.
 
 **Warum:** Phase 14 geht als v0.9.0 raus; VR braucht eine Voraussetzungskette, die kein Spieler errät.
 - Muster T13.8 (`docs/tasks-archive/release-v0.8.0.md`)
-- Wiki-Seite „VR“: Voraussetzungskette aus Martins Setup, Empfehlung Numpad 5 für Recenter, VRto3D-Hinweis „No profile
-  found for App SC-CargoPlan.exe“ mit Piepton: Profil `SC-CargoPlan.exe_config.json` neben dem StarCitizen-Profil
-  anlegen oder den Hinweis in VRto3D abschalten (Auflage 4 S14.0)
+- Wiki-Seite „VR“: Voraussetzungskette aus Martins Setup, Empfehlung Numpad 5 für Recenter, VRto3D-Piepton beim
+  Einschalten von VR: VRto3D sucht `CargoPlan.App.exe_config.json` (S14.7 E3, nicht `SC-CargoPlan.exe_config.json`).
+  ~~Profil anlegen~~ **kein eigenes Profil empfehlen:** ein CargoPlan-Profil ersetzt Depth/Convergence des Spiels,
+  solange CargoPlan verbunden ist (S14.7 E1); höchstens als Kopie des SC-Profils, bis VRto3D CargoPlan überspringt (PR,
+  S14.7 E2) (Auflage 4 S14.0, korrigiert durch S14.7)
 - Known issues: „content in the exact background color turns see-through in VR“ (Auflage 2 S14.0), Kante ≤ 4096 px,
   Takt über dem Spiel, Downgrade v0.9.0 → v0.8.0 startet mit Defaults, nur wenn `vr` oder ein VR-Hotkey in
   settings.json gesetzt ist (T14.3a, Punkt 1; T14.3b, Punkt 3; ohne VR-Nutzung schreibt v0.9.0 keins von beiden)
@@ -905,8 +1003,8 @@ Das ist die einzige Stelle mit erneuter Rückfrage an Martin.
 - Befund T14.3b (VRto3D): Known issue und Wiki-Satz im VRto3D-Abschnitt, etwa „Closing CargoPlan without a running
   game leaves its last picture in the headset; VRto3D pauses its renderer.“ – mit laufendem SC gilt das auch (T14.5
   G5a), Text je nach Ergebnis von S14.7 G7 / T14.7a; dazu **T14.5 G5b: VRto3Ds `auto_focus` recentert ≈ 12 s nach dem
-  Connect auch die Sicht in SC** (Known issue + Wiki-Satz); Profilname prüfen: VRto3D sucht
-  `CargoPlan.App.exe_config.json` (T14.5), Auflage 4 nennt `SC-CargoPlan.exe_config.json`
+  Connect auch die Sicht in SC** (Known issue + Wiki-Satz; Ursache laut S14.7: VRto3D hält CargoPlan für die App und
+  startet sein `auto_focus` für sie); Profilname: `CargoPlan.App.exe` (S14.7 E3)
 - VR-Scan (Befund T14.2, T14.5 G3: 0 von 7 mit Reward): Known issue „F3 in VR liest nur, was im gezoomten
   Desktop-Mirror im Scanbereich liegt“ **mit Folge**: Zielnamen können abgeschnitten werden, eine Station wird dann zu
   mehreren Stopps (Plan in VR prüfen oder am Desktop scannen); Wiki-Satz (englisch, Text liefert Claude.ai). Der Satz
