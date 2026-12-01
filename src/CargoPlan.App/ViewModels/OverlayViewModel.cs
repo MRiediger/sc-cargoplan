@@ -587,7 +587,8 @@ public sealed partial class OverlayViewModel(Ship ship, ShipCatalog? ships = nul
         }
 
         // U1, U3 (T13.1, D118): an offer scanned for the Routes tab is an observation only; no step, no number, no save.
-        if (IsRoutesTabSelected && scanned.View == ContractView.Offer)
+        // A hidden Plan tab keeps nothing out (K13), whatever routes.tab says.
+        if (IsPlanTabActive && scanned.View == ContractView.Offer)
         {
             return scanned.ToObservation(DateTime.UtcNow) is { } observed
                 ? new(ScanReportKind.Observed, Observed: observed.Key, Fit: Routes?.FitOf(observed), Route: ActiveRoute?.OfferNote(scanned))
@@ -625,9 +626,39 @@ public sealed partial class OverlayViewModel(Ship ship, ShipCatalog? ships = nul
     /// <summary>
     /// "Routes" is the selected tab of the tab strip, labelled Plan (D118, D120; K1 of the T13.2 approval), also while
     /// locked (E2): an offer's scan stays out of the cargo (U1, U3). Starts from settings.json (<c>routes.tab</c>).
+    /// The player's choice only: with the Plan tab hidden (K13) it stays as it was, and <see cref="IsPlanTabActive"/> decides.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPlanTabActive))]
     public partial bool IsRoutesTabSelected { get; set; }
+
+    /// <summary>
+    /// The player wants the tab strip with the Plan tab (K13, <c>routes.showPlanTab</c>); false = the overlay as in v0.7.0.
+    /// Set from settings.json at the start and by the settings window's switch.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPlanTabShown), nameof(IsPlanTabActive))]
+    public partial bool IsPlanTabWanted { get; set; } = true;
+
+    /// <summary>The tab strip shows (K13): wanted, or a route runs (point 3), whose block and station bar need it.</summary>
+    public bool IsPlanTabShown => IsPlanTabWanted || ActiveRoute?.HasRoute == true;
+
+    /// <summary>
+    /// The Plan tab is shown and selected (K13): its view takes the room of legend and ship view, the overlay takes the
+    /// focus on a click, and an offer's scan stays out of the cargo.
+    /// </summary>
+    public bool IsPlanTabActive => IsPlanTabShown && IsRoutesTabSelected;
+
+    /// <summary>The Plan tab went away with its route (K13, E1, H2 of the approval).</summary>
+    public const string PlanTabHiddenText = "Plan tab hidden. Turn it on again in Settings › Plan tab.";
+
+    partial void OnIsPlanTabWantedChanged(bool value)
+    {
+        if (value)
+        {
+            SetNotice(NoticeSource.PlanTab, null);
+        }
+    }
 
     /// <summary>
     /// The Plan tab's content (T13.2): the port matrix of the hauling data in use; null in tests without it. Its recipe is
@@ -687,6 +718,17 @@ public sealed partial class OverlayViewModel(Ship ship, ShipCatalog? ships = nul
                     if (e.PropertyName is nameof(ActiveRouteViewModel.Route) or nameof(ActiveRouteViewModel.ExtraWays))
                     {
                         Routes?.ShowRoute(value.Route, value.ExtraWays);
+                    }
+
+                    // K13: a route keeps the Plan tab shown; as it ends with the switch off, the tab goes and says so (E1).
+                    if (e.PropertyName == nameof(ActiveRouteViewModel.HasRoute))
+                    {
+                        OnPropertyChanged(nameof(IsPlanTabShown));
+                        OnPropertyChanged(nameof(IsPlanTabActive));
+                        if (!value.HasRoute && !IsPlanTabWanted)
+                        {
+                            SetNotice(NoticeSource.PlanTab, PlanTabHiddenText);
+                        }
                     }
                 };
             }
@@ -1080,6 +1122,7 @@ public sealed partial class OverlayViewModel(Ship ship, ShipCatalog? ships = nul
 
     private void HistoryChanged()
     {
+        SetNotice(NoticeSource.PlanTab, null); // K13: the next step of the plan clears it, as a move's line
         OnPropertyChanged(nameof(CanUndo));
         OnPropertyChanged(nameof(CanRedo));
         UndoCommand.NotifyCanExecuteChanged();

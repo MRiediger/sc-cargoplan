@@ -461,6 +461,12 @@
                 <GroupBox x:Name="RoutesSection" Header="Plan tab" Style="{StaticResource SectionStyle}"
                           d:DataContext="{d:DesignInstance vm:RoutesSettingsViewModel}">
                     <StackPanel>
+                        <!-- K13: off = the overlay as in v0.7.0, no tab strip, F3 on an offer goes into the cargo (routes.showPlanTab).
+                             A running plan needs the tab: checked and disabled then, with the reason under it. -->
+                        <CheckBox Content="Show the Plan tab" IsChecked="{Binding ShowPlanTab}" IsEnabled="{Binding CanChangeShowPlanTab}" Margin="0,3"
+                                  ToolTip="Off: no Cargo | Plan strip, and F3 on an offer goes into the cargo. Your plans and scans stay." />
+                        <TextBlock Text="{x:Static vm:RoutesSettingsViewModel.LockedHint}" TextWrapping="Wrap" Margin="0,0,0,4"
+                                   Visibility="{Binding IsShowPlanTabLocked, Converter={StaticResource BooleanToVisibilityConverter}}" />
                         <DockPanel Style="{StaticResource RowStyle}" ToolTip="The boards show every contract up to your rank">
                             <TextBlock Text="Your rank" Style="{StaticResource LabelStyle}" />
                             <ComboBox ItemsSource="{x:Static vm:RoutesSettingsViewModel.RankChoices}" DisplayMemberPath="Text"

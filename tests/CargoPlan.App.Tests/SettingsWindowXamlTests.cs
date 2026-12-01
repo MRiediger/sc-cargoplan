@@ -145,6 +145,14 @@ public partial class SettingsWindowXamlTests
         var bindings = section.Descendants().SelectMany(e => e.Attributes()).Select(a => $"{a.Parent!.Name.LocalName}.{a.Name.LocalName}={a.Value}").ToList();
 
         section.Attribute("Header")!.Value.Should().Be("Plan tab");
+
+        // K13: the first row hides the tab; locked while a plan runs, with the reason under it.
+        var first = section.Elements().Single().Elements().First();
+        (first.Name.LocalName, (string?)first.Attribute("Content")).Should().Be(("CheckBox", "Show the Plan tab"));
+        bindings.Should().Contain("CheckBox.IsChecked={Binding ShowPlanTab}");
+        bindings.Should().Contain("CheckBox.IsEnabled={Binding CanChangeShowPlanTab}");
+        bindings.Should().Contain("TextBlock.Text={x:Static vm:RoutesSettingsViewModel.LockedHint}");
+        bindings.Should().Contain("TextBlock.Visibility={Binding IsShowPlanTabLocked, Converter={StaticResource BooleanToVisibilityConverter}}");
         bindings.Should().Contain("ComboBox.ItemsSource={x:Static vm:RoutesSettingsViewModel.RankChoices}");
         bindings.Should().Contain("ComboBox.SelectedValue={Binding Rank}");
         bindings.Should().Contain("ComboBox.ItemsSource={x:Static vm:RoutesSettingsViewModel.FactionChoices}");

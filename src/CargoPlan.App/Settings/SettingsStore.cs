@@ -290,6 +290,12 @@ public static class SettingsStore
             routes = routes with { Tab = RoutesSettings.CargoTab };
         }
 
+        // K13: true is what a missing key says; kept as null, so the next save leaves the key out for v0.8.0.
+        if (routes.ShowPlanTab == true)
+        {
+            routes = routes with { ShowPlanTab = null };
+        }
+
         if (!EnumWords.TryParse<HaulRank>(routes.Rank, out _))
         {
             problems.Add($"routes.rank \"{routes.Rank}\" is not a rank (trainee … master), using master.");

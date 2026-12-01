@@ -613,8 +613,10 @@
             <!-- Tab strip "Cargo | Plan" (T13.2, D120): a line of its own under the header, not a part of it, so the header's
                  rules stay (D110: the name never trims, the tools wrap to a second line that goes while locked). Left-aligned;
                  the free room right of it moves the window, as the header's does. Plan is the Routes tab (K1 of the T13.2
-                 approval): IsRoutesTabSelected, kept in settings.json as routes.tab. -->
-            <StackPanel x:Name="TabStrip" DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,2,0,0">
+                 approval): IsRoutesTabSelected, kept in settings.json as routes.tab. The views follow IsPlanTabActive, shown and
+                 selected: with routes.showPlanTab false the strip goes and the overlay is as in v0.7.0, the choice stays (K13). -->
+            <StackPanel x:Name="TabStrip" DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,2,0,0"
+                        Visibility="{Binding IsPlanTabShown, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <Button x:Name="CargoTab" Command="{Binding ShowCargoCommand, Mode=OneTime}" Style="{StaticResource TabButtonStyle}"
                         ToolTip="Cargo: what goes on which rack of the ship">
                     <StackPanel>
@@ -622,7 +624,7 @@
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource TabTextStyle}">
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsRoutesTabSelected}" Value="True">
+                                        <DataTrigger Binding="{Binding IsPlanTabActive}" Value="True">
                                             <Setter Property="Opacity" Value="0.55" />
                                         </DataTrigger>
                                     </Style.Triggers>
@@ -633,7 +635,7 @@
                             <Border.Style>
                                 <Style TargetType="Border" BasedOn="{StaticResource TabMarkStyle}">
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsRoutesTabSelected}" Value="True">
+                                        <DataTrigger Binding="{Binding IsPlanTabActive}" Value="True">
                                             <Setter Property="Visibility" Value="Hidden" />
                                         </DataTrigger>
                                     </Style.Triggers>
@@ -650,7 +652,7 @@
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource TabTextStyle}">
                                     <Setter Property="Opacity" Value="0.55" />
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsRoutesTabSelected}" Value="True">
+                                        <DataTrigger Binding="{Binding IsPlanTabActive}" Value="True">
                                             <Setter Property="Opacity" Value="1" />
                                         </DataTrigger>
                                     </Style.Triggers>
@@ -662,7 +664,7 @@
                                 <Style TargetType="Border" BasedOn="{StaticResource TabMarkStyle}">
                                     <Setter Property="Visibility" Value="Hidden" />
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsRoutesTabSelected}" Value="True">
+                                        <DataTrigger Binding="{Binding IsPlanTabActive}" Value="True">
                                             <Setter Property="Visibility" Value="Visible" />
                                         </DataTrigger>
                                     </Style.Triggers>
@@ -707,7 +709,7 @@
                                 <Setter Property="DockPanel.Dock" Value="Top" />
                             </DataTrigger>
                             <!-- The Plan tab (D120) takes the room of legend and ship view. -->
-                            <DataTrigger Binding="{Binding IsRoutesTabSelected}" Value="True">
+                            <DataTrigger Binding="{Binding IsPlanTabActive}" Value="True">
                                 <Setter Property="Visibility" Value="Collapsed" />
                             </DataTrigger>
                         </Style.Triggers>
@@ -1399,7 +1401,7 @@
                         <Style TargetType="ContentControl">
                             <Setter Property="Visibility" Value="Collapsed" />
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsRoutesTabSelected}" Value="True">
+                                <DataTrigger Binding="{Binding IsPlanTabActive}" Value="True">
                                     <Setter Property="Visibility" Value="Visible" />
                                 </DataTrigger>
                             </Style.Triggers>
@@ -1410,7 +1412,7 @@
                     <Grid.Style>
                         <Style TargetType="Grid">
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsRoutesTabSelected}" Value="True">
+                                <DataTrigger Binding="{Binding IsPlanTabActive}" Value="True">
                                     <Setter Property="Visibility" Value="Collapsed" />
                                 </DataTrigger>
                             </Style.Triggers>

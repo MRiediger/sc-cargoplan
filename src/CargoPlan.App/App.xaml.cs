@@ -438,6 +438,7 @@ public partial class App : Application
         {
             IsManuallyLocked = options.Locked,
             IsRoutesTabSelected = settings.Routes.IsPlanTab,
+            IsPlanTabWanted = settings.Routes.IsPlanTabShown,
             Routes = routes,
             ActiveRoute = activeRoute,
             PlaceShort = hauling is HaulingLoad.Loaded { Data.Positions: var shortPositions } ? name => PlaceNames.ShortOf(name, shortPositions) : null,
@@ -455,7 +456,12 @@ public partial class App : Application
         sessionForRoutes = session;
 
         // The settings window's Plan tab section writes rank and faction too (T13.3): the tab's filter follows.
-        session.RoutesChanged += (_, changed) => routes.Follow(changed);
+        // K13: the section's switch shows and hides the tab at once.
+        session.RoutesChanged += (_, changed) =>
+        {
+            routes.Follow(changed);
+            viewModel.IsPlanTabWanted = changed.IsPlanTabShown;
+        };
 
         // A hotkey the migration to schema 3 took is said once (T10.4a): the file is written now, the old one stays as the
         // backup, and the hint stays for the run (B14). Every other load writes nothing until a change (D31).
@@ -482,9 +488,15 @@ public partial class App : Application
 
         // The tab strip (T13.2, D120): the selected tab is kept for the next start; with Plan selected, offers stay out of
         // the cargo (D118), and the log says so once, as the start opens there.
-        if (viewModel.IsRoutesTabSelected)
+        if (viewModel.IsPlanTabActive)
         {
             AppLog.Write("Routes", "the Plan tab is selected: offers stay out of the cargo");
+        }
+
+        // K13, point 3: a route from the last run needs its block and station bar, so the tab shows until it ends.
+        if (!settings.Routes.IsPlanTabShown && activeRoute.HasRoute)
+        {
+            AppLog.Write("Routes", "routes.showPlanTab is false, but a plan is running: the Plan tab shows until it ends");
         }
 
         viewModel.PropertyChanged += (_, e) =>
@@ -508,7 +520,7 @@ public partial class App : Application
             () => CreateHotkeysViewModel(session),
             () => CreateUpdateSettingsViewModel(session),
             () => CreateShipDataSettingsViewModel(session),
-            () => CreateRoutesSettingsViewModel(session, routes),
+            () => CreateRoutesSettingsViewModel(session, routes, activeRoute),
             () => CreateVrSettingsViewModel(session, viewModel),
             scan.Start,
             _activeShipData is { } active ? HoloSource.UnavailableText(active) : null);
@@ -797,15 +809,24 @@ public partial class App : Application
 
     /// <summary>
     /// The settings window's Plan tab section (T13.3): rank, faction, times and the measured times' switch (T13.6c) into the
-    /// session's routes section; under the switch the Plan tab's count of measured loops, through its interface only.
+    /// session's routes section; under the switch the Plan tab's count of measured loops, through its interface only. The
+    /// Plan tab's own switch (K13) is locked while the overlay's route runs.
     /// </summary>
-    private static RoutesSettingsViewModel CreateRoutesSettingsViewModel(SettingsSession session, IMeasuredSummary measured) => new(
+    private static RoutesSettingsViewModel CreateRoutesSettingsViewModel(SettingsSession session, IMeasuredSummary measured, ActiveRouteViewModel route) => new(
         session.Current.Routes,
-        (rank, faction, times, useMeasured, mapLegendHeight) => session.ChangeRoutes(
-            session.Current.Routes with { Rank = rank, Faction = faction, Times = times, UseMeasured = useMeasured, MapLegendHeight = mapLegendHeight }),
+        (rank, faction, times, useMeasured, mapLegendHeight, showPlanTab) => session.ChangeRoutes(session.Current.Routes with
+        {
+            Rank = rank,
+            Faction = faction,
+            Times = times,
+            UseMeasured = useMeasured,
+            MapLegendHeight = mapLegendHeight,
+            ShowPlanTab = showPlanTab,
+        }),
         handler => session.RoutesChanged += handler,
         handler => session.RoutesChanged -= handler,
-        measured);
+        measured,
+        route);
 
     /// <summary>
     /// The settings window's Updates section (U8, U9), made per window like the hotkeys'. Check now offers into the overlay's

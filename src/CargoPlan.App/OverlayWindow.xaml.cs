@@ -298,9 +298,9 @@ public partial class OverlayWindow : Window
         toolWindow.Closed += (_, _) => viewModel.PropertyChanged -= onChanged;
     }
 
-    /// <summary>Lock and tab set the ex-styles (D11 addendum T13.3a); other changes leave them.</summary>
+    /// <summary>Lock and the active tab set the ex-styles (D11 addendum T13.3a, K13); other changes leave them.</summary>
     internal static bool AffectsInputStyles(string? propertyName) =>
-        propertyName is nameof(OverlayViewModel.IsLocked) or nameof(OverlayViewModel.IsRoutesTabSelected);
+        propertyName is nameof(OverlayViewModel.IsLocked) or nameof(OverlayViewModel.IsPlanTabActive);
 
     /// <summary>Locked = click-through; the tab decides activation while unlocked, see <see cref="NativeMethods.SetOverlayInput"/>.</summary>
     private void ApplyInputStyles()
@@ -311,7 +311,7 @@ public partial class OverlayWindow : Window
             return; // Not shown yet; OnSourceInitialized applies the current state.
         }
 
-        NativeMethods.SetOverlayInput(hwnd, _viewModel.IsLocked, _viewModel.IsRoutesTabSelected);
+        NativeMethods.SetOverlayInput(hwnd, _viewModel.IsLocked, _viewModel.IsPlanTabActive);
     }
 
     private void ApplyLock(bool locked)

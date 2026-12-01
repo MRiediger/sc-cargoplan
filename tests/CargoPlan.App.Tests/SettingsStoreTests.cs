@@ -1125,6 +1125,46 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void The_Plan_tab_shows_without_the_switch_and_its_key_is_not_written()
+    {
+        // K13 (point 1): missing = shown; v0.8.0 refuses an unknown key in a known section, so only "false" is ever written.
+        RoutesSettings.Default.ShowPlanTab.Should().BeNull();
+        RoutesSettings.Default.IsPlanTabShown.Should().BeTrue();
+
+        SettingsStore.Save(SettingsPath, AppSettings.Default);
+
+        SavedFile()["routes"]!.AsObject().ContainsKey("showPlanTab").Should().BeFalse();
+    }
+
+    [Fact]
+    public void A_hidden_Plan_tab_is_kept_and_written_as_false()
+    {
+        var settings = AppSettings.Default with { Routes = RoutesSettings.Default with { ShowPlanTab = false } };
+
+        SettingsStore.Save(SettingsPath, settings);
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+
+        SavedFile()["routes"]!["showPlanTab"]!.GetValue<bool>().Should().BeFalse();
+        loaded.Should().Be(settings);
+        loaded.Routes.IsPlanTabShown.Should().BeFalse();
+        problem.Should().BeNull();
+    }
+
+    [Fact]
+    public void A_shown_Plan_tab_written_by_hand_reads_as_the_default_and_loses_its_key_on_the_next_save()
+    {
+        // K13: "true" is what a missing key says; kept as null, the next save leaves the key out for v0.8.0.
+        WriteFile("""{ "schemaVersion": 3, "routes": { "showPlanTab": true } }""");
+
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+        SettingsStore.Save(SettingsPath, loaded);
+
+        problem.Should().BeNull();
+        loaded.Routes.Should().Be(RoutesSettings.Default);
+        SavedFile()["routes"]!.AsObject().ContainsKey("showPlanTab").Should().BeFalse();
+    }
+
+    [Fact]
     public void Routes_keep_what_the_file_says()
     {
         WriteFile("""{ "schemaVersion": 3, "routes": { "tab": "plan", "rank": "senior", "faction": "cfp", "hub": "Baijini Point" } }""");
