@@ -982,6 +982,88 @@ T14.6 nennt Windows 11 als Voraussetzung für VR (Release-Notes, Wiki-Seite „V
 (`t145.ps1 -G3`) und B6 aus T14.5 einmal wiederholen; danach Merge `feat/p14-vr` → `main` nach K1 der Freigabe T14.5
 (Draft-PR als CI-Auslöser, grün, lokal `--no-ff`, Martin pusht).
 
+**Präzisierung in der Planphase, ratifiziert durch Freigabe (01.12.2026, Punkte 1–9 mit K1, E1, E2):**
+1. Unter Windows 10 (Build < 22000, `VrSupport`) kein VR: der Toggle kann nicht laufen, `vr.enabled` schaltet nichts
+   ein, `vr` und die VR-Hotkeys bleiben in settings.json unangetastet, eine Logzeile beim Start. **E1:** der Abschnitt
+   „VR“ bleibt mit Kopf und zeigt „VR mode requires Windows 11.“ statt der Regler (ein fehlender Abschnitt liest sich als
+   „Feature fehlt“).
+2. WGC-Tests im Standardlauf und in CI; kann `windows-latest` nicht, dann mit Martins OK „nur von Hand“.
+3. Kein PR an VRto3D in T14.7a: Martin hat beim Entwickler ein Issue eröffnet.
+4. Ein Thread: Quelle (D3D11-Kontext) und alle OpenVR-Aufrufe auf dem VR-Thread; der Aufnahme-Thread fällt.
+5. Der Pool wird bei jedem Poll geleert, nur der neueste Frame wartet aufs 100-ms-Tor (unter 26100 sonst verlorene Frames).
+6. Ein Overlay `cargoplan.vr`, gezeigt mit der ersten angenommenen Textur.
+7. Kante > 4096 px bleibt abgelehnt mit Notice.
+8. Re-Init nur bei VR aus und App-Ende, nicht bei Quit, Fehler oder abgelehntem Connect. **K1:** vor dem Prod-Code aus
+   den Logs belegen, ob Variante (b) „Destroy → Shutdown“ reicht (dann (b), kein Re-Init); ist Re-Init nötig, kommt
+   „VR aus → 15 s warten → kein Sprung der Sicht, kein Piepton“ ins Gate und die Nebenwirkung in das D131-Addendum und
+   einen Known issue „with VRto3D“.
+9. Kein Wiederaufbau nach Device-Removed: gezählt, eine Logzeile je Fenster.
+10. **E2:** `RequestAccessAsync(Borderless)` blockierend auf dem VR-Thread (kein Dispatcher dort, nie der UI-Thread),
+    Kommentar an der Stelle, Timeout 5 s, damit das Quit nicht hinter einem hängenden WinRT-Aufruf steht.
+
+**K1 aus den Logs (01.12.2026):** Variante (b) ist der Pfad von T14.3b bis T14.5 (`ShutDown`: Overlays zerstören,
+`VR_Shutdown`) und **reicht nicht**: S14.7 Exit-Variante „heute“ (08:39, Trennen 9,1 s nach dem Connect) → `Unload`,
+`renderer paused`, Freeze (`vrto3d.txt` Z. 1137), ebenso `wait:250` / `wait:1000` (Z. 1237 / 1334); „VR aus“ 41 s nach
+dem Connect → `Unload` + pausiert (Z. ≈ 673). Martins Beobachtung „VR aus, dann schließen → kein Freeze“ mit dem
+T14.3b-Build fällt in VRto3Ds Fenster: ein Trennen ≤ ≈ 5 s nach dem letzten App-Event wird ignoriert (3,0 / 3,2 / 4,4 s
+→ kein `Unload`; 7,8 / 10,3 / 41 s → `Unload`, S14.7 D3). **Re-Init bleibt**, mit Gate-Punkt und Nebenwirkung (Regel
+K1). Bisher keine Nebenwirkung gesehen: im S14.7-Lauf `reinit` (08:42:08, danach 26 min SC bis 09:08:42) und in CCs zwei
+Läufen (01.12.) nach dem Re-Connect weder „No profile“ noch `auto_focus` in `vrto3d.txt`.
+
+**Befunde bei der Umsetzung:**
+- **Cloak:** der Cloak allein liefert keinen Frame; eine Änderung während des Cloaks liefert das Fenster, wie es
+  gezeichnet ist, nie ein leeres Bild (`WgcSourceTests`, dreimal: roter Rand deckend, geänderte Stelle in neuer Farbe).
+  Feiner als S14.7 G4 („0 Frames in 1 s“, ohne Änderung). Der Schutz von `VrScanPause` (kein leeres Bild in der Brille)
+  hält ohne Pause.
+- **Neue Fenstergröße:** der erste Frame kommt noch in einer Fläche der alten Größe (abgeschnitten); ein mit `Recreate`
+  neu gemachter Pool liefert bis zur nächsten Änderung **nichts** (Test lief 3 s ins Leere). Darum startet eine neue
+  Größe eine neue Capture-Session, die liefert ihren ersten Frame sofort.
+- **Invariante 3 (CC, Release `b861e56`, Datenordner ohne `vr`):** `openvr_api.dll`, `Microsoft.Windows.SDK.NET.dll`,
+  `d3d11.dll`, `GraphicsCapture.dll` nicht geladen, Exit 0. **`WinRT.Runtime.dll` lädt beim Start**, auch ohne VR: mit
+  dem neuen TFM löst NuGet von CommunityToolkit.Mvvm 8.4.2 das Asset `net8.0-windows10.0.17763` auf, dessen
+  CsWinRT-Modulinitialisierer (`GlobalVtableLookup`) es lädt (Gegenprobe ohne die Datei: Absturz in `<Module>..cctor`
+  aus `App.OnStartup`). Kein Teil des VR-Stapels; im D131-Addendum genannt. `main` (1f970b3): `WinRT.Runtime` nicht
+  geladen, `dxgi.dll` bei beiden.
+
+**Eigene Läufe (CC, 01.12.2026, Release `b861e56`, SteamVR mit VRto3D ohne SC, Run-Ordner `..\sc-cargoplan-t147a-run`):**
+- VR an (Kopie von `data-vr` aus S14.7): „capture up in 1051.8 ms: window 464×508, borderless access Allowed, border
+  required False, cursor True, min update interval 100 ms“; in Ruhe `arrived=0 uploads=0`; Schließen → „re-init: None in
+  78.9 ms“, „turned off in 136.1 ms“, Exit 0 nach 206 ms; `vrto3d.txt`: `Unload` → `renderer paused` → Re-Connect →
+  `renderer resumed`, danach nichts mehr.
+- `t147a.ps1 -G3 -Rounds 1` am Desktop: `hull_c` 0,2 %, `vr` 0,2 % (119,7 fps), „vr connected“; Feed bei drehender
+  Kamera 95–96 Uploads je 10 s, Kopie 0,15–0,17 ms Median (p95 0,28–0,31), Submit 0,01 ms, Working Set 292–296 MB,
+  GDI 27 konstant; Re-Init 87,9 ms; `-Freeze`: „after the last Unload (the re-init): no-profile beeps 0, auto_focus
+  recenters 0“, „renderer running at the end“.
+- Draft-PR #34 (`feat/p14-vr` → `main`, nur CI-Auslöser): grün auf Ubuntu und Windows, `WgcSourceTests` laufen auf
+  `windows-latest` mit (App 2507 = lokal 2508 ohne den lokalen Scratch-Test).
+
+**Nachfolger der gestrichenen Tests (Lehre Phase 8):**
+
+| Gestrichen | Nachfolger |
+|---|---|
+| `FramePixelsTests` (Key ±1, zwei daneben deckend, Inhalt deckend, vormultipliziert, R/B-Tausch, Ecken-Maske, ohne Rundung, maskiertes Pixel) | `WgcSourceTests.A_frame_carries_the_windows_alpha_premultiplied_in_bgra`: 50 % Weiß `80 80 80 A80`, Rot deckend, leer A0, außerhalb der Rundung A0, Format B8G8R8A8 (kein Tausch) |
+| `RenderSignalTests` (Ruhe, Pinsel, Kamera, Animation, Detach) | `WgcSourceTests`: in Ruhe kein Frame, Pinselfarbe → Frame, Kamera im Viewport → Frame, nach Dispose nichts; Animation = Folge von Änderungen (Feed-Takt in `VrFeedTests`) |
+| `RenderSignalTests` Style ×2 (`VrFrameStyle`) | entfällt mit dem Key; Rundung im Alpha-Test |
+| `VrScanPauseTests` ×4, `VrFeedTests` Scan und Cloak | `WgcSourceTests.A_cloaked_window_shows_no_blank_picture` |
+| `VrFeedTests` Start/Trailing, Takt 10 Hz, Ersetzen, Wiederverwenden, Unchanged, TooLarge, Statistikzeile | neue `VrFeedTests`: erster Frame sofort, Burst → neuester am Tor, ≤ 10/s, in Ruhe nichts, > 4096 px bis es passt, Zeile je Fenster auch in Ruhe, Fehler eine Zeile je Fenster, abgelehnte Textur |
+| `VrFeedTests` Cursor | `WgcSourceTests.The_overlays_capture_shows_the_cursor_and_no_border` |
+| `VrFeedTests` Hänger/Stop/ein Aufnahme-Thread, PrintWindow-Wartezeile | `OpenVrSessionTests`: Quelle auf dem VR-Thread gebaut, benutzt, entsorgt; Quit < 1 s bei blockiertem UI-Thread (besteht); Aufbauzeit der Quelle als Logzeile |
+| `VrOverlayHostTests` Double-Buffer ×7 | neue `VrOverlayHostTests`: Flag IsPremultiplied, erste Textur zeigt, abgelehnte zeigt nichts, nach Destroy wieder, Breite/Alpha/Transform aufs eine Overlay |
+| `OpenVrSessionTests` Flip, Key in use am zweiten Overlay, Quit während A lädt | ein Overlay: „The_next_frame_goes_up_into_the_same_overlay“, Key in use, Quit ohne Re-Init; neu: Re-Init bei Aus und Dispose, abgelehnter Re-Init nur geloggt, Quelle wirft → Notice |
+
+**Gate (Martin, SC in VR, Luma/VRto3D, Release `b861e56` im Run-Ordner, `t147a.ps1`):** offen
+
+| Punkt | Ergebnis | Beleg |
+|---|---|---|
+| Hull B, Holo 6 %: Brille = Desktop-Bild | offen | |
+| G1 Frame-Zeit über dem Spiel (`-G3`, 5 Runden, Regel E1 von T14.5) | offen | |
+| B6 Holo-Schwelle (Vorher: ≥ 20 % erträglich) | offen | |
+| Freeze: CargoPlan mit VR an und sichtbarem Overlay schließen, SC vorn, 3× (`-Mark` / `-Freeze`) | offen | |
+| Freeze: VR aus ≥ 15 s nach dem Connect, 3× | offen | |
+| K1: VR aus → 15 s warten → kein Sprung der Sicht, kein Piepton | offen | |
+| Kein gelber Rahmen, Cursor in der Brille sichtbar | offen | |
+| F3 mit VR an: kein leeres Bild in der Brille | offen | |
+
 ### [ ] T14.6 Release v0.9.0
 
 **Warum:** Phase 14 geht als v0.9.0 raus; VR braucht eine Voraussetzungskette, die kein Spieler errät.
@@ -991,7 +1073,8 @@ T14.6 nennt Windows 11 als Voraussetzung für VR (Release-Notes, Wiki-Seite „V
   ~~Profil anlegen~~ **kein eigenes Profil empfehlen:** ein CargoPlan-Profil ersetzt Depth/Convergence des Spiels,
   solange CargoPlan verbunden ist (S14.7 E1); höchstens als Kopie des SC-Profils, bis VRto3D CargoPlan überspringt (PR,
   S14.7 E2) (Auflage 4 S14.0, korrigiert durch S14.7)
-- Known issues: „content in the exact background color turns see-through in VR“ (Auflage 2 S14.0), Kante ≤ 4096 px,
+- Known issues: ~~„content in the exact background color turns see-through in VR“ (Auflage 2 S14.0)~~ (entfällt mit dem
+  Key, T14.7a), VR nur ab Windows 11 (unter Windows 10 zeigt der Abschnitt „VR“ eine Zeile, T14.7a), Kante ≤ 4096 px,
   Takt über dem Spiel, Downgrade v0.9.0 → v0.8.0 startet mit Defaults, nur wenn `vr` oder ein VR-Hotkey in
   settings.json gesetzt ist (T14.3a, Punkt 1; T14.3b, Punkt 3; ohne VR-Nutzung schreibt v0.9.0 keins von beiden)
 - Known issues aus T14.2: Popups (Tooltips, Schiffsliste, Kontextmenüs) erscheinen in VR nicht, nur das Overlay-Fenster
@@ -1000,7 +1083,8 @@ T14.6 nennt Windows 11 als Voraussetzung für VR (Release-Notes, Wiki-Seite „V
   Quest-Nutzer nicht)
 - Befund T14.3b (VRto3D): Known issue und Wiki-Satz im VRto3D-Abschnitt, etwa „Closing CargoPlan without a running
   game leaves its last picture in the headset; VRto3D pauses its renderer.“ – mit laufendem SC gilt das auch (T14.5
-  G5a), Text je nach Ergebnis von S14.7 G7 / T14.7a; dazu **T14.5 G5b: VRto3Ds `auto_focus` recentert ≈ 12 s nach dem
+  G5a), Text je nach Ergebnis von S14.7 G7 / T14.7a (Re-Init beim Trennen, Gate T14.7a; Nebenwirkung des Re-Inits
+  als Known issue „with VRto3D“, falls das Gate eine zeigt, K1); dazu **T14.5 G5b: VRto3Ds `auto_focus` recentert ≈ 12 s nach dem
   Connect auch die Sicht in SC** (Known issue + Wiki-Satz; Ursache laut S14.7: VRto3D hält CargoPlan für die App und
   startet sein `auto_focus` für sie); Profilname: `CargoPlan.App.exe` (S14.7 E3)
 - VR-Scan (Befund T14.2, T14.5 G3: 0 von 7 mit Reward): Known issue „F3 in VR liest nur, was im gezoomten
