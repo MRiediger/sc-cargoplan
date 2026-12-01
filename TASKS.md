@@ -83,7 +83,7 @@ Regeln aus Fehlern, die durchgerutscht sind. Gelten für jeden Task.
 
 ## Komfort K13 – Plan-Reiter ausblendbar (1.12.2026, Branch `feat/k13-plan-tab-toggle` von `main`)
 
-### [ ] K13 Plan-Reiter ausblendbar, `routes.showPlanTab` (D120-Addendum K13)
+### [x] K13 Plan-Reiter ausblendbar, `routes.showPlanTab` (D120-Addendum K13, `f31ee5d`, abgenommen 1.12.)
 
 **Warum:** Wer nur nach Ladeplan fliegt, braucht die Leiste „Cargo | Plan“ nicht: 26 px, und F3 auf ein Angebot bleibt aus
 der Ladung, wenn zuletzt „Plan“ gewählt war. Abschaltbar, dann sieht das Overlay aus wie v0.7.0; Daten bleiben.
@@ -93,11 +93,11 @@ der Ladung, wenn zuletzt „Plan“ gewählt war. Abschaltbar, dann sieht das Ov
 - Doku: settings-format.md, D120-Addendum, Wiki „Plan tab“ (lokaler Clone `..\sc-cargoplan.wiki`)
 
 **Akzeptanz:**
-- [ ] Schalter aus → Leiste und Plan-Ansicht weg, Ladung und Legende wie v0.7.0; an → Reiter zurück, Wahl wie vorher
-- [ ] F3 auf ein Angebot bei ausgeblendetem Reiter → in die Ladung, Beobachtung in routes.json
-- [ ] `routes.tab` wird beim Ausblenden nie überschrieben
-- [ ] Laufende Route: Reiter sichtbar trotz `false`, Haken gesetzt und gesperrt mit Hinweis; End plan → Reiter weg + Notice
-- [ ] settings.json: Schlüssel fehlt = an, nur `false` wird geschrieben
+- [x] Schalter aus → Leiste und Plan-Ansicht weg, Ladung und Legende wie v0.7.0; an → Reiter zurück, Wahl wie vorher
+- [x] F3 auf ein Angebot bei ausgeblendetem Reiter → in die Ladung, Beobachtung in routes.json
+- [x] `routes.tab` wird beim Ausblenden nie überschrieben
+- [x] Laufende Route: Reiter sichtbar trotz `false`, Haken gesetzt und gesperrt mit Hinweis; End plan → Reiter weg + Notice
+- [x] settings.json: Schlüssel fehlt = an, nur `false` wird geschrieben
 
 **Präzisierung in der Planphase, ratifiziert durch Freigabe (1.12.2026):**
 1. `bool? ShowPlanTab` mit `WhenWritingNull`, fehlt = an; an entfernt den Schlüssel (v0.8.0 verweigert unbekannte Schlüssel
@@ -122,8 +122,10 @@ Offer-Zweig zurück auf `IsRoutesTabSelected` → `Offer_with_the_Plan_tab_hidde
 Notice, Löschen der Notice), `RoutesSwitchTests` (Angebot bei ausgeblendetem Reiter), `OverlayTabStripXamlTests`,
 `OverlayInputStylesTests`, `SettingsWindowXamlTests`.
 
-**Gate am Aufzug (Martin):** aus = sieht aus wie v0.7.0, F3 auf ein Angebot landet in der Ladung; an = Reiter zurück,
-Matrix voll.
+**Gate am Aufzug (1.12.2026, eigener `--data-dir` mit Kopie von settings.json ohne `vr`, `showPlanTab: false`, plan.json
+und routes.json mit laufender Route „Everus Harbor ring“, Martin):** laufende Route hält den Reiter, Haken gesperrt mit
+Hinweis, End plan → Reiter weg + Notice; aus = sieht aus wie v0.7.0, F3 auf ein Angebot landet in der Ladung; an = Reiter
+zurück, Matrix voll – **bestanden** (Martin).
 
 ---
 
