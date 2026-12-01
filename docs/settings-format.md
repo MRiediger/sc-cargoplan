@@ -363,7 +363,9 @@ the same way, so the key is written only while the tab is hidden.
 `vr` holds the VR mode (T14.3a, D131): whether it is on and where the overlay hangs in the headset, relative to your head
 when it is placed. Missing or `null` means the defaults, a missing key inside it its default. **The overlay doesn't write
 `vr` until a VR setting is set**, so a file you never set VR in stays readable for v0.8.0. A number out of its range is
-set to the nearest limit, with a notice (`"widthMeters": 9` → 3), and the rest applies.
+set to the nearest limit, with a notice (`"widthMeters": 9` → 3), and the rest applies. The VR mode needs Windows 11
+(T14.7a): below it `vr` and the VR hotkeys stay in the file untouched, nothing turns VR on, and the settings window's
+**VR** section says "VR mode requires Windows 11." instead of its controls.
 
 | Key | What | Default | Range |
 |---|---|---|---|

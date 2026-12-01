@@ -1,7 +1,7 @@
 # SC-CargoPlan – VR-Modus: Erkenntnisse & Design
 
 Stand: 27. November 2026 (Alpha 4.10.x, Martins Kette Luma Ultra ← VRto3D ← SteamVR ← SC/OpenXR). Grundlage: Versuch mit
-Desktop+ am 26.11. und Spike S14.0 am 27.11. (Befund in [`TASKS.md`](../../TASKS.md), Abschnitt „S14.0 VR-Spike“; die
+Desktop+ am 26.11. und Spike S14.0 am 27.11. (Befund in [`phase-14-vr.md`](../tasks-archive/phase-14-vr.md), Abschnitt „S14.0 VR-Spike“; die
 Belege aus `evidence\` sind nach der Abnahme verloren gegangen, es zählt der Befund). **D-Einträge gehen vor**, vor allem
 [D131](../decisions.md).
 
@@ -31,8 +31,8 @@ gespiegeltes Fenster in Martins Kette ankommt.
 
 ### 2.2 S14.0 (27.11.)
 
-Gate-Tabellen, G2/G3-Messungen und offene Punkte stehen im Befund (TASKS.md, Abschnitt „S14.0 VR-Spike“, nach dem
-Phasenende im Phasenarchiv). Hier nur die Kernaussagen:
+Gate-Tabellen, G2/G3-Messungen und offene Punkte stehen im Befund ([`phase-14-vr.md`](../tasks-archive/phase-14-vr.md),
+Abschnitt „S14.0 VR-Spike“). Hier nur die Kernaussagen:
 
 | Gate | Kernaussage |
 |---|---|
@@ -137,3 +137,21 @@ y = 1,5 m, 13–18 s später kommt der Reset und setzt ihn auf (0, 0, 0), Yaw 0.
 
 1. **Wer löst `SeatedZeroPoseReset` 13–18 s nach dem Connect aus** (Luma-Bridge, Desktop+)? Das Design hängt nicht davon
    ab: T14.3b reagiert auf das Event, statt auf ein Timing zu hoffen.
+
+## 6. Endstand (01.12.2026, Release v0.9.0)
+
+- **Gebaut:** T14.1 Sitzung, Quit, Reconnect · T14.2 Feed · T14.3a `vr` in settings.json, Reader hält fremde Abschnitte
+  (D105-Addendum) · T14.3b Hotkeys, Recenter, Place, Numpad ohne Modifier · T14.4 Abschnitt „VR“ · T14.5 Gate im Spiel,
+  neue Defaults (28° / 1° / 1,45 m / 0,10 m / 0,60 m / 100 %) · S14.7 + T14.7a WGC-Feed, Re-Init gegen VRto3Ds Freeze.
+- **Wo der Entwurf überholt ist:** Pfad b (`PrintWindow`, Aufnahme-Thread, Color-Key, Rot/Blau-Tausch, Double-Buffer,
+  `RenderSignal`, Scan-Pause) → Pfad c: Windows.Graphics.Capture, D3D11-Textur per `SetOverlayTexture`, ein Overlay, ein
+  VR-Thread (D131-Addendum T14.7a). Damit entfallen die Known issues Color-Key und Takt aus §4 (T14.7a: +0,3 pp über dem
+  Spiel); VR nur ab Windows 11 (Rahmen abschaltbar ab 20348).
+- **Offen 1 geklärt:** den Reset löst **VRto3D** aus (`auto_focus` ≈ 12 s nach dem Connect); VRto3D hält jeden
+  OpenVR-Client außerhalb seiner hartkodierten Skip-Liste für die App, sucht das Profil `CargoPlan.App.exe_config.json`
+  (nicht `SC-CargoPlan.exe…`) und pausiert beim Trennen seinen Renderer (Freeze) – Abhilfe Re-Init beim Trennen;
+  Issue beim Entwickler: [oneup03/VRto3DLib#4](https://github.com/oneup03/VRto3DLib/issues/4).
+- **Known issues für Spieler:** Wiki-Seite [VR mode](https://github.com/MRiediger/sc-cargoplan/wiki/VR-mode) und
+  Release-Notes v0.9.0.
+- Zahlen, Gates und Präzisierungen je Task: [`phase-14-vr.md`](../tasks-archive/phase-14-vr.md); Release-Protokoll
+  [`release-v0.9.0.md`](../tasks-archive/release-v0.9.0.md).
