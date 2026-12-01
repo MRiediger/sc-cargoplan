@@ -192,9 +192,22 @@ public sealed class OpenVrSessionTests : IDisposable
     public void A_quit_is_acknowledged_within_a_second_while_the_ui_thread_is_blocked()
     {
         // S14.0 G6: SteamVR ends a process that doesn't acknowledge within ≈ 5 s. The report reaches a blocked UI thread
-        // like Dispatcher.InvokeAsync: queued, never waited for.
+        // like Dispatcher.InvokeAsync: queued, never waited for. The UI thread is a thread of its own with a queue, not a
+        // pool thread per report: blocked pool threads starved under parallel tests (CI run 46613823758 on main waited 5 s
+        // for the second report).
         using var ui = new ManualResetEventSlim();
-        using var session = new OpenVrSession(_vr, report => Task.Run(() => { ui.Wait(); _reports.Enqueue(report); }), VrOffset.Default);
+        using var queue = new BlockingCollection<VrReport>();
+        var uiThread = new Thread(() =>
+        {
+            ui.Wait();
+            foreach (var report in queue.GetConsumingEnumerable())
+            {
+                _reports.Enqueue(report);
+            }
+        })
+        { IsBackground = true, Name = "blocked UI thread" };
+        uiThread.Start();
+        using var session = new OpenVrSession(_vr, queue.Add, VrOffset.Default);
         session.Start();
         WaitFor(() => _vr.Calls.Contains("Transform 1"));
 
@@ -206,6 +219,8 @@ public sealed class OpenVrSessionTests : IDisposable
         _reports.Should().BeEmpty();
         ui.Set();
         WaitFor(() => _reports.Count == 2);
+        queue.CompleteAdding();
+        uiThread.Join();
     }
 
     [Fact]
