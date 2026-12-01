@@ -213,6 +213,42 @@ a time in VR“ wie im Wiki, Anlass: zweiter Start über den Velopack-Stub). **E
 Convergence 1 stehen in `StarCitizen.exe_config.json`, der Wiki-Satz „in the Star Citizen profile“ bleibt. CLAUDE.md
 (Distribution) mit den gemessenen Größen, nicht den S14.7-Zahlen: Publish-Ordner 229 MiB, 394 Dateien; ZIP 99,9 MiB
 (+7,6 MB); Delta von v0.8.0 8,3 MB; Tarball unverändert 66,7 MB, 328 Dateien.
+
+**Stufe 3 – Draft-PR, Merge, Probe (CC, 1.12.2026):**
+- Draft-PR [#36](https://github.com/MRiediger/sc-cargoplan/pull/36) nur für CI: Run 46645318214 grün auf `ubuntu-latest`,
+  `windows-latest` und „Linux CLI from the release tarball“; mit dem Push von `main` auf *merged*.
+- Sauberer Worktree auf `791d6dd` (Inhalt = Merge): Build `0 Warnung(en)`, `dotnet format --verify-no-changes` Exit 0,
+  Tests Core 2543/2543, App 2518/2518, Import 430/430, Ocr 34/34.
+- Merge `--no-ff` lokal → **`2503263`**. `publish.ps1 -Version 0.9.0 -DeltaBase github` darauf: `Delta base:
+  CargoPlan-0.8.0-full.nupkg`, 17 Dateien gepatcht, 375 gleich, 4 neu, Delta 8 281 414 B; Layout- und Tarball-Check
+  passed; ZIP 104 794 857 B. B7-Referenz: Runtime 10.0.15, `coreclr.dll` 10.0.1526.53008.
+- Wiki `v0.9.0` → `master` lokal `--no-ff` (`e990f9b`). Martin (1.12.): `main` gepusht, CI grün (Run 46646963029), Tag
+  `v0.9.0` (annotiert) auf `2503263`, Wiki gepusht.
+
+**Release-Prüfung (CC, 1.12.2026)**, alle Assets frisch in einen leeren Ordner geladen:
+
+| Prüfung | Soll | Ist |
+|---|---|---|
+| CI auf `main` (Merge-Push) | grün | Run 46646963029 success |
+| Workflow „Release“ | grün | Run 46652397556 success, 3 min 43 s |
+| Tag | auf dem Merge | `v0.9.0` annotiert, zeigt auf `2503263` |
+| Release | Latest, kein Pre-Release, kein Draft | `isPrerelease false`, `isDraft false`, `releases/latest` = `v0.9.0`, 13:07:16 UTC |
+| Body | = `docs/release-notes/v0.9.0.md` | zeichengleich nach CRLF→LF (8 217 Zeichen) |
+| Assets | 7 | ZIP 104 794 406, `.sha256` 98, Full 104 838 417, Delta 8 270 794, Feed 734, Tarball 66 680 744, `.sha256` 107 |
+| SHA256 ZIP / Tarball | = `.sha256` | beide gleich |
+| `releases.win.json` | 0.9.0 voll + Delta, Size/SHA1 = Asset | beide gleich; dazu `Full 0.8.0` 97 265 229 = Asset von v0.8.0 |
+| `check-portable.ps1` gegen den Download | passed | `passed (394 files in current\, 110 ship files of ships-2026.11.2, 5 PDBs, version 0.9.0)` |
+| `check-cli-tarball.ps1` gegen den Download | passed | `passed (328 files in SC-CargoPlan-Cli/, 110 ship files of ships-2026.11.2, CargoPlan.Cli executable, version 0.9.0)` |
+| ZIP-Wurzel | `SC-CargoPlan.exe`, `Update.exe`, `.portable`, `current\` | genau diese |
+| Runtime (B7) | = lokales Pack | 10.0.15 beide, `coreclr.dll` 10.0.1526.53008 |
+| Cli-Version | `0.9.0+2503263…` | `0.9.0+2503263dd665213a25c28e2e5ab3e3ba578b147d`; `ships --version` mit leerem Datenordner `ships-2026.11.2 (baseline)` |
+| OpenVR im ZIP | DLL + Lizenz, byte-gleich mit dem Pin | `current\openvr_api.dll` und `current\openvr\LICENSE.txt`, SHA256 = T14.1 |
+| Windows-SDK-Projektion | im ZIP | `Microsoft.Windows.SDK.NET.dll`, `WinRT.Runtime.dll` |
+| Linux unter WSL (Ubuntu 24.04.2) | entpackt, startet ohne `chmod` | `CargoPlan.Cli` `-rwxr-xr-x`, `--version` `0.9.0+2503263…`, `ships --version` `ships-2026.11.2 (baseline)`, beide Hauling-Dateien |
+| Invariante 3 relativ (E1) | ohne `vr` keine Zusatzmodule außer TFM-bedingten | v0.8.0 gegen v0.9.0 aus den Downloads, je leerer `--data-dir`, 3 Paare: in jedem Paar nur **`winrt.runtime.dll`** dazu (TFM, T14.7a); dazu je Lauf schwankend `system.net.quic`/`system.net.requests` (Update-Check, in beiden Versionen) und einmal `apphelp.dll`; kein `openvr_api`, `d3d11`, `graphicscapture`, `microsoft.windows.sdk.net` in keinem Lauf; Exit 0, keine settings.json |
+| Erster Frame gegen v0.8.0 | unverändert | abwechselnd, leerer Datenordner, aus den Downloads: Serie 1 (3 Paare) v0.8.0 795/769/768, v0.9.0 934/770/**1 655**; Serie 2 (5 Paare) v0.8.0 770/757/776/760/799 → 770, v0.9.0 787/794/780/774/783 → 783. Median aller 8: v0.8.0 769,5 ms, v0.9.0 785 ms (**+16 ms**); ein Ausreißer über 1 s (Serie 1) → Entscheidung Martin (Backlog-Auslöser „erster Frame über 1 s in einer Release-Prüfung“) |
+| Größe | +7,6 MB gegen v0.8.0 | ZIP 99,9 MiB (104 794 406 B), +7 573 188 B gegen v0.8.0; Delta von v0.8.0 8,27 MB; Tarball 66,7 MB (CLAUDE.md seit Halt 2) |
+| Wiki | live | `VR-mode` mit Footer v0.9.0 und dem E2-Satz, Home und Troubleshooting mit Footer v0.9.0 |
 - Entwurf `docs/release-notes/v0.9.0.md`, Aufbau v0.8.0: Headline · Updating · New: VR mode · Changed (K13, Numpad,
   B19) · Files · Size · Known issues (VR + gültige aus v0.8.0) · Fuß mit OpenVR-Credit, Valve im Disclaimer, OpenVR im
   Nicht-MIT-Satz. Jede Zeile hat Commits in der Vollständigkeitstabelle. Link-Check: 9 externe URLs 200; `VR-mode`
