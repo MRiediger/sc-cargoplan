@@ -249,6 +249,16 @@ Convergence 1 stehen in `StarCitizen.exe_config.json`, der Wiki-Satz „in the S
 | Erster Frame gegen v0.8.0 | unverändert | abwechselnd, leerer Datenordner, aus den Downloads: Serie 1 (3 Paare) v0.8.0 795/769/768, v0.9.0 934/770/**1 655**; Serie 2 (5 Paare) v0.8.0 770/757/776/760/799 → 770, v0.9.0 787/794/780/774/783 → 783. Median aller 8: v0.8.0 769,5 ms, v0.9.0 785 ms (**+16 ms**); ein Ausreißer über 1 s (Serie 1) → Entscheidung Martin (Backlog-Auslöser „erster Frame über 1 s in einer Release-Prüfung“) |
 | Größe | +7,6 MB gegen v0.8.0 | ZIP 99,9 MiB (104 794 406 B), +7 573 188 B gegen v0.8.0; Delta von v0.8.0 8,27 MB; Tarball 66,7 MB (CLAUDE.md seit Halt 2) |
 | Wiki | live | `VR-mode` mit Footer v0.9.0 und dem E2-Satz, Home und Troubleshooting mit Footer v0.9.0 |
+
+**Halt 3 (Martin, 1.12.2026), Teil 1:** „Erster Frame akzeptiert, Backlog-Zeile wie vorgeschlagen; Aufräumen OK.“
+
+**Nachlauf (CC, 1.12.2026):**
+- Vor dem Löschen die Belege von S14.7 ohne Bilder (Holo = CIG-Material) auf den Spike-Branch (Lehre S14.0):
+  `spike/s14-7-wgc` `ff50fca` (fünf `probe.log`, `GATE.md`, `s147.ps1`, `g1ana.py`, `watch-fg.ps1`), nur lokal.
+- Worktrees `..\sc-cargoplan-s147` und `..\sc-cargoplan-t145-main` entfernt (beide sauber), Run-Ordner `s147-run`,
+  `t145-run`, `t147a-run` (mit den Profil-Sicherungen der Gates) gelöscht.
+- Gemergte Branches `feat/p14-vr` und `release/v0.9.0` lokal und remote gelöscht, Wiki-Branch `v0.9.0` gelöscht.
+  Bleiben: `spike/s14-vr`, `spike/s14-vr-finding`, `spike/s14-7-wgc` (Belege).
 - Entwurf `docs/release-notes/v0.9.0.md`, Aufbau v0.8.0: Headline · Updating · New: VR mode · Changed (K13, Numpad,
   B19) · Files · Size · Known issues (VR + gültige aus v0.8.0) · Fuß mit OpenVR-Credit, Valve im Disclaimer, OpenVR im
   Nicht-MIT-Satz. Jede Zeile hat Commits in der Vollständigkeitstabelle. Link-Check: 9 externe URLs 200; `VR-mode`
@@ -282,6 +292,9 @@ Kein Plan, sondern Reaktion: wird erst zum Task, wenn der Anlass eintritt.
   39 ms), von Martin akzeptiert. Gegen: ohne Umbau wird jeder Start mit jeder Schicht ein Stück langsamer; mit Umbau
   muss der Plan-Reiter einen Ladezustand zeigen. **Auslöser:** Nutzer-Report über einen langsamen Start oder ein erster
   Frame über 1 s in einer Release-Prüfung.
+  **Stand v0.9.0 (T14.6, Halt 3):** abwechselnd aus den Downloads, Median aus 8 Starts v0.8.0 769,5 ms, v0.9.0 785 ms
+  (+16 ms); ein Start von v0.9.0 mit 1 655 ms (Serie 1), Serie 2 ohne Ausreißer (783 ms Median). Von Martin als
+  Ausreißer akzeptiert, kein Task. Auslöser bleibt; ein zweiter Ausreißer über 1 s in einer Release-Prüfung zählt.
 - ~~VR-Textur als D3D11-Textur per `SetOverlayTexture` (Pfad c, D131)~~ → umgesetzt in T14.7a (WGC-Feed, D131-Addendum
   T14.7a), ausgeliefert mit v0.9.0.
 - Owned Popups (Tooltip, Schiffsliste, Kontextmenü) je Popup-HWND aufnehmen (WGC wie das Overlay, `WgcSource`) und an
