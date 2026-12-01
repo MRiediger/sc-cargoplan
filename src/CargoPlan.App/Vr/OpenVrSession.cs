@@ -450,7 +450,24 @@ internal sealed class OpenVrSession(IOpenVr vr, Action<VrReport> report, VrOffse
             return;
         }
 
+        // S14.7 G7 exit variants (CARGOPLAN_S147_EXIT): wait:<ms> = overlays destroyed, wait, then shutdown;
+        // reinit = shutdown, init again, shutdown at once (a disconnect right after a connect, VRto3D's wait_count_).
+        var exit = Environment.GetEnvironmentVariable("CARGOPLAN_S147_EXIT") ?? "";
+        if (exit.StartsWith("wait:", StringComparison.Ordinal) && int.TryParse(exit[5..], out var waitMs))
+        {
+            AppLog.Write(LogContext, Invariant($"S14.7 exit: overlays destroyed, waiting {waitMs} ms before VR_Shutdown"));
+            Thread.Sleep(waitMs);
+        }
+
         vr.Shutdown();
+        if (exit == "reinit")
+        {
+            var watch = Stopwatch.StartNew();
+            var again = vr.Init(EVRApplicationType.VRApplication_Background);
+            vr.Shutdown();
+            AppLog.Write(LogContext, Invariant($"S14.7 exit: re-init {again} and shutdown again in {watch.Elapsed.TotalMilliseconds:F1} ms"));
+        }
+
         (_initialized, _connected, _placing) = (false, false, false);
     }
 
