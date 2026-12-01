@@ -207,6 +207,12 @@ und E2“):**
   ZIP 104 794 874 B (99,9 MiB) gegen v0.8.0 97 221 218 B: **+7,57 MB** (+7,2 MiB). Die +6,7 / 7,9 des Startprompts
   stammen aus S14.7 (MiB, gegen einen lokalen 0.8.1-Pack mit OpenVR); die Notes nennen die gemessenen Werte
   (+7,6 MB, Delta ≈ 8 MB).
+
+**Notes freigegeben (Halt 2, 1.12.2026):** `a0f0ba6` von Claude.ai freigegeben mit **E1** (Known issue „One CargoPlan at
+a time in VR“ wie im Wiki, Anlass: zweiter Start über den Velopack-Stub). **E3 belegt (Martin):** Depth 0.1 /
+Convergence 1 stehen in `StarCitizen.exe_config.json`, der Wiki-Satz „in the Star Citizen profile“ bleibt. CLAUDE.md
+(Distribution) mit den gemessenen Größen, nicht den S14.7-Zahlen: Publish-Ordner 229 MiB, 394 Dateien; ZIP 99,9 MiB
+(+7,6 MB); Delta von v0.8.0 8,3 MB; Tarball unverändert 66,7 MB, 328 Dateien.
 - Entwurf `docs/release-notes/v0.9.0.md`, Aufbau v0.8.0: Headline · Updating · New: VR mode · Changed (K13, Numpad,
   B19) · Files · Size · Known issues (VR + gültige aus v0.8.0) · Fuß mit OpenVR-Credit, Valve im Disclaimer, OpenVR im
   Nicht-MIT-Satz. Jede Zeile hat Commits in der Vollständigkeitstabelle. Link-Check: 9 externe URLs 200; `VR-mode`
