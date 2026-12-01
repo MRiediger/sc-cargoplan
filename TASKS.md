@@ -945,9 +945,7 @@ außerhalb des Repos: `s147.ps1`, `GATE.md`, `watch-fg.ps1`, `g1ana.py`, Datenor
 - **Variante (c)** „VR aus ohne Shutdown“: kein `Unload` bei VR aus (zweimal), wohl beim Beenden.
 - **E3:** Der Velopack-Stub `SC-CargoPlan.exe` startet `current\CargoPlan.App.exe` und beendet sich; VRto3D sieht
   **`CargoPlan.App.exe`** (Portable-ZIP von `bc8e488`).
-- **Zähe Maus nach dem Freeze (Martin):** bis zum Öffnen des Task-Managers. Hypothese „Fokus / Klickdurchlässigkeit“
-  per `watch-fg.log` widerlegt (VRto3D-Fenster durchgehend topmost und click-through, CargoPlan nie im Vordergrund);
-  Ursache offen, tritt nur mit dem Freeze auf. Ausweg aus dem Freeze heute: CargoPlan neu starten (Martin).
+- Ausweg aus dem Freeze heute: CargoPlan neu starten (Martin).
 
 **Empfehlung für T14.7a:**
 - WGC ersetzt PrintWindow: `CreateFreeThreaded` (B8G8R8A8), Cursor an, Rahmen aus ab 20348, `MinUpdateInterval`
