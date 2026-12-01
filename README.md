@@ -19,6 +19,8 @@ shows it in a translucent window next to the game.
 - A **Plan** tab for the run before you fly it: the hauling contracts of your hub as a matrix, a recipe for your ship,
   loops ranked by aUEC per hour, and a map. Start a plan, accept its contracts at the terminal, press F3 on each, and a
   station bar takes you through the stops.
+- **VR mode** (Windows 11, SteamVR): the overlay mirrored into your headset, placed relative to your head; you still
+  work it at the desktop window. More: [VR mode](https://github.com/MRiediger/sc-cargoplan/wiki/VR-mode).
 - Click-through while the game has the mouse. A separate window: nothing is injected into the game.
 - 109 ships and one cargo module configuration. Racks, hull and outline of all but two come from the game files; the
   135c and the 600i Executive Edition still use Fleetyards data.
@@ -85,11 +87,13 @@ nothing else is sent.
   **Download ship holograms**).
 
 A new version or new ship data are downloaded only when you click **Update**. Without a network CargoPlan works as
-before: the ship data are in the ZIP.
+before: the ship data are in the ZIP. The VR mode uses no network.
 
 ## Requirements
 
 - Windows 10/11 x64 (tested on Windows 11). Nothing else to install: .NET comes with it.
+- VR mode: Windows 11 and SteamVR as the active OpenXR runtime
+  ([VR mode](https://github.com/MRiediger/sc-cargoplan/wiki/VR-mode)).
 
 ## Known issues
 
@@ -112,6 +116,17 @@ The Plan tab is new in v0.8.0:
 - Red Wind's regional contracts in Pyro are not shown yet.
 - The planner assumes every contract of your board exists; which ones the terminal offers right now, only the terminal
   shows.
+
+The VR mode is new in v0.9.0:
+
+- Only the overlay window is mirrored: tool tips, the ship list and menus don't show in the headset.
+- F3 in VR reads what Star Citizen's desktop mirror shows. Look at the reward and the contract text when you press F3;
+  even then a destination name at the right edge can be cut off and make one station two stops. Check the plan, or scan
+  at the desktop.
+- With VRto3D: a "no profile" beep when VR connects and one recenter of the game's view about 12 s later. Don't create
+  a CargoPlan profile in VRto3D ([why](https://github.com/MRiediger/sc-cargoplan/wiki/VR-mode#vrto3d)).
+- Going back to v0.8.0 after you set up VR or hid the Plan tab: v0.8.0 starts with the default settings
+  ([Troubleshooting](https://github.com/MRiediger/sc-cargoplan/wiki/Troubleshooting#known-issues)).
 
 All known issues: [Troubleshooting](https://github.com/MRiediger/sc-cargoplan/wiki/Troubleshooting#known-issues).
 
@@ -137,13 +152,16 @@ All known issues: [Troubleshooting](https://github.com/MRiediger/sc-cargoplan/wi
   [octfx/ScDataDumper](https://github.com/octfx/ScDataDumper) and published by the Star Citizen Wiki as
   [StarCitizenWiki/scunpacked-data](https://github.com/StarCitizenWiki/scunpacked-data) – the same extraction
   [api.star-citizen.wiki](https://api.star-citizen.wiki) serves. Thanks to the Star Citizen Wiki and octfx.
+- VR mode through Valve's [OpenVR SDK](https://github.com/ValveSoftware/openvr) (v2.15.6, BSD-3-Clause; the licence is
+  `openvr\LICENSE.txt` next to the app).
 - Stop colors: the [Okabe-Ito palette](https://jfly.uni-koeln.de/color/) and [Paul Tol's](https://sronpersonalpages.nl/~pault/) schemes.
-- Not affiliated with Motherlode, Fleetyards, the Star Citizen Wiki or CIG. Star Citizen is a trademark of Cloud
+- Not affiliated with Motherlode, Fleetyards, the Star Citizen Wiki, Valve or CIG. Star Citizen is a trademark of Cloud
   Imperium Rights LLC.
 
 [MIT](LICENSE). Not under MIT: the ship data and silhouettes and the hauling data (`ship-data\NOTICE.md` next to the
 app, from the [ship data releases](https://github.com/MRiediger/sc-cargoplan-shipdata/releases)) and the ship holograms
-(assets of the same releases, under the same `NOTICE.md`).
+(assets of the same releases, under the same `NOTICE.md`), and Valve's OpenVR library `openvr_api.dll`
+(BSD-3-Clause, `openvr\LICENSE.txt`).
 
 If it helps you:
 
