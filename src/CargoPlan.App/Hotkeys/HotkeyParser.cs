@@ -21,10 +21,12 @@ public static class HotkeyParser
 
     // Ctrl, Alt or Win must be part of it: a polled key reaches the game too (D97), so a bare key or Shift+key (a capital
     // letter) would fire while typing in Star Citizen's chat. F keys are the exception (D104): they type nothing, and the
-    // game opens its own panels with them (F1 mobiGlas, F2 starmap).
+    // game opens its own panels with them (F1 mobiGlas, F2 starmap). So is the numpad (T14.3b, D35/D104 addenda): the
+    // VR player recenters on Numpad 5 without looking for a combination (S14.0 G4).
     private const HotkeyModifiers RequiredModifiers = HotkeyModifiers.Control | HotkeyModifiers.Alt | HotkeyModifiers.Win;
 
     // Source: https://learn.microsoft.com/en-us/windows/win32/inputdev/virtual-key-codes
+    private const uint VK_CLEAR = 0x0C;   // Numpad 5 with NumLock off
     private const uint VK_PAUSE = 0x13;
     private const uint VK_SPACE = 0x20;
     private const uint VK_PRIOR = 0x21; // Page up
@@ -35,6 +37,13 @@ public static class HotkeyParser
     private const uint VK_DELETE = 0x2E;
     private const uint VK_0 = 0x30;     // '0'..'9' are 0x30..0x39
     private const uint VK_A = 0x41;     // 'A'..'Z' are 0x41..0x5A
+    private const uint VK_NUMPAD0 = 0x60; // Num0..Num9 are 0x60..0x69 with NumLock on
+    private const uint VK_NUMPAD5 = 0x65;
+    private const uint VK_MULTIPLY = 0x6A;
+    private const uint VK_ADD = 0x6B;
+    private const uint VK_SUBTRACT = 0x6D;
+    private const uint VK_DECIMAL = 0x6E;
+    private const uint VK_DIVIDE = 0x6F;
     private const uint VK_F1 = 0x70;    // F1..F24 are 0x70..0x87
     private const uint VK_F12 = 0x7B;
     private const uint VK_SCROLL = 0x91;
@@ -80,6 +89,8 @@ public static class HotkeyParser
     /// </summary>
     public static bool TryCreate(HotkeyModifiers modifiers, uint virtualKey, [NotNullWhen(true)] out Hotkey? hotkey, [NotNullWhen(false)] out string? error)
     {
+        // Numpad 5 with NumLock off is VK_CLEAR: the same key, so the same hotkey (S14.0 G4).
+        virtualKey = virtualKey == VK_CLEAR ? VK_NUMPAD5 : virtualKey;
         var (reason, created) = ReservedKeys.TryGetValue(virtualKey, out var reserved) ? (reserved.Reason, null)
             : !KeyNames.ContainsKey(virtualKey) ? (UnknownKeyReason(null), null)
             : Check(modifiers, virtualKey);
@@ -95,6 +106,13 @@ public static class HotkeyParser
 
     /// <summary>Canonical name of a key from the table, e.g. "L", "F5", "PageUp".</summary>
     public static string KeyName(uint virtualKey) => KeyNames[virtualKey];
+
+    /// <summary>
+    /// The second code of a key that has one: Numpad 5 is VK_NUMPAD5 with NumLock on and VK_CLEAR with it off (S14.0 G4).
+    /// The other numpad digits have none of their own: with NumLock off they are the navigation keys' codes
+    /// (Num8 = VK_UP), which GetAsyncKeyState can't tell apart, so they fire only with NumLock on.
+    /// </summary>
+    public static uint? AlternateKey(uint virtualKey) => virtualKey == VK_NUMPAD5 ? VK_CLEAR : null;
 
     private static (string? Error, Hotkey? Hotkey) Parse(string text)
     {
@@ -148,15 +166,23 @@ public static class HotkeyParser
 
     /// <param name="key">As typed; null for a pressed key, which has no name of ours.</param>
     private static string UnknownKeyReason(string? key) =>
-        $"unknown key{(key is null ? "" : $" \"{key}\"")} (use A-Z, 0-9, F1-F11, F13-F24, Pause, ScrollLock, Insert, Delete, Home, End, PageUp, PageDown)";
+        $"unknown key{(key is null ? "" : $" \"{key}\"")} (use A-Z, 0-9, F1-F11, F13-F24, Num0-Num9, NumAdd, NumSubtract, NumMultiply, NumDivide, NumDecimal, Pause, ScrollLock, Insert, Delete, Home, End, PageUp, PageDown)";
 
-    /// <summary>The rule both ways share once the key is known: Ctrl, Alt or Win must be part of it, unless it is an F key (D104).</summary>
+    /// <summary>
+    /// The rule both ways share once the key is known: Ctrl, Alt or Win must be part of it, unless it is an F key (D104) or
+    /// on the numpad (T14.3b). Shift alone with a numpad key is refused: Windows turns Shift+numpad into the key with
+    /// NumLock off and lets Shift go, so the combination wouldn't fire as saved.
+    /// </summary>
     private static (string? Error, Hotkey? Hotkey) Check(HotkeyModifiers modifiers, uint virtualKey) =>
-        (modifiers & RequiredModifiers) == HotkeyModifiers.None && !IsFunctionKey(virtualKey)
-            ? ("it needs Ctrl, Alt or Win unless it is an F key, since the key reaches the game too", null)
-            : (null, new Hotkey(modifiers, virtualKey));
+        (modifiers & RequiredModifiers) != HotkeyModifiers.None ? (null, new Hotkey(modifiers, virtualKey))
+            : IsNumpadKey(virtualKey) && modifiers.HasFlag(HotkeyModifiers.Shift)
+                ? ("Shift alone doesn't work with the numpad, since Windows turns it into the key with NumLock off; use the key alone or with Ctrl, Alt or Win", null)
+            : IsFunctionKey(virtualKey) || IsNumpadKey(virtualKey) ? (null, new Hotkey(modifiers, virtualKey))
+            : ("it needs Ctrl, Alt or Win unless it is an F key or on the numpad, since the key reaches the game too", null);
 
     private static bool IsFunctionKey(uint virtualKey) => virtualKey is >= VK_F1 and < VK_F1 + FunctionKeyCount;
+
+    private static bool IsNumpadKey(uint virtualKey) => virtualKey is >= VK_NUMPAD0 and <= VK_DIVIDE;
 
     private static HotkeyModifiers? FindModifier(string name)
     {
@@ -200,6 +226,18 @@ public static class HotkeyParser
         {
             keys[$"F{i + 1}"] = VK_F1 + i;
         }
+
+        // WPF's Key names without "Pad"; the operators spelled out, since '+' separates the parts.
+        for (var i = 0u; i < 10; i++)
+        {
+            keys[$"Num{i}"] = VK_NUMPAD0 + i;
+        }
+
+        keys["NumMultiply"] = VK_MULTIPLY;
+        keys["NumAdd"] = VK_ADD;
+        keys["NumSubtract"] = VK_SUBTRACT;
+        keys["NumDecimal"] = VK_DECIMAL;
+        keys["NumDivide"] = VK_DIVIDE;
 
         foreach (var (name, _) in ReservedKeys.Values)
         {

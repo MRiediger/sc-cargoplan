@@ -20,6 +20,14 @@
     <EmbeddedResource Include="Looks\*.cargoplan-look.json" LogicalName="looks/%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>
 
+  <!-- The VR mode (D131): Valve's OpenVR SDK v2.15.6 (BSD-3-Clause), byte-identical files from ValveSoftware/openvr.
+       openvr_api.cs compiles through the default glob; the native library goes next to the exe, where the binding's
+       [DllImport("openvr_api")] looks; the licence goes to openvr\ because LICENSE at the root is ours (T14.1). -->
+  <ItemGroup>
+    <None Include="Vr\OpenVR\openvr_api.dll" Link="openvr_api.dll" CopyToOutputDirectory="IfDifferent" />
+    <None Include="Vr\OpenVR\LICENSE" Link="openvr\LICENSE.txt" CopyToOutputDirectory="IfDifferent" />
+  </ItemGroup>
+
   <!-- The view tests click the live control through its internal press and release (T8.3, R4): no public API for tests.
        Source: https://learn.microsoft.com/dotnet/standard/assembly/set-attributes-project-file#set-arbitrary-attributes -->
   <ItemGroup>
@@ -36,7 +44,11 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- The Windows SDK projection for Windows.Graphics.Capture (VR feed, T14.7a, D131): IsBorderRequired is contract 12
+         (20348), MinUpdateInterval contract 19 (26100); both are called behind OperatingSystem.IsWindowsVersionAtLeast,
+         so the app still starts on Windows 10 2004 (S14.7 G3). Source: Windows Kits 10.0.26100.0 winrt\windows.graphics.capture.idl -->
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
     <UseWPF>true</UseWPF>
     <!-- [LibraryImport] generates unsafe marshalling code.
          Source: https://learn.microsoft.com/en-us/dotnet/standard/native-interop/pinvoke-source-generation -->

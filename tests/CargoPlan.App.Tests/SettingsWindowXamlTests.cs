@@ -172,6 +172,55 @@ public partial class SettingsWindowXamlTests
         bindings.Should().Contain("TextBlock.Text={Binding MapLegendHeightText}");
     }
 
+    [Fact]
+    public void The_vr_section_binds_switch_values_place_hotkeys_and_reset()
+    {
+        // T14.4: every value of vr, the place countdown, the three VR hotkeys and the section's reset (D30).
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var root = Root();
+        var section = root.Descendants().Single(e => (string?)e.Attribute(x + "Name") == "VrSection");
+        var bindings = section.Descendants().SelectMany(e => e.Attributes()).Select(a => $"{a.Parent!.Name.LocalName}.{a.Name.LocalName}={a.Value}").ToList();
+
+        section.Attribute("Header")!.Value.Should().Be("VR");
+        bindings.Should().Contain("CheckBox.IsChecked={Binding IsOn}");
+        foreach (var value in (string[])["YawDegrees", "PitchDegrees", "DistanceMeters", "HeightMeters", "WidthMeters", "OpacityPercent"])
+        {
+            bindings.Should().Contain($"Slider.Value={{Binding {value}}}");
+        }
+
+        foreach (var text in (string[])["YawText", "PitchText", "DistanceText", "HeightText", "WidthText", "OpacityText"])
+        {
+            bindings.Should().Contain($"TextBlock.Text={{Binding {text}}}");
+        }
+
+        bindings.Should().Contain("Button.Content={Binding PlaceText}");
+        bindings.Should().Contain("Button.Command={Binding PlaceCommand, Mode=OneTime}");
+        bindings.Should().Contain("Button.Command={Binding ResetCommand, Mode=OneTime}");
+
+        // The hotkeys' editors, in a panel of their own that takes HotkeysViewModel; after the Plan tab, before Updates.
+        var hotkeys = section.Descendants().Single(e => (string?)e.Attribute(x + "Name") == "VrHotkeysPanel");
+        hotkeys.Elements().Where(e => e.Name.LocalName == "ContentControl").Select(e => (string?)e.Attribute("Content"))
+            .Should().Equal("{Binding ToggleVr, Mode=OneTime}", "{Binding RecenterVr, Mode=OneTime}", "{Binding PlaceVr, Mode=OneTime}");
+        var sections = root.Descendants().Where(e => e.Name.LocalName == "GroupBox").Select(e => (string?)e.Attribute("Header")).ToList();
+        sections.IndexOf("VR").Should().Be(sections.IndexOf("Plan tab") + 1);
+        sections.IndexOf("Updates").Should().Be(sections.IndexOf("VR") + 1);
+    }
+
+    [Fact]
+    public void Below_Windows_11_the_vr_section_keeps_its_header_and_shows_one_line_instead_of_its_controls()
+    {
+        // T14.7a, E1: the line and the controls take turns; the header "VR" stays.
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var section = Root().Descendants().Single(e => (string?)e.Attribute(x + "Name") == "VrSection");
+        var line = section.Descendants().Single(e => (string?)e.Attribute("Text") == "{x:Static vm:VrSettingsViewModel.UnavailableText}");
+        var controls = section.Descendants().Single(e => (string?)e.Attribute(x + "Name") == "VrControls");
+
+        line.Attribute("Visibility")!.Value.Should().Be("{Binding IsUnavailable, Mode=OneTime, Converter={StaticResource BooleanToVisibilityConverter}}");
+        controls.Attribute("Visibility")!.Value.Should().Be("{Binding IsAvailable, Mode=OneTime, Converter={StaticResource BooleanToVisibilityConverter}}");
+        controls.Descendants().Should().Contain(e => e.Name.LocalName == "CheckBox", "the switch is a control too");
+        controls.Descendants().Should().Contain(e => (string?)e.Attribute(x + "Name") == "VrHotkeysPanel");
+    }
+
     [GeneratedRegex(@"\{x:Static (?<prefix>\w+):(?<type>\w+)\.(?<member>\w+)\}")]
     private static partial Regex StaticReference();
 }

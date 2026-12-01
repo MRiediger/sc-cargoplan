@@ -6,11 +6,14 @@ namespace CargoPlan.App.ViewModels;
 /// <summary>
 /// The Hotkeys section of the settings window (T4.4, D35): every action, so one can refuse another's combination by
 /// name. No defaults but the scan's F3 (D17, D104); the re-plan came with B4 (D66), the discard with K2.3, the scan with
-/// T10.3.
+/// T10.3. The three VR hotkeys (T14.4) show in the window's VR section, but are checked in the same list.
 /// </summary>
 public sealed class HotkeysViewModel
 {
-    public const string Hint = "Ctrl, Alt or Win required, except for F keys. Hotkeys work while Star Citizen or CargoPlan is in front. The keys reach the game and Windows too, so pick ones neither uses.";
+    public const string Hint = "Ctrl, Alt or Win required, except for F keys and the numpad. Hotkeys work while Star Citizen or CargoPlan is in front. The keys reach the game and Windows too, so pick ones neither uses.";
+
+    /// <summary>Under the VR section's hotkeys (T14.4): only Numpad 5 has a code of its own with NumLock off (T14.3b).</summary>
+    public const string VrHint = "Numpad keys need NumLock on; Numpad 5 works either way.";
 
     /// <summary>
     /// Under the scan's row (D108): clearing the key is how scanning is turned off, and the OCR then stays unloaded. No
@@ -36,6 +39,9 @@ public sealed class HotkeysViewModel
         Undo = new(HotkeyAction.Undo, HotkeyEditor.UndoLabel, settings.Undo, Commit, suspend, resume);
         Redo = new(HotkeyAction.Redo, HotkeyEditor.RedoLabel, settings.Redo, Commit, suspend, resume);
         ResetView = new(HotkeyAction.ResetView, HotkeyEditor.ResetViewLabel, settings.ResetView, Commit, suspend, resume);
+        ToggleVr = new(HotkeyAction.ToggleVr, HotkeyEditor.ToggleVrLabel, settings.ToggleVr, Commit, suspend, resume);
+        RecenterVr = new(HotkeyAction.RecenterVr, HotkeyEditor.RecenterVrLabel, settings.RecenterVr, Commit, suspend, resume);
+        PlaceVr = new(HotkeyAction.PlaceVr, HotkeyEditor.PlaceVrLabel, settings.PlaceVr, Commit, suspend, resume);
     }
 
     public HotkeyEditor Lock { get; }
@@ -54,8 +60,14 @@ public sealed class HotkeysViewModel
 
     public HotkeyEditor ResetView { get; }
 
-    /// <summary>Every editor, in the window's order; the window cancels their recordings.</summary>
-    public IEnumerable<HotkeyEditor> All => [Lock, Overlay, Scan, Replan, Discard, Undo, Redo, ResetView];
+    public HotkeyEditor ToggleVr { get; }
+
+    public HotkeyEditor RecenterVr { get; }
+
+    public HotkeyEditor PlaceVr { get; }
+
+    /// <summary>Every editor, in the window's order (the VR ones last, in their section); the window cancels their recordings.</summary>
+    public IEnumerable<HotkeyEditor> All => [Lock, Overlay, Scan, Replan, Discard, Undo, Redo, ResetView, ToggleVr, RecenterVr, PlaceVr];
 
     private string? Commit(HotkeyEditor editor, Hotkey? hotkey) =>
         hotkey is not null && All.FirstOrDefault(other => !ReferenceEquals(other, editor) && other.Hotkey == hotkey) is { } taken

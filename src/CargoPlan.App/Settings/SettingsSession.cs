@@ -74,7 +74,8 @@ public sealed class SettingsSession
     /// <summary>
     /// From the settings window, once the hotkey is set (D35): saved after <see cref="Debounce"/> as canonical
     /// text. null clears the action and is written as null, so the key stays visible in the file; missing reads the same,
-    /// except for the scan, whose missing key is F3 (D104): there the written null is what keeps it off.
+    /// except for the scan, whose missing key is F3 (D104): there the written null is what keeps it off. The VR hotkeys
+    /// are the exception the other way: cleared, they leave the file (T14.3b, <see cref="HotkeySettings"/>).
     /// </summary>
     public void ChangeHotkey(HotkeyAction action, Hotkey? hotkey)
     {
@@ -92,6 +93,9 @@ public sealed class SettingsSession
                 HotkeyAction.Redo => hotkeys with { Redo = text },
                 HotkeyAction.ResetView => hotkeys with { ResetView = text },
                 HotkeyAction.ScanContracts => hotkeys with { ScanContracts = text },
+                HotkeyAction.ToggleVr => hotkeys with { ToggleVr = text },
+                HotkeyAction.RecenterVr => hotkeys with { RecenterVr = text },
+                HotkeyAction.PlaceVr => hotkeys with { PlaceVr = text },
                 _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
             },
         };
@@ -264,6 +268,28 @@ public sealed class SettingsSession
         _timer.Stop();
         _timer.Start();
         RoutesChanged?.Invoke(this, routes);
+    }
+
+    /// <summary>Raised after a VR change: the settings window's VR section and the mirror follow it (T14.4).</summary>
+    public event EventHandler<VrSettings>? VrChanged;
+
+    /// <summary>
+    /// The VR toggle (vr.enabled), the place mode's release (yaw, pitch) (T14.3b) and the settings window's VR section
+    /// (T14.4): saved after <see cref="Debounce"/> like every change (D30). The first change writes <c>vr</c> into the file
+    /// (T14.3a: not before); the values in force again are no change, so a reset with nothing set writes no <c>vr</c>.
+    /// Applying it is the listeners' of <see cref="VrChanged"/> and the caller's: the toggle is the view model's wish.
+    /// </summary>
+    public void ChangeVr(VrSettings vr)
+    {
+        if (vr == Current.EffectiveVr)
+        {
+            return;
+        }
+
+        Current = Current with { Vr = vr };
+        _timer.Stop();
+        _timer.Start();
+        VrChanged?.Invoke(this, vr);
     }
 
     private void ChangeShipData(UpdateSettings shipData)

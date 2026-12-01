@@ -202,4 +202,92 @@ public class HotkeyParserTests
 
         error.Should().Contain("unless it is an F key");
     }
+
+    // T14.3b (D35/D104 addenda): the numpad needs no modifier either; Num5 is one binding with NumLock on and off.
+
+    private const uint VK_CLEAR = 0x0C;
+    private const uint VK_NUMPAD0 = 0x60;
+    private const uint VK_NUMPAD5 = 0x65;
+
+    [Theory]
+    [InlineData("Num0", 0x60u)]
+    [InlineData("num5", 0x65u)]
+    [InlineData("Num9", 0x69u)]
+    [InlineData("NumMultiply", 0x6Au)]
+    [InlineData("NumAdd", 0x6Bu)]
+    [InlineData("NumSubtract", 0x6Du)]
+    [InlineData("NumDecimal", 0x6Eu)]
+    [InlineData("NumDivide", 0x6Fu)]
+    public void A_numpad_key_needs_no_modifier(string text, uint virtualKey)
+    {
+        Parse(text).Should().Be(new Hotkey(HotkeyModifiers.None, virtualKey));
+    }
+
+    [Theory]
+    [InlineData("ctrl+num5", "Ctrl+Num5")]
+    [InlineData("Alt+numdivide", "Alt+NumDivide")]
+    [InlineData("num0", "Num0")]
+    public void A_numpad_key_reads_back_canonical(string text, string expected)
+    {
+        Parse(text).ToString().Should().Be(expected);
+        Parse(expected).Should().Be(Parse(text));
+    }
+
+    [Fact]
+    public void Shift_alone_with_a_numpad_key_is_refused_typed_and_recorded()
+    {
+        HotkeyParser.TryParse("Shift+Num5", out var hotkey, out var typed).Should().BeFalse();
+        HotkeyParser.TryCreate(HotkeyModifiers.Shift, VK_NUMPAD5, out _, out var recorded).Should().BeFalse();
+
+        hotkey.Should().BeNull();
+        typed.Should().Contain("NumLock");
+        recorded.Should().Be(typed);
+    }
+
+    [Fact]
+    public void Ctrl_Shift_with_a_numpad_key_is_allowed()
+    {
+        Parse("Ctrl+Shift+Num5").Should().Be(new Hotkey(HotkeyModifiers.Control | HotkeyModifiers.Shift, VK_NUMPAD5));
+    }
+
+    [Fact]
+    public void A_recorded_numpad_5_without_NumLock_is_Num5()
+    {
+        HotkeyParser.TryCreate(HotkeyModifiers.None, VK_CLEAR, out var hotkey, out var error).Should().BeTrue(error);
+
+        hotkey.Should().Be(new Hotkey(HotkeyModifiers.None, VK_NUMPAD5));
+        hotkey!.ToString().Should().Be("Num5");
+    }
+
+    [Fact]
+    public void A_recorded_numpad_key_needs_no_modifier()
+    {
+        HotkeyParser.TryCreate(HotkeyModifiers.None, VK_NUMPAD0, out var hotkey, out var error).Should().BeTrue(error);
+
+        hotkey.Should().Be(Parse("Num0"));
+    }
+
+    [Fact]
+    public void Clear_is_no_name_of_its_own()
+    {
+        HotkeyParser.TryParse("Clear", out _, out var error).Should().BeFalse();
+
+        error.Should().Contain("unknown key").And.Contain("Num0-Num9");
+    }
+
+    [Fact]
+    public void Only_Num5_has_a_second_code()
+    {
+        HotkeyParser.AlternateKey(VK_NUMPAD5).Should().Be(VK_CLEAR);
+        HotkeyParser.AlternateKey(VK_NUMPAD0).Should().BeNull();
+        HotkeyParser.AlternateKey(VK_L).Should().BeNull();
+    }
+
+    [Fact]
+    public void The_reason_for_a_bare_letter_names_the_numpad()
+    {
+        HotkeyParser.TryParse("L", out _, out var error);
+
+        error.Should().Contain("numpad");
+    }
 }

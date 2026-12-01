@@ -967,4 +967,128 @@ public sealed class SettingsSessionTests : IDisposable
 
         ((SolidColorBrush)_resources[Keys.WindowBackgroundBrush]).Color.Should().Be(Color.FromArgb(0x40, 0xFF, 0, 0));
     }
+
+    // Every save the overlay makes keeps an unknown section and adds no vr (T14.3a, lesson B18).
+
+    private const string FutureSection = """{ "a": 1, "deep": { "list": [1, "x"] } }""";
+
+    private System.Text.Json.Nodes.JsonObject SavedFile() =>
+        System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(SettingsPath))!.AsObject();
+
+    private SettingsSession CreateFromFile(string content)
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(SettingsPath, content);
+        return Create(SettingsStore.Load(SettingsPath).Settings);
+    }
+
+    [Fact]
+    public void An_unknown_section_survives_every_kind_of_save_and_no_vr_is_added()
+    {
+        var session = CreateFromFile($$"""{ "schemaVersion": 3, "future": {{FutureSection}} }""");
+
+        session.ChangeBounds(Bounds);
+        var afterBounds = SavedFile();
+        session.ChangeLook(Thick, LegendSettings.Default);
+        session.ChangeRoutes(RoutesSettings.Default with { Tab = RoutesSettings.PlanTab });
+        session.ChangeHotkey(HotkeyAction.ToggleLock, Key("Ctrl+Alt+L"));
+        session.Flush();
+        var afterFlush = SavedFile();
+
+        foreach (var file in new[] { afterBounds, afterFlush })
+        {
+            System.Text.Json.Nodes.JsonNode.DeepEquals(file["future"], System.Text.Json.Nodes.JsonNode.Parse(FutureSection)).Should().BeTrue();
+            file.ContainsKey("vr").Should().BeFalse();
+        }
+
+        Saved().Routes.Tab.Should().Be(RoutesSettings.PlanTab);
+        Saved().Hotkeys.ToggleLock.Should().Be("Ctrl+Alt+L");
+    }
+
+    [Fact]
+    public void A_vr_in_the_file_survives_a_save_of_something_else()
+    {
+        var session = CreateFromFile("""{ "schemaVersion": 3, "vr": { "enabled": true, "widthMeters": 0.7 } }""");
+
+        session.ChangeBounds(Bounds);
+
+        Saved().Vr.Should().Be(VrSettings.Default with { Enabled = true, WidthMeters = 0.7 });
+    }
+
+    // T14.3b: the VR toggle and the place mode write vr; the VR hotkeys are written only once set.
+
+    [Fact]
+    public void ChangeVr_writes_vr_on_flush_and_keeps_an_unknown_section()
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(SettingsPath, """{ "schemaVersion": 3, "future": { "x": 1 }, "vr": { "widthMeters": 0.8 } }""");
+        var session = Create(SettingsStore.Load(SettingsPath).Settings);
+
+        session.ChangeVr(session.Current.EffectiveVr with { Enabled = true });
+        session.Current.Vr.Should().Be(VrSettings.Default with { Enabled = true, WidthMeters = 0.8 });
+        session.Flush();
+
+        Saved().Vr.Should().Be(VrSettings.Default with { Enabled = true, WidthMeters = 0.8 });
+        File.ReadAllText(SettingsPath).Should().Contain("\"future\"");
+    }
+
+    [Fact]
+    public void ChangeVr_from_the_defaults_writes_vr_for_the_first_time()
+    {
+        var session = Create();
+
+        session.ChangeVr(session.Current.EffectiveVr with { YawDegrees = -15, PitchDegrees = -10 });
+        session.Flush();
+
+        Saved().Vr.Should().Be(VrSettings.Default with { YawDegrees = -15, PitchDegrees = -10 });
+    }
+
+    // T14.4: the settings window's VR section and the mirror follow vr through VrChanged.
+
+    [Fact]
+    public void A_vr_change_is_told_once_and_the_same_values_not_at_all()
+    {
+        var session = Create();
+        List<VrSettings> told = [];
+        session.VrChanged += (_, vr) => told.Add(vr);
+
+        session.ChangeVr(session.Current.EffectiveVr with { WidthMeters = 0.9 });
+        session.ChangeVr(session.Current.EffectiveVr with { WidthMeters = 0.9 });
+
+        told.Should().Equal(VrSettings.Default with { WidthMeters = 0.9 });
+    }
+
+    [Fact]
+    public void The_defaults_without_vr_in_the_file_are_no_change_and_write_no_vr()
+    {
+        // The VR section's reset with nothing set (T14.4): vr stays out of the file, so v0.8.0 still reads it (T14.3a).
+        var session = Create();
+        List<VrSettings> told = [];
+        session.VrChanged += (_, vr) => told.Add(vr);
+
+        session.ChangeVr(VrSettings.Default);
+        session.ChangeBounds(Bounds);
+        session.Flush();
+
+        session.Current.Vr.Should().BeNull();
+        told.Should().BeEmpty();
+        File.ReadAllText(SettingsPath).Should().NotContain("\"vr\"");
+    }
+
+    [Theory]
+    [InlineData(HotkeyAction.ToggleVr, "toggleVr")]
+    [InlineData(HotkeyAction.RecenterVr, "recenterVr")]
+    [InlineData(HotkeyAction.PlaceVr, "placeVr")]
+    public void ChangeHotkey_sets_a_vr_hotkey_and_clearing_removes_it(HotkeyAction action, string key)
+    {
+        var session = Create();
+
+        session.ChangeHotkey(action, new Hotkey(HotkeyModifiers.None, 0x65));
+        session.Flush();
+        File.ReadAllText(SettingsPath).Should().Contain($"\"{key}\": \"Num5\"");
+
+        session.ChangeHotkey(action, null);
+        session.Flush();
+        File.ReadAllText(SettingsPath).Should().NotContain(key, "unlike the other hotkeys, so v0.8.0 still reads the file");
+    }
 }

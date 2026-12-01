@@ -58,7 +58,7 @@ public static class SettingsStore
                 root = JsonNode.Parse(stream);
             }
 
-            var (settings, removed) = MigratedSettings(root);
+            var (settings, removed, unknown) = MigratedSettings(root);
 
             // After deserializing instead of Core's SchemaVersion.Check (internal there): one comparison,
             // and Core stays unchanged.
@@ -78,6 +78,12 @@ public static class SettingsStore
             var (updates, updatesProblems) = Normalize(settings.Updates);
             var (shipData, shipDataProblems) = NormalizeShipData(settings.ShipData);
             var (routes, routesProblems) = NormalizeRoutes(settings.Routes);
+            var (vr, vrProblems) = NormalizeVr(settings.Vr);
+            if (unknown is not null)
+            {
+                AppLog.Write("Settings", $"{path}: kept unknown section(s) {string.Join(", ", unknown.Keys.Select(k => $"\"{k}\""))} as they are");
+            }
+
             return new(
                 settings with
                 {
@@ -93,11 +99,13 @@ public static class SettingsStore
                     Updates = updates,
                     ShipData = shipData,
                     Routes = routes,
+                    Vr = vr,
+                    UnknownSections = unknown,
                 },
                 Corrections([
                     .. legendProblems, .. appearanceProblems, .. themeProblems, .. shipOutlineProblems, .. holoOpacityProblems,
                     .. holoHullProblems, .. holoEdgeProblems, .. shipViewProblems, .. updatesProblems, .. shipDataProblems,
-                    .. routesProblems]),
+                    .. routesProblems, .. vrProblems, .. MisspeltSectionLines(unknown)]),
                 removed);
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
@@ -114,18 +122,96 @@ public static class SettingsStore
     /// Before the migration the serializer let the last one win.
     /// </summary>
     /// <exception cref="JsonException">The file isn't valid settings.</exception>
-    private static (AppSettings Settings, string? Removed) MigratedSettings(JsonNode? root)
+    private static (AppSettings Settings, string? Removed, IReadOnlyDictionary<string, JsonElement>? Unknown) MigratedSettings(JsonNode? root)
     {
         try
         {
             var removed = root is JsonObject file ? Migrate(file) : null;
+            var unknown = root is JsonObject migrated ? TakeUnknownSections(migrated) : null;
             var settings = root.Deserialize(SettingsJsonContext.Default.AppSettings) ?? throw new JsonException("The file contains null.");
-            return (settings, removed);
+            return (settings, removed, unknown);
         }
         catch (ArgumentException ex)
         {
             throw new JsonException($"A key appears twice: {ex.Message}", ex);
         }
+    }
+
+    /// <summary>
+    /// The top-level keys this version reads, from the generated contract (not a list by hand), in its order. A
+    /// <c>[JsonIgnore]</c> property (<c>effectiveVr</c>, <c>unknownSections</c>) is in the contract too, without getter and
+    /// setter (seen with STJ 10, guarded by a test), so it doesn't count.
+    /// Source: https://learn.microsoft.com/dotnet/api/system.text.json.serialization.metadata.jsontypeinfo.properties
+    /// </summary>
+    private static readonly string[] KnownKeys =
+        [.. SettingsJsonContext.Default.AppSettings.Properties.Where(p => p.Get is not null || p.Set is not null).Select(p => p.Name)];
+
+    /// <summary>
+    /// Takes every unknown <b>object</b> at the top level out of the tree, so the strict options never see it (T14.3a, D105
+    /// addendum T14.0). An unknown scalar, array or null stays and costs the file as before: the flat keys (<c>ship</c>,
+    /// <c>shipOutline</c>, …) are scalars, and a typo there must still show. Names compare as the reader does, by case.
+    /// </summary>
+    /// <returns>The sections by name, in the file's order; null if there were none.</returns>
+    private static Dictionary<string, JsonElement>? TakeUnknownSections(JsonObject file)
+    {
+        var names = file.Where(p => p.Value is JsonObject && !KnownKeys.Contains(p.Key, StringComparer.Ordinal)).Select(p => p.Key).ToList();
+        if (names.Count == 0)
+        {
+            return null;
+        }
+
+        Dictionary<string, JsonElement> sections = new(StringComparer.Ordinal);
+        foreach (var name in names)
+        {
+            // A JsonElement can't change; Clone outlives the document. Source: https://learn.microsoft.com/dotnet/api/system.text.json.jsonelement.clone
+            using var document = JsonDocument.Parse(file[name]!.ToJsonString());
+            sections[name] = document.RootElement.Clone();
+            file.Remove(name);
+        }
+
+        return sections;
+    }
+
+    /// <summary>
+    /// One line per kept section whose name is close to a known key (K1 of the T14.3a approval): the same ignoring case,
+    /// or at most <see cref="MisspeltDistance"/> edits away. A name like none ("future") gets no line, only the log's.
+    /// </summary>
+    private static IEnumerable<string> MisspeltSectionLines(IReadOnlyDictionary<string, JsonElement>? unknown)
+    {
+        foreach (var name in unknown?.Keys ?? [])
+        {
+            var lower = name.ToLowerInvariant();
+            var closest = KnownKeys
+                .Select(known => (Known: known, Distance: EditDistance(lower, known.ToLowerInvariant())))
+                .Where(k => k.Distance <= MisspeltDistance)
+                .OrderBy(k => k.Distance)
+                .FirstOrDefault();
+            if (closest.Known is { } known)
+            {
+                yield return $"section \"{name}\" is unknown and kept as it is – did you mean \"{known}\"? Those settings use their defaults.";
+            }
+        }
+    }
+
+    private const int MisspeltDistance = 2;
+
+    /// <summary>Levenshtein distance: insertions, deletions and substitutions, one row at a time.</summary>
+    private static int EditDistance(string a, string b)
+    {
+        var row = Enumerable.Range(0, b.Length + 1).ToArray();
+        for (var i = 1; i <= a.Length; i++)
+        {
+            var diagonal = row[0];
+            row[0] = i;
+            for (var j = 1; j <= b.Length; j++)
+            {
+                var above = row[j];
+                row[j] = Math.Min(Math.Min(row[j] + 1, row[j - 1] + 1), diagonal + (a[i - 1] == b[j - 1] ? 0 : 1));
+                diagonal = above;
+            }
+        }
+
+        return row[b.Length];
     }
 
     /// <summary>
@@ -272,6 +358,41 @@ public static class SettingsStore
         return (routes, problems);
     }
 
+    /// <summary>
+    /// The VR section (T14.3a): each value out of its range is clamped alone, with a line (D31's rule for numbers, like
+    /// <c>holoOpacity</c>); null stays null, so a file without <c>vr</c> gets none written.
+    /// </summary>
+    private static (VrSettings? Vr, IReadOnlyList<string> Problems) NormalizeVr(VrSettings? vr)
+    {
+        if (vr is null)
+        {
+            return (null, []);
+        }
+
+        List<string> problems = [];
+        double Clamp(string key, double value, double min, double max)
+        {
+            var clamped = Math.Clamp(value, min, max);
+            if (clamped != value)
+            {
+                problems.Add(string.Create(CultureInfo.InvariantCulture, $"vr.{key} {value} is outside {min}–{max}, using {clamped}."));
+            }
+
+            return clamped;
+        }
+
+        var checkedVr = vr with
+        {
+            YawDegrees = Clamp("yawDegrees", vr.YawDegrees, -VrSettings.MaxYawDegrees, VrSettings.MaxYawDegrees),
+            PitchDegrees = Clamp("pitchDegrees", vr.PitchDegrees, -VrSettings.MaxPitchDegrees, VrSettings.MaxPitchDegrees),
+            DistanceMeters = Clamp("distanceMeters", vr.DistanceMeters, VrSettings.MinDistanceMeters, VrSettings.MaxDistanceMeters),
+            HeightMeters = Clamp("heightMeters", vr.HeightMeters, -VrSettings.MaxHeightMeters, VrSettings.MaxHeightMeters),
+            WidthMeters = Clamp("widthMeters", vr.WidthMeters, VrSettings.MinWidthMeters, VrSettings.MaxWidthMeters),
+            Opacity = Clamp("opacity", vr.Opacity, VrSettings.MinOpacity, 1),
+        };
+        return (checkedVr, problems);
+    }
+
     /// <summary>The notice for a sync hotkey the migration took (T10.4a): which key is free again, and how contracts come in now.</summary>
     public static string SyncHotkeyRemovedText(string hotkey) =>
         $"settings.json: hotkey {hotkey} for the ContractTracker sync was removed; contracts come in with the scan hotkey.";
@@ -283,11 +404,30 @@ public static class SettingsStore
     public static string? Corrections(IReadOnlyList<string> problems) =>
         problems.Count == 0 ? null : string.Join(Environment.NewLine, problems.Select(p => $"settings.json: {p}"));
 
-    /// <summary>Replaces the file in one step (<see cref="AtomicFile"/>).</summary>
+    /// <summary>
+    /// Replaces the file in one step (<see cref="AtomicFile"/>). One path for every file: the settings as a tree, the
+    /// unknown sections after them as they were read (T14.3a), then written with the same encoder and indentation.
+    /// Source: https://learn.microsoft.com/dotnet/api/system.text.json.jsonserializer.serializetonode (JsonTypeInfo overload)
+    /// Source: https://learn.microsoft.com/dotnet/api/system.text.json.nodes.jsonobject.create (JsonElement overload)
+    /// Source: https://learn.microsoft.com/dotnet/api/system.text.json.nodes.jsonnode.writeto
+    /// </summary>
     /// <exception cref="IOException">The file can't be written.</exception>
     /// <exception cref="UnauthorizedAccessException">No permission for the folder or the file.</exception>
     public static void Save(string path, AppSettings settings) =>
-        AtomicFile.Write(path, stream => JsonSerializer.Serialize(stream, settings, WriteTypeInfo));
+        AtomicFile.Write(path, stream =>
+        {
+            var file = JsonSerializer.SerializeToNode(settings, WriteTypeInfo)!.AsObject();
+            foreach (var (name, section) in settings.UnknownSections ?? new Dictionary<string, JsonElement>())
+            {
+                file[name] = JsonObject.Create(section);
+            }
+
+            using var writer = new Utf8JsonWriter(stream, WriterOptions);
+            file.WriteTo(writer);
+        });
+
+    /// <summary>As the serializer wrote before T14.3a: indented, '+' left alone (<see cref="WriteTypeInfo"/>).</summary>
+    private static readonly JsonWriterOptions WriterOptions = new() { Indented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     /// <summary>settings.json.bak, next to the file.</summary>
     public static string BackupPath(string path) => path + ".bak";

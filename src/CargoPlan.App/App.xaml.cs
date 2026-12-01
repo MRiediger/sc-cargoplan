@@ -57,6 +57,11 @@ public partial class App : Application
     // Only with --scan-probe; its timer keeps it alive, the field shows who owns it.
     private Diagnostics.ScanProbe? _scanProbe;
 
+    // The mirror of the overlay (T14.3b) or of the measuring window (--measure-frames vr, D131), ended in OnExit. It loads
+    // openvr_api.dll and starts its thread only on its first On(), so VR off loads nothing (invariant 3). The scan's cloak
+    // needs no pause of it: WGC delivers no frame of a cloaked window (D100 addendum T14.7a, S14.7 G4).
+    private Vr.VrMirror? _vrMirror;
+
     // The update check (D109): one per run, after the first frame. Cancelled when the overlay closes or the app exits, so its
     // result never reaches a window that is gone (Freigabe E1). Not disposed: a check still running holds its token, and the
     // process ends right after.
@@ -137,6 +142,11 @@ public partial class App : Application
             var measuring = new Diagnostics.FrameMeasureWindow(ships, holoFolder, measured, options.OverGame, routes) { ScanLoad = options.ScanLoad };
             var scanner = measuring.Scanner = CreateScanner(notice: _ => { }, options.ScanLoad ? ProbeTarget() : null);
             WarmAfterFirstFrame(measuring, scanner);
+            if (measured == Diagnostics.FrameMeasureWindow.Vr)
+            {
+                MirrorMeasuring(measuring);
+            }
+
             measuring.Show();
             return;
         }
@@ -166,6 +176,8 @@ public partial class App : Application
             // Next to the overlay, not instead of it: Gate 1 measures the scan as the player will have it (T10.1b).
             _scanProbe = new Diagnostics.ScanProbe(parts.Scanner, parts.Overlay, series, options.ScanProbeImages);
         }
+
+        ComposeVr(parts);
 
         ShowWindows(parts, options);
     }
@@ -497,6 +509,7 @@ public partial class App : Application
             () => CreateUpdateSettingsViewModel(session),
             () => CreateShipDataSettingsViewModel(session),
             () => CreateRoutesSettingsViewModel(session, routes),
+            () => CreateVrSettingsViewModel(session, viewModel),
             scan.Start,
             _activeShipData is { } active ? HoloSource.UnavailableText(active) : null);
         if (settings.Overlay is { } saved)
@@ -772,6 +785,17 @@ public partial class App : Application
     }
 
     /// <summary>
+    /// The settings window's VR section (T14.4): its values into the session's vr section, which the mirror follows
+    /// (<see cref="ComposeVr"/>); on / off and the place through the overlay's VR commands, as the hotkeys.
+    /// </summary>
+    private static VrSettingsViewModel CreateVrSettingsViewModel(SettingsSession session, OverlayViewModel overlay) => new(
+        session.Current.EffectiveVr,
+        session.ChangeVr,
+        handler => session.VrChanged += handler,
+        handler => session.VrChanged -= handler,
+        overlay);
+
+    /// <summary>
     /// The settings window's Plan tab section (T13.3): rank, faction, times and the measured times' switch (T13.6c) into the
     /// session's routes section; under the switch the Plan tab's count of measured loops, through its interface only.
     /// </summary>
@@ -882,6 +906,96 @@ public partial class App : Application
     /// The OCR engine loads and warms on a pool thread once <paramref name="window"/> has drawn its first frame, so the start
     /// is not a frame later than before (T10.1b plan decision 2).
     /// </summary>
+    /// <summary>
+    /// The VR mode (T14.1, D131; T14.3b): the view model's wish turns the mirror of the overlay on and off; the session's
+    /// reports and placements come back through InvokeAsync, never Invoke, so a hung UI thread can't hold the VR thread's
+    /// quit. On after the first frame with vr.enabled; the player's toggle is kept as vr.enabled, the place mode's release
+    /// as yaw and pitch. The mirror itself is lazy: without VR on, nothing of OpenVR loads (invariant 3). Below Windows 11
+    /// there is no VR (T14.7a): no mirror, and vr.enabled turns nothing on; the settings window says why.
+    /// </summary>
+    private void ComposeVr(OverlayParts parts)
+    {
+        var viewModel = parts.ViewModel;
+        var session = parts.Session;
+        if (!viewModel.IsVrAvailable)
+        {
+            AppLog.Write(Vr.OpenVrSession.LogContext, string.Create(CultureInfo.InvariantCulture, $"VR needs Windows 11 (build {Vr.VrSupport.Windows11Build}), this is {Environment.OSVersion.Version}: no VR"));
+            return;
+        }
+
+        // The offset as the start read it (T14.3a); the session keeps a released place itself, a change from the settings
+        // window comes through VrChanged (T14.4). A release coming back that way is no change to the session.
+        var offset = Vr.VrOffset.From(session.Current.EffectiveVr);
+        var mirror = _vrMirror = new Vr.VrMirror(
+            parts.Overlay,
+            offset,
+            report => Dispatcher.InvokeAsync(() => viewModel.ApplyVrReport(report)),
+            placed => Dispatcher.InvokeAsync(() => session.ChangeVr(session.Current.EffectiveVr with { YawDegrees = placed.YawDegrees, PitchDegrees = placed.PitchDegrees })));
+        viewModel.VrToggled += on => session.ChangeVr(session.Current.EffectiveVr with { Enabled = on });
+        viewModel.VrGestured += mirror.Apply;
+        session.VrChanged += (_, vr) => mirror.Configure(Vr.VrOffset.From(vr));
+        viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(OverlayViewModel.IsVrOn))
+            {
+                if (viewModel.IsVrOn)
+                {
+                    mirror.On();
+                }
+                else
+                {
+                    mirror.Off();
+                }
+            }
+        };
+        if (!session.Current.EffectiveVr.Enabled)
+        {
+            return;
+        }
+
+        AppLog.Write(Vr.OpenVrSession.LogContext, "vr.enabled: on after the first frame");
+
+        // Once: ContentRendered follows the first frame. Source: https://learn.microsoft.com/dotnet/api/system.windows.window.contentrendered
+        void TurnOn(object? sender, EventArgs e)
+        {
+            parts.Overlay.ContentRendered -= TurnOn;
+            viewModel.IsVrOn = true;
+        }
+
+        parts.Overlay.ContentRendered += TurnOn;
+    }
+
+    /// <summary>
+    /// <c>--measure-frames vr</c> (E4 of the T14.2 approval): the feed on the measuring window with the hull_c scene, exactly
+    /// as in S14.0, so the numbers compare with its G3 (14.2 % / 11.5 %). VR on after the first frame; the reports go to the
+    /// log and to the result line, so a run without SteamVR doesn't pass for a measurement (K11).
+    /// </summary>
+    private void MirrorMeasuring(Diagnostics.FrameMeasureWindow measuring)
+    {
+        // The spike's placement, not the player's: the numbers stay comparable with S14.0.
+        var mirror = _vrMirror = new Vr.VrMirror(
+            measuring,
+            Vr.VrOffset.Default,
+            report => Dispatcher.InvokeAsync(() =>
+            {
+                measuring.VrConnected = report.Connected;
+                if (report.Notice is { } notice)
+                {
+                    AppLog.Write(Vr.OpenVrSession.LogContext, $"notice \"{notice}\"");
+                }
+            }),
+            placed: _ => { });
+
+        // Once: ContentRendered follows the first frame. Source: https://learn.microsoft.com/dotnet/api/system.windows.window.contentrendered
+        void TurnOn(object? sender, EventArgs e)
+        {
+            measuring.ContentRendered -= TurnOn;
+            mirror.On();
+        }
+
+        measuring.ContentRendered += TurnOn;
+    }
+
     private static void WarmAfterFirstFrame(Window window, ContractScanner scanner)
     {
         // Once: ContentRendered follows the first frame. Source: https://learn.microsoft.com/dotnet/api/system.windows.window.contentrendered
@@ -925,6 +1039,9 @@ public partial class App : Application
     {
         _closing.Cancel();
         _cursorMonitor?.Stop();
+
+        // Destroys the overlay and shuts OpenVR down on the VR thread with one re-init (S14.7 G7), at most 3 s (D131).
+        _vrMirror?.Dispose();
         base.OnExit(e);
 
         // After base: every window has closed and flushed by now (R2).

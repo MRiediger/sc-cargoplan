@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using CargoPlan.App.Settings;
 using CargoPlan.App.ShipView;
@@ -1174,5 +1175,242 @@ public sealed class SettingsStoreTests : IDisposable
 
         loaded.Should().Be(settings);
         problem.Should().BeNull();
+    }
+
+    // Unknown sections (T14.3a, D105 addendum): an object at the top level the reader doesn't know is kept and written back.
+
+    private const string FutureSection = """{ "a": 1, "list": [1, "Ctrl+Alt+L", null, 2.5], "deep": { "b": true, "c": "x" } }""";
+
+    private JsonObject SavedFile() => JsonNode.Parse(File.ReadAllText(SettingsPath))!.AsObject();
+
+    [Fact]
+    public void An_unknown_section_is_kept_and_written_back_unchanged()
+    {
+        WriteFile($$"""{ "schemaVersion": 3, "overlay": { "left": 1, "top": 2, "width": 300, "height": 400 }, "future": {{FutureSection}} }""");
+
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+        SettingsStore.Save(SettingsPath, loaded);
+
+        problem.Should().BeNull();
+        loaded.Overlay.Should().Be(new WindowBounds(1, 2, 300, 400));
+        JsonNode.DeepEquals(SavedFile()["future"], JsonNode.Parse(FutureSection)).Should().BeTrue(SavedFile().ToJsonString());
+    }
+
+    [Fact]
+    public void An_unknown_section_next_to_vr_is_kept_and_vr_is_read()
+    {
+        WriteFile($$"""{ "schemaVersion": 3, "vr": { "enabled": true, "widthMeters": 0.8 }, "future": {{FutureSection}} }""");
+
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+        SettingsStore.Save(SettingsPath, loaded);
+
+        problem.Should().BeNull();
+        loaded.Vr.Should().Be(VrSettings.Default with { Enabled = true, WidthMeters = 0.8 });
+        JsonNode.DeepEquals(SavedFile()["future"], JsonNode.Parse(FutureSection)).Should().BeTrue();
+        SavedFile()["vr"]!["widthMeters"]!.GetValue<double>().Should().Be(0.8);
+    }
+
+    [Fact]
+    public void Two_unknown_sections_are_both_kept()
+    {
+        WriteFile($$"""{ "schemaVersion": 3, "future": {{FutureSection}}, "other": {} }""");
+
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+        SettingsStore.Save(SettingsPath, loaded);
+
+        problem.Should().BeNull();
+        JsonNode.DeepEquals(SavedFile()["future"], JsonNode.Parse(FutureSection)).Should().BeTrue();
+        JsonNode.DeepEquals(SavedFile()["other"], new JsonObject()).Should().BeTrue();
+    }
+
+    [Fact]
+    public void An_unknown_section_in_a_schema_2_file_is_kept_after_the_migration()
+    {
+        WriteFile($$"""{ "schemaVersion": 2, "contractTracker": { "enabled": true }, "future": {{FutureSection}} }""");
+
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+        SettingsStore.Save(SettingsPath, loaded);
+
+        problem.Should().BeNull();
+        SavedFile()["schemaVersion"]!.GetValue<int>().Should().Be(3);
+        SavedFile().ContainsKey("contractTracker").Should().BeFalse("the migration takes it, the tolerance must not keep it");
+        JsonNode.DeepEquals(SavedFile()["future"], JsonNode.Parse(FutureSection)).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("""{ "schemaVersion": 3, "vr": { "widthMeter": 1 } }""")]                 // typo in a known section
+    [InlineData("""{ "schemaVersion": 3, "routes": { "tabb": "plan" } }""")]              // typo in a known section
+    [InlineData("""{ "schemaVersion": 3, "vr": { "enabled": "yes" } }""")]                // wrong JSON type
+    [InlineData("""{ "schemaVersion": 3, "shipOutlin": "hologram" }""")]                  // unknown scalar: a misspelt flat key
+    [InlineData("""{ "schemaVersion": 3, "future": [1, 2] }""")]                          // unknown array
+    [InlineData("""{ "schemaVersion": 3, "future": null }""")]                            // unknown null
+    public void An_unknown_key_that_is_no_section_still_costs_the_file(string content)
+    {
+        WriteFile(content);
+
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+
+        loaded.Should().Be(AppSettings.Default);
+        problem.Should().StartWith("Settings not loaded");
+        File.ReadAllText(SettingsPath).Should().Be(content);
+    }
+
+    [Fact]
+    public void A_kept_section_is_logged()
+    {
+        WriteFile($$"""{ "schemaVersion": 3, "future": {{FutureSection}}, "other": {} }""");
+
+        SettingsStore.Load(SettingsPath);
+
+        // The path holds this test's own folder, so parallel tests writing the same log don't matter.
+        TestLog.Text().Should().Contain($" Settings: {SettingsPath}: kept unknown section(s) \"future\", \"other\" as they are");
+    }
+
+    [Theory]
+    [InlineData("hotkey", "hotkeys")]
+    [InlineData("Hotkeys", "hotkeys")]
+    [InlineData("apperance", "appearance")]
+    [InlineData("ROUTES", "routes")]
+    public void A_kept_section_named_like_a_known_one_gets_a_line(string name, string known)
+    {
+        // K1 of the approval: a misspelt section keeps the file but not its settings; the line says which.
+        WriteFile($$"""{ "schemaVersion": 3, "{{name}}": { "toggleLock": "Ctrl+Alt+L" } }""");
+
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+
+        loaded.Hotkeys.Should().Be(HotkeySettings.Default);
+        problem.Should().Be($"settings.json: section \"{name}\" is unknown and kept as it is – did you mean \"{known}\"? Those settings use their defaults.");
+    }
+
+    [Theory]
+    [InlineData("future")]
+    [InlineData("effectiveVrr")]    // a [JsonIgnore] property is no known key: no "did you mean effectiveVr"
+    [InlineData("unknownSections")] // and not one the reader would take: kept like any other
+    public void A_kept_section_named_like_none_gets_no_line(string name)
+    {
+        WriteFile($$"""{ "schemaVersion": 3, "{{name}}": {{FutureSection}} }""");
+
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+
+        problem.Should().BeNull();
+        loaded.UnknownSections.Should().ContainSingle().Which.Key.Should().Be(name);
+    }
+
+    // vr (T14.3a, D131): optional, written only once set.
+
+    [Fact]
+    public void The_vr_defaults_are_the_values_of_the_game_gate()
+    {
+        // T14.5 (Martin at the Luma): 28° right, 1° up, 1.45 m away, 0.1 m above eye height, 0.6 m wide, opaque.
+        VrSettings.Default.Should().Be(new VrSettings(false, 28, 1, 1.45, 0.1, 0.6, 1.0));
+        AppSettings.Default.Vr.Should().BeNull();
+        AppSettings.Default.EffectiveVr.Should().Be(VrSettings.Default);
+    }
+
+    [Theory]
+    [InlineData("""{ "schemaVersion": 3 }""")]
+    [InlineData("""{ "schemaVersion": 3, "vr": null }""")]
+    public void File_without_vr_reads_the_defaults_and_writes_no_vr(string content)
+    {
+        WriteFile(content);
+
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+        SettingsStore.Save(SettingsPath, loaded);
+
+        problem.Should().BeNull();
+        loaded.Vr.Should().BeNull();
+        loaded.EffectiveVr.Should().Be(VrSettings.Default);
+        SavedFile().ContainsKey("vr").Should().BeFalse();
+    }
+
+    [Fact]
+    public void Save_then_Load_keeps_every_vr_value()
+    {
+        var settings = AppSettings.Default with { Vr = new VrSettings(true, -12.5, 10, 2, -0.3, 1.1, 0.8) };
+
+        SettingsStore.Save(SettingsPath, settings);
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+
+        problem.Should().BeNull();
+        loaded.Should().Be(settings);
+        SavedFile()["vr"]!.AsObject().Select(p => p.Key).Should().Equal(
+            "enabled", "yawDegrees", "pitchDegrees", "distanceMeters", "heightMeters", "widthMeters", "opacity");
+    }
+
+    [Fact]
+    public void A_partial_vr_keeps_the_defaults_of_the_rest()
+    {
+        WriteFile("""{ "schemaVersion": 3, "vr": { "yawDegrees": -20 } }""");
+
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+
+        problem.Should().BeNull();
+        loaded.Vr.Should().Be(VrSettings.Default with { YawDegrees = -20 });
+    }
+
+    [Theory]
+    [InlineData("yawDegrees", "120", 90, "vr.yawDegrees 120 is outside -90–90, using 90.")]
+    [InlineData("yawDegrees", "-91", -90, "vr.yawDegrees -91 is outside -90–90, using -90.")]
+    [InlineData("pitchDegrees", "75", 60, "vr.pitchDegrees 75 is outside -60–60, using 60.")]
+    [InlineData("distanceMeters", "0.1", 0.3, "vr.distanceMeters 0.1 is outside 0.3–5, using 0.3.")]
+    [InlineData("heightMeters", "-2", -1, "vr.heightMeters -2 is outside -1–1, using -1.")]
+    [InlineData("widthMeters", "9", 3, "vr.widthMeters 9 is outside 0.1–3, using 3.")]
+    [InlineData("opacity", "0", 0.1, "vr.opacity 0 is outside 0.1–1, using 0.1.")]
+    public void A_vr_value_out_of_range_is_clamped_with_a_line_and_the_rest_applies(string key, string written, double used, string line)
+    {
+        WriteFile($$"""{ "schemaVersion": 3, "overlay": { "left": 1, "top": 2, "width": 300, "height": 400 }, "vr": { "enabled": true, "{{key}}": {{written}} } }""");
+
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+
+        problem.Should().Be($"settings.json: {line}");
+        loaded.Overlay.Should().Be(new WindowBounds(1, 2, 300, 400));
+        loaded.Vr!.Enabled.Should().BeTrue();
+        var values = JsonSerializer.SerializeToNode(loaded.Vr, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        values[key]!.GetValue<double>().Should().Be(used);
+    }
+
+    // T14.3b: the three VR hotkeys, written only once set, so a file without them stays readable for v0.8.0 (like vr).
+
+    [Fact]
+    public void The_vr_hotkeys_are_read()
+    {
+        WriteFile("""{ "schemaVersion": 3, "hotkeys": { "toggleVr": "Ctrl+Alt+V", "recenterVr": "Num5", "placeVr": "Num0" } }""");
+
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+
+        problem.Should().BeNull();
+        loaded.Hotkeys.Should().Be(new HotkeySettings(ToggleVr: "Ctrl+Alt+V", RecenterVr: "Num5", PlaceVr: "Num0"));
+        loaded.Hotkeys.ScanContracts.Should().Be("F3", "missing is still the scan's default");
+    }
+
+    [Theory]
+    [InlineData("""{ "schemaVersion": 3, "hotkeys": { "toggleLock": "Ctrl+Alt+L" } }""")]
+    [InlineData("""{ "schemaVersion": 3, "hotkeys": { "toggleLock": "Ctrl+Alt+L", "toggleVr": null, "recenterVr": null, "placeVr": null } }""")]
+    public void Vr_hotkeys_missing_or_null_are_not_written(string content)
+    {
+        WriteFile(content);
+        var (loaded, _) = SettingsStore.Load(SettingsPath);
+
+        SettingsStore.Save(SettingsPath, loaded);
+
+        var hotkeys = SavedFile()["hotkeys"]!.AsObject();
+        hotkeys.Select(p => p.Key).Should().Equal("toggleLock", "toggleOverlay", "replan", "discardPlan", "undo", "redo", "resetView", "scanContracts");
+        hotkeys["toggleLock"]!.GetValue<string>().Should().Be("Ctrl+Alt+L");
+    }
+
+    [Fact]
+    public void Set_vr_hotkeys_are_written_and_read_back()
+    {
+        var settings = AppSettings.Default with { Hotkeys = new HotkeySettings(ToggleVr: "Ctrl+Alt+V", PlaceVr: "Num0") };
+
+        SettingsStore.Save(SettingsPath, settings);
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+
+        problem.Should().BeNull();
+        loaded.Should().Be(settings);
+        var hotkeys = SavedFile()["hotkeys"]!.AsObject();
+        hotkeys["toggleVr"]!.GetValue<string>().Should().Be("Ctrl+Alt+V");
+        hotkeys["placeVr"]!.GetValue<string>().Should().Be("Num0");
+        hotkeys.ContainsKey("recenterVr").Should().BeFalse();
     }
 }

@@ -4,6 +4,7 @@ using CargoPlan.App.Routing;
 using CargoPlan.App.Scanning;
 using CargoPlan.App.Settings;
 using CargoPlan.App.ShipView;
+using CargoPlan.App.Vr;
 using CargoPlan.Core.Missions;
 using CargoPlan.Core.Models;
 using CargoPlan.Core.Planning;
@@ -838,6 +839,71 @@ public sealed partial class OverlayViewModel(Ship ship, ShipCatalog? ships = nul
     // Source: https://learn.microsoft.com/dotnet/communitytoolkit/mvvm/generators/relaycommand
     [RelayCommand]
     private void ToggleLock() => IsManuallyLocked = !IsManuallyLocked;
+
+    /// <summary>
+    /// The wish for the VR mode (T14.1, D131): the app turns the OpenVR session on and off with it, and sets it back when
+    /// the session ends (SteamVR closed or missing, <see cref="ApplyVrReport"/>). Off by default (invariant 3); on at the
+    /// start with vr.enabled (T14.3b).
+    /// </summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RecenterVrCommand))]
+    [NotifyCanExecuteChangedFor(nameof(BeginPlaceVrCommand))]
+    public partial bool IsVrOn { get; set; }
+
+    /// <summary>
+    /// Whether this Windows runs the VR mode (T14.7a: Windows 11 and up, <see cref="VrSupport"/>). Without it the toggle
+    /// can't run, so neither the hotkey nor vr.enabled turns VR on; the settings window says why (E1 of the approval).
+    /// </summary>
+    public bool IsVrAvailable { get; init; } = VrSupport.IsAvailable;
+
+    /// <summary>The player turned VR on or off (T14.3b): the app keeps the choice as vr.enabled. Not for a session that ended by itself.</summary>
+    public event Action<bool>? VrToggled;
+
+    /// <summary>The player's recenter and place mode (T14.3b, K1): the app hands them to the mirror.</summary>
+    public event Action<VrGesture>? VrGestured;
+
+    /// <summary>Run by the toggleVr hotkey (T14.3b) and the settings window's VR switch (T14.4); from Windows 11 only.</summary>
+    [RelayCommand(CanExecute = nameof(IsVrAvailable))]
+    private void ToggleVr()
+    {
+        if (!IsVrAvailable)
+        {
+            // Execute doesn't ask CanExecute; the hotkey service does, the settings window's switch is hidden.
+            return;
+        }
+
+        IsVrOn = !IsVrOn;
+        VrToggled?.Invoke(IsVrOn);
+    }
+
+    /// <summary>Run by the recenterVr hotkey: the overlay relative to the head's yaw of now (T14.3b). Only while VR is on.</summary>
+    [RelayCommand(CanExecute = nameof(IsVrOn))]
+    private void RecenterVr() => VrGestured?.Invoke(VrGesture.Recenter);
+
+    /// <summary>
+    /// The placeVr hotkey's press: the overlay follows the head while held (T14.3b, K1). Only while VR is on. The settings
+    /// window's "Place in 3 s" runs it and the release too (T14.4).
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(IsVrOn))]
+    private void BeginPlaceVr() => VrGestured?.Invoke(VrGesture.BeginPlace);
+
+    /// <summary>The placeVr hotkey's release: always, so a hold never stays open; the session drops it when not holding.</summary>
+    [RelayCommand]
+    private void EndPlaceVr() => VrGestured?.Invoke(VrGesture.EndPlace);
+
+    /// <summary>
+    /// The one writer of <see cref="NoticeSource.Vr"/> (A13, T14.3b): the session's line, and a session that ended by itself
+    /// (SteamVR closed or missing) turns the wish off, so the next toggle turns it on again. No <see cref="VrToggled"/>:
+    /// that was no choice of the player's, vr.enabled stays.
+    /// </summary>
+    internal void ApplyVrReport(VrReport report)
+    {
+        SetNotice(NoticeSource.Vr, report.Notice);
+        if (!report.Connected)
+        {
+            IsVrOn = false;
+        }
+    }
 
     /// <summary>Run by the toggleOverlay hotkey: with a hidden cursor nobody can click the overlay away (D17).</summary>
     [RelayCommand]

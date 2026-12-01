@@ -237,6 +237,13 @@ public class StartOptionsTests
         StartOptions.Parse([]).LogInput.Should().BeFalse();
     }
 
+    // T14.3b: vr.enabled and the VR hotkeys replace the developer's switch of T14.1; it is ignored like any unknown one.
+    [Fact]
+    public void Vr_dev_is_gone_and_ignored()
+    {
+        StartOptions.Parse(["--vr-dev"]).Should().Be(StartOptions.Parse([]));
+    }
+
     // D108: who never scans pays nothing; the probe measures with a warm engine whatever the key.
     [Theory]
     [InlineData(true, new string[0], true)]

@@ -3,6 +3,7 @@ using CargoPlan.App.Holo;
 using CargoPlan.App.Settings;
 using CargoPlan.App.ShipView;
 using CargoPlan.App.ViewModels;
+using CargoPlan.App.Vr;
 using CargoPlan.Core.Holo;
 using CargoPlan.Core.Missions;
 using CargoPlan.Core.Models;
@@ -134,6 +135,35 @@ public class OverlayViewModelTests
         viewModel.ToggleLockCommand.Execute(null);
         viewModel.IsManuallyLocked.Should().BeFalse();
         viewModel.IsLocked.Should().BeFalse();
+    }
+
+    [Fact]
+    public void ToggleVrCommand_flips_the_wish_for_vr_and_back()
+    {
+        // T14.1: the view model holds the wish, the session the reality; off by default (invariant 3).
+        var viewModel = WithPlan();
+        viewModel.IsVrOn.Should().BeFalse();
+
+        viewModel.ToggleVrCommand.Execute(null);
+        viewModel.IsVrOn.Should().BeTrue();
+
+        viewModel.ToggleVrCommand.Execute(null);
+        viewModel.IsVrOn.Should().BeFalse();
+    }
+
+    [Fact]
+    public void The_vr_notice_has_a_line_of_its_own_after_the_scanner()
+    {
+        // A13: NoticeSource.Vr has one writer, ApplyVrReport with the session's reports (grepped again in T14.3b).
+        var viewModel = WithPlan();
+        viewModel.SetNotice(NoticeSource.Move, "move");
+        viewModel.SetNotice(NoticeSource.Vr, "VR: SteamVR is not running.");
+        viewModel.SetNotice(NoticeSource.Scan, "scan");
+
+        viewModel.Notices.Should().Equal("scan", "VR: SteamVR is not running.", "move");
+
+        viewModel.SetNotice(NoticeSource.Vr, null);
+        viewModel.Notices.Should().Equal("scan", "move");
     }
 
     [Fact]
@@ -1032,5 +1062,139 @@ public class OverlayViewModelTests
     {
         OverlayViewModel.HoloNoticeText("no answer from github.com within 5 s")
             .Should().Be("Ship hologram not available: no answer from github.com within 5 s – showing the outline");
+    }
+
+    // T14.3b: the player's toggle is the setting vr.enabled, a session that ends by itself is not; recenter and place reach
+    // the mirror as gestures, only while VR is on.
+
+    [Fact]
+    public void ToggleVrCommand_tells_the_player_choice()
+    {
+        var viewModel = WithPlan();
+        List<bool> toggled = [];
+        viewModel.VrToggled += toggled.Add;
+
+        viewModel.ToggleVrCommand.Execute(null);
+        viewModel.ToggleVrCommand.Execute(null);
+
+        toggled.Should().Equal(true, false);
+    }
+
+    [Fact]
+    public void Below_Windows_11_the_toggle_can_not_run_and_tells_nothing()
+    {
+        // T14.7a, E1: VR needs Windows 11 (S14.7 G5: the capture border can be turned off from build 20348). The hotkey
+        // service checks CanExecute first, so toggleVr does nothing and vr.enabled stays as it is.
+        var viewModel = new OverlayViewModel(FrozenShips.Load("hull_a")) { IsVrAvailable = false };
+        List<bool> toggled = [];
+        viewModel.VrToggled += toggled.Add;
+
+        viewModel.ToggleVrCommand.CanExecute(null).Should().BeFalse();
+        viewModel.ToggleVrCommand.Execute(null);
+
+        viewModel.IsVrOn.Should().BeFalse();
+        toggled.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void A_session_that_ends_by_itself_turns_the_wish_off_without_a_toggle()
+    {
+        var viewModel = WithPlan();
+        viewModel.ToggleVrCommand.Execute(null);
+        List<bool> toggled = [];
+        viewModel.VrToggled += toggled.Add;
+
+        viewModel.ApplyVrReport(new VrReport(false, OpenVrSession.ClosedText));
+
+        viewModel.IsVrOn.Should().BeFalse();
+        toggled.Should().BeEmpty("SteamVR closing is no choice of the player's, so vr.enabled stays");
+        viewModel.Notices.Should().Equal(OpenVrSession.ClosedText);
+    }
+
+    [Fact]
+    public void Recenter_and_place_are_available_only_while_vr_is_on()
+    {
+        var viewModel = WithPlan();
+        viewModel.RecenterVrCommand.CanExecute(null).Should().BeFalse();
+        viewModel.BeginPlaceVrCommand.CanExecute(null).Should().BeFalse();
+        viewModel.EndPlaceVrCommand.CanExecute(null).Should().BeTrue("a release must always end the hold");
+
+        viewModel.ToggleVrCommand.Execute(null);
+
+        viewModel.RecenterVrCommand.CanExecute(null).Should().BeTrue();
+        viewModel.BeginPlaceVrCommand.CanExecute(null).Should().BeTrue();
+    }
+
+    [Fact]
+    public void The_vr_gestures_reach_the_mirror_in_their_order()
+    {
+        var viewModel = WithPlan();
+        viewModel.ToggleVrCommand.Execute(null);
+        List<VrGesture> gestures = [];
+        viewModel.VrGestured += gestures.Add;
+
+        viewModel.RecenterVrCommand.Execute(null);
+        viewModel.BeginPlaceVrCommand.Execute(null);
+        viewModel.EndPlaceVrCommand.Execute(null);
+
+        gestures.Should().Equal(VrGesture.Recenter, VrGesture.BeginPlace, VrGesture.EndPlace);
+    }
+
+    // A13 (T14.3b): NoticeSource.Vr has one writer, ApplyVrReport, fed by the session's reports. Errors may vanish, hints stay.
+
+    [Fact]
+    public void The_closed_hint_stays_through_a_recenter_and_a_place_with_vr_off()
+    {
+        var viewModel = WithPlan();
+        viewModel.ToggleVrCommand.Execute(null);
+        viewModel.ApplyVrReport(new VrReport(false, OpenVrSession.ClosedText));
+
+        // The hotkey service checks CanExecute first; the release always runs.
+        viewModel.RecenterVrCommand.CanExecute(null).Should().BeFalse();
+        viewModel.EndPlaceVrCommand.Execute(null);
+
+        viewModel.Notices.Should().Equal(OpenVrSession.ClosedText);
+    }
+
+    [Fact]
+    public void A_connection_after_not_running_clears_the_line()
+    {
+        var viewModel = WithPlan();
+        viewModel.ToggleVrCommand.Execute(null);
+        viewModel.ApplyVrReport(new VrReport(false, OpenVrSession.NotRunningText));
+        viewModel.Notices.Should().Equal(OpenVrSession.NotRunningText);
+
+        viewModel.ToggleVrCommand.Execute(null);
+        viewModel.ApplyVrReport(new VrReport(true, null));
+
+        viewModel.Notices.Should().BeEmpty();
+        viewModel.IsVrOn.Should().BeTrue();
+    }
+
+    [Fact]
+    public void The_too_large_error_vanishes_when_the_window_fits_and_vr_stays_on()
+    {
+        var viewModel = WithPlan();
+        viewModel.ToggleVrCommand.Execute(null);
+        viewModel.ApplyVrReport(new VrReport(true, null));
+        viewModel.ApplyVrReport(new VrReport(true, OpenVrSession.TooLargeText));
+        viewModel.Notices.Should().Equal(OpenVrSession.TooLargeText);
+
+        viewModel.ApplyVrReport(new VrReport(true, null));
+
+        viewModel.Notices.Should().BeEmpty();
+        viewModel.IsVrOn.Should().BeTrue();
+    }
+
+    [Fact]
+    public void The_vr_line_leaves_the_hotkeys_line_alone()
+    {
+        var viewModel = WithPlan();
+        viewModel.SetNotice(NoticeSource.Hotkeys, "Hotkey placeVr \"Shift+Num0\" ignored: …");
+
+        viewModel.ApplyVrReport(new VrReport(false, OpenVrSession.NotRunningText));
+        viewModel.ApplyVrReport(new VrReport(false, null));
+
+        viewModel.Notices.Should().Equal("Hotkey placeVr \"Shift+Num0\" ignored: …");
     }
 }

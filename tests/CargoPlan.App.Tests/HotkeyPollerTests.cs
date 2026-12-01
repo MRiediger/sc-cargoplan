@@ -208,4 +208,131 @@ public class HotkeyPollerTests
     public void A_text_box_focus_left_over_counts_not_with_the_game_in_front() =>
         // WPF may still name the editor cell after the switch to the game; nobody types there (K2).
         HotkeyPoller.IsArmed(suspended: false, textInputFocused: true, ownProcessInFront: false, "StarCitizen").Should().BeTrue();
+
+    // T14.3b: Num5 is VK_NUMPAD5 with NumLock on and VK_CLEAR with it off (S14.0 G4), one binding either way.
+
+    private const uint VK_CLEAR = 0x0C;
+    private const uint VK_UP = 0x26;
+    private const uint VK_NUMPAD0 = 0x60;
+    private const uint VK_NUMPAD5 = 0x65;
+    private const uint VK_NUMPAD8 = 0x68;
+
+    [Theory]
+    [InlineData(VK_NUMPAD5)]
+    [InlineData(VK_CLEAR)]
+    public void Num5_fires_with_NumLock_on_and_off(uint code)
+    {
+        _poller.Set(HotkeyAction.RecenterVr, Parse("Num5"));
+
+        Press(code);
+
+        _poller.Poll(armed: true).Should().Equal(HotkeyAction.RecenterVr);
+    }
+
+    [Fact]
+    public void Holding_Num5_across_both_codes_fires_once()
+    {
+        _poller.Set(HotkeyAction.RecenterVr, Parse("Num5"));
+        Press(VK_NUMPAD5);
+        _poller.Poll(armed: true).Should().Equal(HotkeyAction.RecenterVr);
+
+        Press(VK_CLEAR);
+        Release(VK_NUMPAD5);
+
+        _poller.Poll(armed: true).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Num5_held_while_set_fires_only_on_the_next_press()
+    {
+        Press(VK_CLEAR);
+        _poller.Set(HotkeyAction.RecenterVr, Parse("Num5"));
+
+        _poller.Poll(armed: true).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Num8_does_not_fire_on_the_arrow_key()
+    {
+        // Without NumLock Num8 gives VK_UP, which the arrow key gives too: only Num5 has a code of its own.
+        _poller.Set(HotkeyAction.RecenterVr, Parse("Num8"));
+
+        Press(VK_UP);
+        _poller.Poll(armed: true).Should().BeEmpty();
+        Press(VK_NUMPAD8);
+        _poller.Poll(armed: true).Should().Equal(HotkeyAction.RecenterVr);
+    }
+
+    // T14.3b, K1: placeVr acts while held, so its release is an edge of its own; only for actions that ask for it.
+
+    [Fact]
+    public void A_hotkey_with_a_release_reports_press_and_release_once_each()
+    {
+        _poller.Set(HotkeyAction.PlaceVr, Parse("Num0"), reportsRelease: true);
+
+        Press(VK_NUMPAD0);
+        var pressed = _poller.PollEdges(armed: true);
+        var held = _poller.PollEdges(armed: true);
+        Release(VK_NUMPAD0);
+        var released = _poller.PollEdges(armed: true);
+        var after = _poller.PollEdges(armed: true);
+
+        pressed.Pressed.Should().Equal(HotkeyAction.PlaceVr);
+        pressed.Released.Should().BeEmpty();
+        held.Pressed.Should().BeEmpty();
+        held.Released.Should().BeEmpty();
+        released.Pressed.Should().BeEmpty();
+        released.Released.Should().Equal(HotkeyAction.PlaceVr);
+        after.Released.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Num5_with_a_release_releases_once_across_both_codes()
+    {
+        _poller.Set(HotkeyAction.PlaceVr, Parse("Num5"), reportsRelease: true);
+        Press(VK_NUMPAD5);
+        _poller.PollEdges(armed: true).Pressed.Should().Equal(HotkeyAction.PlaceVr);
+
+        // NumLock changes while held: the other code is down before the first is up.
+        Press(VK_CLEAR);
+        Release(VK_NUMPAD5);
+        _poller.PollEdges(armed: true).Released.Should().BeEmpty();
+        Release(VK_CLEAR);
+
+        _poller.PollEdges(armed: true).Released.Should().Equal(HotkeyAction.PlaceVr);
+    }
+
+    [Fact]
+    public void The_release_comes_although_not_armed_any_more()
+    {
+        // Focus moved to another program while held: the place mode must still end.
+        _poller.Set(HotkeyAction.PlaceVr, Parse("Num0"), reportsRelease: true);
+        Press(VK_NUMPAD0);
+        _poller.PollEdges(armed: true);
+        Release(VK_NUMPAD0);
+
+        _poller.PollEdges(armed: false).Released.Should().Equal(HotkeyAction.PlaceVr);
+    }
+
+    [Fact]
+    public void No_release_without_a_press_that_fired()
+    {
+        _poller.Set(HotkeyAction.PlaceVr, Parse("Num0"), reportsRelease: true);
+        Press(VK_NUMPAD0);
+        _poller.PollEdges(armed: false).Pressed.Should().BeEmpty();
+        Release(VK_NUMPAD0);
+
+        _poller.PollEdges(armed: true).Released.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void No_release_for_a_hotkey_that_did_not_ask_for_one()
+    {
+        _poller.Set(HotkeyAction.RecenterVr, Parse("Num5"));
+        Press(VK_NUMPAD5);
+        _poller.PollEdges(armed: true);
+        Release(VK_NUMPAD5);
+
+        _poller.PollEdges(armed: true).Released.Should().BeEmpty();
+    }
 }

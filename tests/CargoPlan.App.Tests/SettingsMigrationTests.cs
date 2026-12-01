@@ -103,11 +103,11 @@ public sealed class SettingsMigrationTests : IDisposable
 
     [Theory]
     // Disallow lives (F1): the migration takes only what it knows; a typo still costs the file, as before.
-    [InlineData("""{ "schemaVersion": 2, "contractTracker": { "autoSync": false }, "hotkey": { } }""")]
+    // Unknown sections at the top level ("hotkey", "contractTracker" in schema 3) are kept since T14.3a:
+    // A_section_nobody_knows_is_kept_after_the_migration.
     [InlineData("""{ "schemaVersion": 2, "hotkeys": { "syncContractTracker": null, "toggleLok": "Ctrl+Alt+L" } }""")]
     [InlineData("""{ "schemaVersion": 2, "shipView": { "cameras": { "raft": { "yaw": 1, "pitch": 2, "zoom": 3 } } } }""")]
     // Schema 3 has no ContractTracker: a key of it there is a key nobody knows.
-    [InlineData("""{ "schemaVersion": 3, "contractTracker": { "autoSync": false } }""")]
     [InlineData("""{ "schemaVersion": 3, "hotkeys": { "syncContractTracker": "Ctrl+Alt+S" } }""")]
     [InlineData("""{ "schemaVersion": 3, "shipView": { "cameras": { "raft": { "yaw": 1, "pitch": 2, "pxPerCell": 90 } } } }""")]
     public void An_unknown_key_still_costs_the_file(string content)
@@ -116,6 +116,22 @@ public sealed class SettingsMigrationTests : IDisposable
 
         loaded.Settings.Should().Be(AppSettings.Default);
         loaded.Problem.Should().StartWith("Settings not loaded, using defaults");
+        loaded.Removed.Should().BeNull();
+    }
+
+    [Theory]
+    // Successor of two rows above (T14.3a, D105 addendum): an unknown object at the top level is kept, not refused; a name
+    // close to a known one gets a line (K1 of the approval). Schema 2's contractTracker still goes with the migration.
+    [InlineData("""{ "schemaVersion": 2, "contractTracker": { "autoSync": false }, "hotkey": { } }""", "hotkey",
+        "settings.json: section \"hotkey\" is unknown and kept as it is – did you mean \"hotkeys\"? Those settings use their defaults.")]
+    [InlineData("""{ "schemaVersion": 3, "contractTracker": { "autoSync": false } }""", "contractTracker", null)]
+    public void A_section_nobody_knows_is_kept_after_the_migration(string content, string kept, string? problem)
+    {
+        var loaded = SettingsStore.Load(Write(content));
+
+        loaded.Settings.Should().Be(AppSettings.Default with { UnknownSections = loaded.Settings.UnknownSections });
+        loaded.Settings.UnknownSections.Should().ContainSingle().Which.Key.Should().Be(kept);
+        loaded.Problem.Should().Be(problem);
         loaded.Removed.Should().BeNull();
     }
 
