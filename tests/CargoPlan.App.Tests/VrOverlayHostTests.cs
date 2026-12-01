@@ -3,129 +3,88 @@ using Valve.VR;
 
 namespace CargoPlan.App.Tests;
 
-// T14.2, D131: the double buffer. The upload goes into the hidden overlay; it shows, and the other hides, only after its
-// VREvent_ImageLoaded (SetOverlayRaw is asynchronous, and one overlay alone flickers on every texture change, S14.0).
+// T14.7a, D131: one overlay with a D3D11 texture (S14.7 G2: SetOverlayTexture doesn't flicker, so the double buffer of T14.2
+// is gone). Premultiplied, because WGC gives the window's alpha premultiplied (G1); shown only once a texture has gone up.
 public class VrOverlayHostTests
 {
-    private const ulong A = 1;
-    private const ulong B = 2;
+    private const ulong Overlay = 1;
 
     private readonly FakeOpenVr _vr = new();
     private readonly VrOverlayHost _host;
 
-    public VrOverlayHostTests()
+    public VrOverlayHostTests() => _host = new VrOverlayHost(_vr);
+
+    [Fact]
+    public void Create_makes_one_overlay_that_takes_premultiplied_alpha()
     {
-        _host = new VrOverlayHost(_vr);
         _host.Create().Should().Be(EVROverlayError.None);
+
+        _vr.Calls.Should().Equal($"Create {VrOverlayHost.Key}", "Flag 1 IsPremultiplied True");
     }
 
     [Fact]
-    public void The_first_frame_goes_to_A_and_shows_only_after_A_has_loaded()
+    public void A_refused_create_returns_the_error_and_sets_nothing()
     {
-        _host.Ready.Should().BeTrue();
+        _vr.CreateResults[VrOverlayHost.Key] = EVROverlayError.KeyInUse;
 
-        _host.Upload(Frame());
+        _host.Create().Should().Be(EVROverlayError.KeyInUse);
 
-        _host.Ready.Should().BeFalse("the next frame waits for this one");
-        _host.Poll().Should().Be(0);
-        Shown().Should().BeEmpty();
-
-        _vr.Overlay(A, EVREventType.VREvent_ImageLoaded);
-        _host.Poll().Should().Be(1);
-
-        Shown().Should().Equal("Show 1");
-        _host.Ready.Should().BeTrue();
+        _vr.Calls.Should().Equal($"Create {VrOverlayHost.Key}");
     }
 
     [Fact]
-    public void The_next_frame_goes_to_the_hidden_overlay_and_flips_after_it_has_loaded()
+    public void The_first_texture_shows_the_overlay_and_the_next_ones_only_go_up()
     {
-        Flip(A);
+        // Successor of the double buffer's "first frame shows after A has loaded" and "frames alternate" (T14.2).
+        _host.Create();
 
-        _host.Upload(Frame());
-        _vr.Calls.Last().Should().Be("Raw 2 4x2");
-        _host.Poll();
-        Shown().Should().Equal("Show 1");
+        _host.Upload(101).Should().Be(EVROverlayError.None);
+        _host.Upload(102).Should().Be(EVROverlayError.None);
 
-        _vr.Overlay(B, EVREventType.VREvent_ImageLoaded);
-        _host.Poll();
-
-        // The new one first, so the headset is never without a picture.
-        Shown().Should().Equal("Show 1", "Show 2", "Hide 1");
+        Shown().Should().Equal($"Texture {Overlay} 101", $"Show {Overlay}", $"Texture {Overlay} 102");
     }
 
     [Fact]
-    public void Frames_alternate_between_the_two_overlays()
+    public void A_refused_texture_shows_nothing_and_the_next_accepted_one_does()
     {
-        Flip(A);
-        Flip(B);
+        // Successor of "A_failed_load_shows_nothing_and_takes_the_next_frame" (T14.2).
+        _host.Create();
+        _vr.TextureResult = EVROverlayError.InvalidTexture;
 
-        _host.Upload(Frame());
+        _host.Upload(101).Should().Be(EVROverlayError.InvalidTexture);
+        Shown().Should().Equal($"Texture {Overlay} 101");
+        TestLog.Text().Should().Contain("SetOverlayTexture: InvalidTexture");
 
-        _vr.Calls.Last().Should().Be("Raw 1 4x2");
-        _vr.Overlay(A, EVREventType.VREvent_ImageLoaded);
-        _host.Poll();
-        Shown().Should().Equal("Show 1", "Show 2", "Hide 1", "Show 1", "Hide 2");
+        _vr.TextureResult = EVROverlayError.None;
+        _host.Upload(102);
+        Shown().Should().Equal($"Texture {Overlay} 101", $"Texture {Overlay} 102", $"Show {Overlay}");
     }
 
     [Fact]
-    public void A_late_event_of_the_shown_overlay_flips_nothing()
+    public void Width_alpha_and_transform_go_to_the_one_overlay()
     {
-        Flip(A);
-        _host.Upload(Frame());
+        _host.Create();
 
-        _vr.Overlay(A, EVREventType.VREvent_ImageLoaded);
-        _host.Poll().Should().Be(0);
+        _host.Apply(VrOffset.Default, VrPlacement.Place(VrPlacement.Identity, VrOffset.Default).Transform);
 
-        Shown().Should().Equal("Show 1");
-        _host.Ready.Should().BeFalse();
+        _vr.Calls.Skip(2).Should().Equal($"Width {Overlay} 0.6", $"Alpha {Overlay} 1", $"Transform {Overlay}");
     }
 
     [Fact]
-    public void A_failed_load_shows_nothing_and_takes_the_next_frame()
+    public void After_destroy_and_create_the_first_texture_shows_again()
     {
-        _host.Upload(Frame());
-
-        _vr.Overlay(A, EVREventType.VREvent_ImageFailed);
-        _host.Poll().Should().Be(0);
-
-        Shown().Should().BeEmpty();
-        _host.Ready.Should().BeTrue();
-        _host.Upload(Frame());
-        _vr.Calls.Last().Should().Be("Raw 1 4x2", "A is still the hidden one");
-    }
-
-    [Fact]
-    public void A_refused_upload_waits_for_nothing()
-    {
-        _vr.RawResult = EVROverlayError.InvalidParameter;
-
-        _host.Upload(Frame());
-
-        _host.Ready.Should().BeTrue();
-    }
-
-    [Fact]
-    public void Destroy_forgets_a_load_in_flight()
-    {
-        _host.Upload(Frame());
+        // Successor of "Destroy_forgets_a_load_in_flight" (T14.2).
+        _host.Create();
+        _host.Upload(101);
 
         _host.Destroy();
         _host.Create();
+        _host.Upload(102);
 
-        _host.Ready.Should().BeTrue();
-        _vr.Overlay(3, EVREventType.VREvent_ImageLoaded);
-        _host.Poll().Should().Be(0);
+        Shown().Should().Equal($"Texture {Overlay} 101", $"Show {Overlay}", "Texture 2 102", "Show 2");
+        _vr.Calls.Should().Contain($"Destroy {Overlay}");
     }
 
-    private static VrFrame Frame() => new(4, 2);
-
-    private void Flip(ulong into)
-    {
-        _host.Upload(Frame());
-        _vr.Overlay(into, EVREventType.VREvent_ImageLoaded);
-        _host.Poll().Should().Be(1);
-    }
-
-    private IReadOnlyList<string> Shown() => [.. _vr.Calls.Where(c => c.StartsWith("Show", StringComparison.Ordinal) || c.StartsWith("Hide", StringComparison.Ordinal))];
+    private IReadOnlyList<string> Shown() =>
+        [.. _vr.Calls.Where(c => c.StartsWith("Texture", StringComparison.Ordinal) || c.StartsWith("Show", StringComparison.Ordinal) || c.StartsWith("Hide", StringComparison.Ordinal))];
 }

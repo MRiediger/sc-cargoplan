@@ -52,9 +52,7 @@ internal sealed class FakeOpenVr : IOpenVr
     /// <summary>The last transform set per handle (T14.3b); the call list only names the handle.</summary>
     public ConcurrentDictionary<ulong, HmdMatrix34_t> Transforms { get; } = new();
 
-    public byte[]? LastRaw { get; private set; }
-
-    public EVROverlayError RawResult { get; set; } = EVROverlayError.None;
+    public EVROverlayError TextureResult { get; set; } = EVROverlayError.None;
 
     public IReadOnlyList<string> Calls => [.. _calls.Select(c => c.Call)];
 
@@ -68,10 +66,13 @@ internal sealed class FakeOpenVr : IOpenVr
         return Loadable;
     }
 
+    /// <summary>Answers of the next inits in order (the re-init on disconnect, T14.7a); <see cref="InitResult"/> after them.</summary>
+    public ConcurrentQueue<EVRInitError> InitResults { get; } = new();
+
     public EVRInitError Init(EVRApplicationType type)
     {
         Record($"Init {type}");
-        return InitThrows is { } error ? throw error : InitResult;
+        return InitThrows is { } error ? throw error : InitResults.TryDequeue(out var next) ? next : InitResult;
     }
 
     public void Shutdown() => Record("Shutdown");
@@ -96,12 +97,13 @@ internal sealed class FakeOpenVr : IOpenVr
         return Recorded($"Transform {handle}");
     }
 
-    public EVROverlayError SetRaw(ulong handle, byte[] rgba, int width, int height)
+    public EVROverlayError SetTexture(ulong handle, nint texture)
     {
-        LastRaw = rgba;
-        Record($"Raw {handle} {width}x{height}");
-        return RawResult;
+        Record($"Texture {handle} {texture}");
+        return TextureResult;
     }
+
+    public EVROverlayError SetFlag(ulong handle, VROverlayFlags flag, bool on) => Recorded($"Flag {handle} {flag} {on}");
 
     public EVROverlayError Show(ulong handle) => Recorded($"Show {handle}");
 

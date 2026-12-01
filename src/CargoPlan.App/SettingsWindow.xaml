@@ -513,61 +513,67 @@
                 <!-- The VR mode (T14.4, D131): set while VR runs, so after the Plan tab and before the rarely touched checks.
                      Every value applies at once in the headset. On / off is the toggle the hotkey runs (the overlay's wish);
                      the three VR hotkeys are HotkeysViewModel's, in one list with the others for the conflict check. Its
-                     reset (D30) leaves on / off and the hotkeys, like the ship view's leaves the download switch (D63). -->
+                     reset (D30) leaves on / off and the hotkeys, like the ship view's leaves the download switch (D63).
+                     Below Windows 11 one line instead of the controls (T14.7a, E1): a missing section reads as a missing feature. -->
                 <GroupBox x:Name="VrSection" Header="VR" Style="{StaticResource SectionStyle}"
                           d:DataContext="{d:DesignInstance vm:VrSettingsViewModel}">
                     <StackPanel>
-                        <CheckBox Content="Show the overlay in VR" IsChecked="{Binding IsOn}" />
-                        <TextBlock Text="{x:Static vm:VrSettingsViewModel.Hint}" TextWrapping="Wrap" Margin="0,2,0,4" />
-                        <DockPanel Style="{StaticResource RowStyle}" ToolTip="Degrees to the right of your view; negative is left">
-                            <TextBlock Text="Yaw" Style="{StaticResource LabelStyle}" />
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding YawText}" Style="{StaticResource ValueTextStyle}" />
-                            <Slider Minimum="{x:Static vm:VrSettingsViewModel.MinYawDegrees}" Maximum="{x:Static vm:VrSettingsViewModel.MaxYawDegrees}"
-                                    Value="{Binding YawDegrees}" Style="{StaticResource ValueSliderStyle}" />
-                        </DockPanel>
-                        <DockPanel Style="{StaticResource RowStyle}" ToolTip="Degrees above eye height, tilted towards you; negative is below">
-                            <TextBlock Text="Pitch" Style="{StaticResource LabelStyle}" />
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding PitchText}" Style="{StaticResource ValueTextStyle}" />
-                            <Slider Minimum="{x:Static vm:VrSettingsViewModel.MinPitchDegrees}" Maximum="{x:Static vm:VrSettingsViewModel.MaxPitchDegrees}"
-                                    Value="{Binding PitchDegrees}" Style="{StaticResource ValueSliderStyle}" />
-                        </DockPanel>
-                        <DockPanel Style="{StaticResource RowStyle}" ToolTip="How far from your head">
-                            <TextBlock Text="Distance" Style="{StaticResource LabelStyle}" />
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding DistanceText}" Style="{StaticResource ValueTextStyle}" />
-                            <Slider Minimum="{x:Static vm:VrSettingsViewModel.MinDistanceMeters}" Maximum="{x:Static vm:VrSettingsViewModel.MaxDistanceMeters}"
-                                    Value="{Binding DistanceMeters}" Style="{StaticResource ValueSliderStyle}" TickFrequency="0.05" />
-                        </DockPanel>
-                        <DockPanel Style="{StaticResource RowStyle}" ToolTip="Up from eye height; negative is down">
-                            <TextBlock Text="Height" Style="{StaticResource LabelStyle}" />
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding HeightText}" Style="{StaticResource ValueTextStyle}" />
-                            <Slider Minimum="{x:Static vm:VrSettingsViewModel.MinHeightMeters}" Maximum="{x:Static vm:VrSettingsViewModel.MaxHeightMeters}"
-                                    Value="{Binding HeightMeters}" Style="{StaticResource ValueSliderStyle}" TickFrequency="0.05" />
-                        </DockPanel>
-                        <DockPanel Style="{StaticResource RowStyle}" ToolTip="The overlay's width in the headset; its height follows the window">
-                            <TextBlock Text="Width" Style="{StaticResource LabelStyle}" />
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding WidthText}" Style="{StaticResource ValueTextStyle}" />
-                            <Slider Minimum="{x:Static vm:VrSettingsViewModel.MinWidthMeters}" Maximum="{x:Static vm:VrSettingsViewModel.MaxWidthMeters}"
-                                    Value="{Binding WidthMeters}" Style="{StaticResource ValueSliderStyle}" TickFrequency="0.05" />
-                        </DockPanel>
-                        <DockPanel Style="{StaticResource RowStyle}" ToolTip="How strongly the overlay shows in the headset">
-                            <TextBlock Text="Opacity" Style="{StaticResource LabelStyle}" />
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding OpacityText}" Style="{StaticResource ValueTextStyle}" />
-                            <Slider Minimum="{x:Static vm:VrSettingsViewModel.MinOpacityPercent}" Maximum="{x:Static vm:VrSettingsViewModel.MaxOpacityPercent}"
-                                    Value="{Binding OpacityPercent}" Style="{StaticResource ValueSliderStyle}" TickFrequency="5" />
-                        </DockPanel>
-                        <!-- The placeVr hotkey's hold and release with 3 s between (design §3.3 step 4): the overlay follows the
-                             head from the click, the only sign of it in the headset, since this window isn't mirrored. -->
-                        <Button Content="{Binding PlaceText}" Command="{Binding PlaceCommand, Mode=OneTime}" HorizontalAlignment="Left"
-                                Padding="8,2" Margin="0,6,0,0" ToolTip="{x:Static vm:VrSettingsViewModel.PlaceHint}" />
-                        <!-- HotkeysViewModel's editors (SettingsWindow sets the data context), so the conflict check sees every key. -->
-                        <StackPanel x:Name="VrHotkeysPanel" Margin="0,8,0,0" d:DataContext="{d:DesignInstance vm:HotkeysViewModel}">
-                            <ContentControl Content="{Binding ToggleVr, Mode=OneTime}" />
-                            <ContentControl Content="{Binding RecenterVr, Mode=OneTime}" />
-                            <ContentControl Content="{Binding PlaceVr, Mode=OneTime}" />
-                            <TextBlock Text="{x:Static vm:HotkeysViewModel.VrHint}" TextWrapping="Wrap" Margin="0,0,0,4" />
+                        <TextBlock Text="{x:Static vm:VrSettingsViewModel.UnavailableText}" TextWrapping="Wrap"
+                                   Visibility="{Binding IsUnavailable, Mode=OneTime, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        <StackPanel x:Name="VrControls"
+                                    Visibility="{Binding IsAvailable, Mode=OneTime, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <CheckBox Content="Show the overlay in VR" IsChecked="{Binding IsOn}" />
+                            <TextBlock Text="{x:Static vm:VrSettingsViewModel.Hint}" TextWrapping="Wrap" Margin="0,2,0,4" />
+                            <DockPanel Style="{StaticResource RowStyle}" ToolTip="Degrees to the right of your view; negative is left">
+                                <TextBlock Text="Yaw" Style="{StaticResource LabelStyle}" />
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding YawText}" Style="{StaticResource ValueTextStyle}" />
+                                <Slider Minimum="{x:Static vm:VrSettingsViewModel.MinYawDegrees}" Maximum="{x:Static vm:VrSettingsViewModel.MaxYawDegrees}"
+                                        Value="{Binding YawDegrees}" Style="{StaticResource ValueSliderStyle}" />
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource RowStyle}" ToolTip="Degrees above eye height, tilted towards you; negative is below">
+                                <TextBlock Text="Pitch" Style="{StaticResource LabelStyle}" />
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding PitchText}" Style="{StaticResource ValueTextStyle}" />
+                                <Slider Minimum="{x:Static vm:VrSettingsViewModel.MinPitchDegrees}" Maximum="{x:Static vm:VrSettingsViewModel.MaxPitchDegrees}"
+                                        Value="{Binding PitchDegrees}" Style="{StaticResource ValueSliderStyle}" />
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource RowStyle}" ToolTip="How far from your head">
+                                <TextBlock Text="Distance" Style="{StaticResource LabelStyle}" />
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding DistanceText}" Style="{StaticResource ValueTextStyle}" />
+                                <Slider Minimum="{x:Static vm:VrSettingsViewModel.MinDistanceMeters}" Maximum="{x:Static vm:VrSettingsViewModel.MaxDistanceMeters}"
+                                        Value="{Binding DistanceMeters}" Style="{StaticResource ValueSliderStyle}" TickFrequency="0.05" />
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource RowStyle}" ToolTip="Up from eye height; negative is down">
+                                <TextBlock Text="Height" Style="{StaticResource LabelStyle}" />
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding HeightText}" Style="{StaticResource ValueTextStyle}" />
+                                <Slider Minimum="{x:Static vm:VrSettingsViewModel.MinHeightMeters}" Maximum="{x:Static vm:VrSettingsViewModel.MaxHeightMeters}"
+                                        Value="{Binding HeightMeters}" Style="{StaticResource ValueSliderStyle}" TickFrequency="0.05" />
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource RowStyle}" ToolTip="The overlay's width in the headset; its height follows the window">
+                                <TextBlock Text="Width" Style="{StaticResource LabelStyle}" />
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding WidthText}" Style="{StaticResource ValueTextStyle}" />
+                                <Slider Minimum="{x:Static vm:VrSettingsViewModel.MinWidthMeters}" Maximum="{x:Static vm:VrSettingsViewModel.MaxWidthMeters}"
+                                        Value="{Binding WidthMeters}" Style="{StaticResource ValueSliderStyle}" TickFrequency="0.05" />
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource RowStyle}" ToolTip="How strongly the overlay shows in the headset">
+                                <TextBlock Text="Opacity" Style="{StaticResource LabelStyle}" />
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding OpacityText}" Style="{StaticResource ValueTextStyle}" />
+                                <Slider Minimum="{x:Static vm:VrSettingsViewModel.MinOpacityPercent}" Maximum="{x:Static vm:VrSettingsViewModel.MaxOpacityPercent}"
+                                        Value="{Binding OpacityPercent}" Style="{StaticResource ValueSliderStyle}" TickFrequency="5" />
+                            </DockPanel>
+                            <!-- The placeVr hotkey's hold and release with 3 s between (design §3.3 step 4): the overlay follows the
+                                 head from the click, the only sign of it in the headset, since this window isn't mirrored. -->
+                            <Button Content="{Binding PlaceText}" Command="{Binding PlaceCommand, Mode=OneTime}" HorizontalAlignment="Left"
+                                    Padding="8,2" Margin="0,6,0,0" ToolTip="{x:Static vm:VrSettingsViewModel.PlaceHint}" />
+                            <!-- HotkeysViewModel's editors (SettingsWindow sets the data context), so the conflict check sees every key. -->
+                            <StackPanel x:Name="VrHotkeysPanel" Margin="0,8,0,0" d:DataContext="{d:DesignInstance vm:HotkeysViewModel}">
+                                <ContentControl Content="{Binding ToggleVr, Mode=OneTime}" />
+                                <ContentControl Content="{Binding RecenterVr, Mode=OneTime}" />
+                                <ContentControl Content="{Binding PlaceVr, Mode=OneTime}" />
+                                <TextBlock Text="{x:Static vm:HotkeysViewModel.VrHint}" TextWrapping="Wrap" Margin="0,0,0,4" />
+                            </StackPanel>
+                            <Button Command="{Binding ResetCommand, Mode=OneTime}" Style="{StaticResource ResetButtonStyle}"
+                                    ToolTip="{x:Static vm:VrSettingsViewModel.ResetHint}" />
                         </StackPanel>
-                        <Button Command="{Binding ResetCommand, Mode=OneTime}" Style="{StaticResource ResetButtonStyle}"
-                                ToolTip="{x:Static vm:VrSettingsViewModel.ResetHint}" />
                     </StackPanel>
                 </GroupBox>
 

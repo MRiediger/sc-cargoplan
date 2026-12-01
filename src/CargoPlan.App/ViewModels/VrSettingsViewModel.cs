@@ -17,6 +17,9 @@ public sealed partial class VrSettingsViewModel : ObservableObject
 {
     public const string Hint = "Shows the overlay in SteamVR. CargoPlan never starts SteamVR; turn it on once SteamVR runs. Use it with the mouse on this window, in the game's ESC menu.";
 
+    /// <summary>Instead of the section's controls below Windows 11 (T14.7a, E1 of the approval).</summary>
+    public const string UnavailableText = "VR mode requires Windows 11.";
+
     public const string PlaceIdleText = "Place in 3 s";
 
     public const string PlaceHint = "Click, then look where the overlay should hang: it follows your head for 3 seconds and stays there.";
@@ -82,6 +85,12 @@ public sealed partial class VrSettingsViewModel : ObservableObject
     public static double MinOpacityPercent => Math.Round(VrSettings.MinOpacity * 100);
 
     public static double MaxOpacityPercent => 100;
+
+    /// <summary>This Windows runs the VR mode (Windows 11 and up): the section shows its controls (T14.7a).</summary>
+    public bool IsAvailable => _overlay.IsVrAvailable;
+
+    /// <summary>Below Windows 11: the section shows <see cref="UnavailableText"/> instead of its controls.</summary>
+    public bool IsUnavailable => !_overlay.IsVrAvailable;
 
     /// <summary>VR shows now (the overlay's wish, which a session that ends by itself turns off); set = the toggle.</summary>
     public bool IsOn

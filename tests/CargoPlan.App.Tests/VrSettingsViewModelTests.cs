@@ -58,6 +58,28 @@ public sealed class VrSettingsViewModelTests
     }
 
     [Fact]
+    public void From_Windows_11_the_section_shows_its_controls()
+    {
+        var viewModel = Create();
+
+        viewModel.IsAvailable.Should().Be(_overlay.IsVrAvailable);
+        viewModel.IsUnavailable.Should().Be(!_overlay.IsVrAvailable);
+    }
+
+    [Fact]
+    public void Below_Windows_11_the_section_says_why_instead_of_its_controls()
+    {
+        // T14.7a, E1: a missing section reads as a missing feature; one line says why.
+        var overlay = new OverlayViewModel(FrozenShips.Load("hull_a")) { IsVrAvailable = false };
+
+        var viewModel = new VrSettingsViewModel(VrSettings.Default, _ => { }, _ => { }, _ => { }, overlay);
+
+        viewModel.IsAvailable.Should().BeFalse();
+        viewModel.IsUnavailable.Should().BeTrue();
+        VrSettingsViewModel.UnavailableText.Should().Be("VR mode requires Windows 11.");
+    }
+
+    [Fact]
     public void Opening_shows_the_values_and_writes_nothing()
     {
         var viewModel = Create(VrSettings.Default with { YawDegrees = 17.55, PitchDegrees = -0.98, DistanceMeters = 2, HeightMeters = -0.25, WidthMeters = 0.7, Opacity = 0.35 });

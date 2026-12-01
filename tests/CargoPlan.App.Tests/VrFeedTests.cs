@@ -1,284 +1,164 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
+using System.Runtime.InteropServices;
 using CargoPlan.App.Vr;
+using Valve.VR;
 
 namespace CargoPlan.App.Tests;
 
-// T14.2, D131: the capture thread's timing without a window: at most 10 Hz (after G3), nothing at rest, once more after the render
-// thread (K2), the cursor (K3), the scan (K10), 4096 px (K4), the 10-s line (K5), and a stop that never waits for a hung capture (a hung UI thread holds PrintWindow, S14.0).
-public sealed class VrFeedTests : IDisposable
+// T14.7a, D131: the feed pumped by the VR thread, without a thread or a window. WGC delivers a frame only on a change
+// (S14.7 G6), so the feed needs no dirty signal; it drains on every poll and uploads the newest frame at most every 100 ms
+// (G3 of T14.2), so the last frame of a burst still goes up. Successors of the capture thread's tests (T14.2).
+public sealed class VrFeedTests
 {
-    // Longer than a start's two captures (now and after the trailing delay) with the timer's slack.
-    private static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(400);
+    private static readonly TimeSpan Window = TimeSpan.FromSeconds(1);
 
-    private readonly FakeCapture _capture = new();
+    private readonly FakeOpenVr _vr = new();
+    private readonly FakeFrameSource _source = new();
     private readonly ConcurrentQueue<string> _log = new();
-    private readonly VrScanPause _pause = new();
+    private readonly VrOverlayHost _host;
     private readonly VrFeed _feed;
 
-    public VrFeedTests() => _feed = _capture.Feed(_pause, _log.Enqueue);
-
-    public void Dispose()
+    public VrFeedTests()
     {
-        _capture.Block?.Set();
-        _feed.Stop();
-        WaitFor(() => !_feed.IsRunning);
+        _host = new VrOverlayHost(_vr);
+        _host.Create().Should().Be(EVROverlayError.None);
+        _feed = new VrFeed(_source, _log.Enqueue, Window);
     }
 
     [Fact]
-    public void Never_started_it_has_no_thread_and_captures_nothing()
+    public void The_first_frame_goes_up_at_once_and_shows_the_overlay()
     {
-        _feed.MarkDirty(VrFrameStyle.None);
-        Thread.Sleep(100);
+        _source.Arrive(4, 2);
 
-        _feed.IsRunning.Should().BeFalse();
-        _capture.Captures.Should().BeEmpty();
+        _feed.Pump(_host, At(0));
+
+        Uploads().Should().Equal("Texture 1 101", "Show 1");
+        _source.Commits.Single().Size.Should().Be(new VrFrameSize(4, 2));
     }
 
     [Fact]
-    public void Start_captures_now_and_once_more_after_the_trailing_delay_then_rests()
+    public void Nothing_arrives_at_rest_and_nothing_goes_up()
     {
-        _feed.Start();
-        Thread.Sleep(Settle);
-
-        _capture.Captures.Should().HaveCount(2);
-        var times = _capture.Times;
-        (times[1] - times[0]).Should().BeGreaterThan(VrFeed.TrailingDelay.TotalMilliseconds - 20);
-
-        // At rest ≈ 0 captures a second (Auflage 3 S14.0).
-        Thread.Sleep(600);
-        _capture.Captures.Should().HaveCount(2);
-    }
-
-    [Fact]
-    public void A_signal_captures_and_once_more_after_the_render_thread()
-    {
-        StartAndSettle();
-
-        _feed.MarkDirty(VrFrameStyle.None);
-        Thread.Sleep(Settle);
-
-        _capture.Captures.Should().HaveCount(4);
-    }
-
-    [Fact]
-    public void A_steady_signal_captures_at_most_10_times_a_second()
-    {
-        StartAndSettle();
-        var before = _capture.Captures.Count;
-
-        var watch = Stopwatch.StartNew();
-        while (watch.ElapsedMilliseconds < 1000)
+        // Successor of "Unchanged_pictures_hand_nothing_over" and RenderSignal's rest: WGC itself is the dirty signal.
+        for (var ms = 0; ms < 900; ms += 10)
         {
-            _feed.MarkDirty(VrFrameStyle.None);
-            Thread.Sleep(5);
+            _feed.Pump(_host, At(ms));
         }
 
-        var times = _capture.Times[before..];
-        times.Length.Should().BeInRange(5, 11);
-        times.Zip(times.Skip(1), (a, b) => b - a).Should().OnlyContain(gap => gap > VrFeed.MinInterval.TotalMilliseconds - 2);
+        Uploads().Should().BeEmpty();
+        _source.Commits.Should().BeEmpty();
     }
 
     [Fact]
-    public void Without_a_signal_a_moving_cursor_captures_and_a_still_one_does_not()
+    public void A_burst_within_the_interval_goes_up_as_its_newest_frame_at_the_gate()
     {
-        // K3: the cursor is drawn into the picture, and WPF doesn't render for it.
-        StartAndSettle();
-        var before = _capture.Captures.Count;
+        // Successor of the trailing capture (K2 of T14.2): the last frame of a burst is held, not lost in a full pool.
+        _source.Arrive(4, 2);
+        _feed.Pump(_host, At(0));
+        _source.Arrive(5, 2);
+        _feed.Pump(_host, At(30));
+        _source.Arrive(6, 2);
+        _feed.Pump(_host, At(60));
+        _feed.Pump(_host, At(90));
+        _source.Commits.Should().HaveCount(1, "the gate is still closed");
 
-        _capture.Cursor = new CursorSpot(10, 10, 1);
-        Thread.Sleep(200);
-        var moved = _capture.Captures.Count;
-        Thread.Sleep(300);
+        _feed.Pump(_host, At(100));
 
-        moved.Should().BeGreaterThan(before);
-        _capture.Captures.Count.Should().Be(moved);
-
-        // Leaving the window takes it out of the picture.
-        _capture.Cursor = null;
-        Thread.Sleep(200);
-        _capture.Captures.Count.Should().BeGreaterThan(moved);
+        _source.Commits.Select(c => c.Size).Should().Equal(new VrFrameSize(4, 2), new VrFrameSize(6, 2));
+        Uploads().Should().Equal("Texture 1 101", "Show 1", "Texture 1 102");
     }
 
     [Fact]
-    public void During_a_scan_the_feed_skips_and_takes_the_picture_afterwards()
+    public void A_steady_stream_goes_up_at_most_10_times_a_second()
     {
-        // D100 addendum T14.0: the headset never shows a cloaked frame.
-        StartAndSettle();
-        var before = _capture.Captures.Count;
-
-        using (_pause.Bracket(_ => null)(default))
+        // Successor of "A_steady_signal_captures_at_most_10_times_a_second" (G3 of T14.2).
+        for (var ms = 0; ms < 1000; ms += 10)
         {
-            _feed.MarkDirty(VrFrameStyle.None);
-            Thread.Sleep(Settle);
-            _capture.Captures.Count.Should().Be(before);
+            _source.Arrive(4, 2);
+            _feed.Pump(_host, At(ms));
         }
 
-        Thread.Sleep(Settle);
-        _capture.Captures.Count.Should().BeGreaterThan(before);
+        _source.Commits.Should().HaveCount(10);
     }
 
     [Fact]
-    public void A_cloaked_window_is_taken_again()
+    public void A_frame_above_4096_px_is_too_large_until_one_fits_again()
     {
-        // At 10 Hz the retry and the trailing capture fall on the same tick; a second cloak leaves only the retry.
-        _capture.Otherwise = VrShotKind.Unchanged;
-        StartAndSettle();
-        _capture.Next.Enqueue(VrShotKind.Cloaked);
-        _capture.Next.Enqueue(VrShotKind.Cloaked);
+        // Successor of the capture thread's TooLarge (K4 of T14.2): refused, not scaled down.
+        _source.Arrive(4097, 100);
+        _feed.Pump(_host, At(0));
 
-        _feed.MarkDirty(VrFrameStyle.None);
+        _feed.TooLarge.Should().BeTrue();
+        _source.Drops.Should().Be(1);
+        Uploads().Should().BeEmpty();
 
-        WaitFor(() => _capture.Captures.Count >= 5);
-        var times = _capture.Times;
-        (times[4] - times[2]).Should().BeGreaterThan((2 * VrFeed.MinInterval.TotalMilliseconds) - 5);
+        _source.Arrive(100, 4096);
+        _feed.Pump(_host, At(100));
+
+        _feed.TooLarge.Should().BeFalse();
+        Uploads().Should().Equal("Texture 1 101", "Show 1");
     }
 
     [Fact]
-    public void The_newest_frame_replaces_the_one_still_waiting()
+    public void A_failing_copy_logs_one_line_per_window_and_the_next_frame_tries_again()
     {
-        StartAndSettle();
+        // A boundary (D3D11, WinRT, A6): counted, one line per window, not ten a second.
+        _source.CommitThrows = new COMException("device removed", unchecked((int)0x887A0005));
+        _source.Arrive(4, 2);
+        _feed.Pump(_host, At(0));
+        _source.Arrive(4, 2);
+        _feed.Pump(_host, At(100));
 
-        _capture.Frames.Should().HaveCount(2);
-        _feed.Take().Should().BeSameAs(_capture.Frames.Last());
-        _feed.Take().Should().BeNull();
+        _log.Count(l => l.StartsWith("capture failed", StringComparison.Ordinal)).Should().Be(1);
+        _feed.Pump(_host, At(1000));
+        _log.Should().Contain(l => l.StartsWith("feed:", StringComparison.Ordinal) && l.Contains("failed=2", StringComparison.Ordinal));
+
+        _source.CommitThrows = null;
+        _source.Arrive(4, 2);
+        _feed.Pump(_host, At(1100));
+        Uploads().Should().Equal("Texture 1 101", "Show 1");
     }
 
     [Fact]
-    public void A_returned_frame_of_the_same_size_is_used_again()
+    public void A_refused_texture_counts_as_failed_and_shows_nothing()
     {
-        // Three buffers at most, so 10 Hz of ≈ 3 MB doesn't fill the large object heap.
-        StartAndSettle();
-        var taken = _feed.Take()!;
-        _feed.Return(taken);
+        _vr.TextureResult = EVROverlayError.InvalidTexture;
+        _source.Arrive(4, 2);
 
-        _feed.MarkDirty(VrFrameStyle.None);
-        WaitFor(() => _capture.Frames.Count >= 3);
+        _feed.Pump(_host, At(0));
+        _feed.Pump(_host, At(1000));
 
-        _capture.Frames.Skip(2).Should().Contain(f => ReferenceEquals(f, taken) || ReferenceEquals(f, _capture.Frames.First()));
-    }
-
-    [Fact]
-    public void Unchanged_pictures_hand_nothing_over()
-    {
-        _capture.Otherwise = VrShotKind.Unchanged;
-
-        StartAndSettle();
-
-        _feed.Take().Should().BeNull();
-    }
-
-    [Fact]
-    public void A_window_above_4096_px_is_too_large_until_it_fits_again()
-    {
-        _capture.Otherwise = VrShotKind.TooLarge;
-        _feed.Start();
-        WaitFor(() => _feed.TooLarge);
-
-        _capture.Otherwise = VrShotKind.Captured;
-        _feed.MarkDirty(VrFrameStyle.None);
-
-        WaitFor(() => !_feed.TooLarge);
-    }
-
-    [Fact]
-    public void The_style_of_the_last_signal_goes_with_the_capture()
-    {
-        var style = new VrFrameStyle(0xA0141414, 4.4);
-        _feed.MarkDirty(style);
-
-        _feed.Start();
-        WaitFor(() => !_capture.Captures.IsEmpty);
-
-        _capture.Captures.First().Request.Style.Should().Be(style);
-    }
-
-    [Fact]
-    public void Stop_returns_at_once_while_a_capture_hangs_and_the_thread_ends_after_it()
-    {
-        _capture.Block = new ManualResetEventSlim(false);
-        _feed.Start();
-        WaitFor(() => !_capture.Captures.IsEmpty);
-
-        var watch = Stopwatch.StartNew();
-        _feed.Stop();
-
-        watch.ElapsedMilliseconds.Should().BeLessThan(100);
-        _feed.IsRunning.Should().BeTrue("the capture still hangs");
-        _capture.Block.Set();
-        WaitFor(() => !_feed.IsRunning);
-
-        // The capture thread frees its own GDI objects.
-        _capture.Releases.Should().Equal(_capture.Captures.First().Thread);
-    }
-
-    [Fact]
-    public void Starting_again_while_a_capture_hangs_keeps_one_capture_thread()
-    {
-        _capture.Block = new ManualResetEventSlim(false);
-        _feed.Start();
-        WaitFor(() => !_capture.Captures.IsEmpty);
-
-        _feed.Stop();
-        _feed.Start();
-        _capture.Block.Set();
-        Thread.Sleep(Settle);
-
-        _feed.IsRunning.Should().BeTrue();
-        _capture.MostAtOnce.Should().Be(1);
-        _capture.Captures.Select(c => c.Thread).Distinct().Should().ContainSingle();
-        _capture.Releases.Should().BeEmpty();
+        Uploads().Should().Equal("Texture 1 101");
+        _log.Should().Contain(l => l.StartsWith("feed:", StringComparison.Ordinal) && l.Contains("uploads=0", StringComparison.Ordinal) && l.Contains("failed=1", StringComparison.Ordinal));
     }
 
     [Fact]
     public void Every_window_logs_one_line_also_at_rest()
     {
-        // K5: one line per window, so the log shows the rest (captures=0) and the memory (ws, gdi).
-        using var feed = new Disposing(_capture.Feed(_pause, _log.Enqueue, TimeSpan.FromMilliseconds(250)));
-        feed.Feed.Start();
-
-        WaitFor(() => _log.Count(l => l.StartsWith("feed:", StringComparison.Ordinal)) >= 3);
+        // K5 of T14.2: one line per window, so the log shows the rest (uploads=0) and the memory (ws, gdi).
+        _source.Arrive(4, 2);
+        _source.Arrive(4, 2);
+        for (var ms = 0; ms <= 3000; ms += 10)
+        {
+            _feed.Pump(_host, At(ms));
+        }
 
         var lines = _log.Where(l => l.StartsWith("feed:", StringComparison.Ordinal)).ToList();
-        lines[0].Should().Contain("captures=2").And.Contain("printWindow=").And.Contain("ws=").And.Contain("gdi=");
-        lines[^1].Should().Contain("captures=0");
+        lines.Should().HaveCount(3);
+        lines[0].Should().Contain("arrived=2").And.Contain("uploads=1").And.Contain("copy=").And.Contain("ws=").And.Contain("gdi=").And.Contain("size=4×2");
+        lines[^1].Should().Contain("arrived=0").And.Contain("uploads=0");
     }
 
     [Fact]
-    public void A_PrintWindow_wait_above_100_ms_gets_a_line_of_its_own()
+    public void Dispose_disposes_the_source()
     {
-        _capture.PrintMilliseconds = 511;
+        _feed.Dispose();
 
-        _feed.Start();
-
-        WaitFor(() => _log.Contains("PrintWindow waited 511.0 ms"));
+        _source.Disposed.Should().BeTrue();
     }
 
-    private void StartAndSettle()
-    {
-        _feed.Start();
-        Thread.Sleep(Settle);
-        _capture.Captures.Should().HaveCount(2, "a start captures now and after the trailing delay");
-    }
+    private static TimeSpan At(int milliseconds) => TimeSpan.FromMilliseconds(milliseconds);
 
-    private static void WaitFor(Func<bool> condition)
-    {
-        var watch = Stopwatch.StartNew();
-        while (!condition())
-        {
-            watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(5), "the capture thread should have got there");
-            Thread.Sleep(5);
-        }
-    }
-
-    private sealed class Disposing(VrFeed feed) : IDisposable
-    {
-        public VrFeed Feed { get; } = feed;
-
-        public void Dispose()
-        {
-            Feed.Stop();
-            WaitFor(() => !Feed.IsRunning);
-        }
-    }
+    private IReadOnlyList<string> Uploads() =>
+        [.. _vr.Calls.Where(c => c.StartsWith("Texture", StringComparison.Ordinal) || c.StartsWith("Show", StringComparison.Ordinal) || c.StartsWith("Hide", StringComparison.Ordinal))];
 }

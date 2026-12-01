@@ -41,17 +41,21 @@ internal enum VrWish
 /// yaw of now as the reference and applies the offset; the place mode (<see cref="BeginPlace"/> … <see cref="EndPlace"/>)
 /// holds the overlay in front of the head and on release keeps it there as the new offset. The reference lives only here.
 /// A change from the settings window (<see cref="Configure"/>, T14.4) applies at once, placed from that reference.
+/// The feed (T14.7a) lives on this thread too: WGC never waits for the UI thread, and D3D11's immediate context wants one
+/// thread. Turning off and the app's exit end with one more connect and disconnect right after the shutdown (S14.7 G7):
+/// VRto3D takes every OpenVR client for the app and pauses its renderer when one disconnects later than ≈ 5 s after its
+/// last app event, which froze the headset while SC ran; a disconnect inside that wait is ignored.
 /// </summary>
 /// <param name="report">Called on the VR thread; must queue, never wait for the UI thread (Dispatcher.InvokeAsync).</param>
-/// <param name="feed">
-/// The pictures (T14.2): started when connected, stopped without waiting when the connection ends (its capture may hang
-/// with the UI thread, D131). Its newest frame goes up whenever the double buffer is ready; null = nothing to show.
+/// <param name="source">
+/// The window's capture (T14.7a), built on this thread when connected and disposed when the connection ends; null =
+/// nothing to show. A build that throws turns VR off with <see cref="CaptureFailedText"/>.
 /// </param>
 /// <param name="placed">
 /// The offset of a place mode's release (T14.3b), called on the VR thread; must queue like <paramref name="report"/>. Not a
 /// <see cref="VrReport"/>: its null notice would clear the line (A13).
 /// </param>
-internal sealed class OpenVrSession(IOpenVr vr, Action<VrReport> report, VrOffset offset, VrFeed? feed = null, Action<VrOffset>? placed = null) : IDisposable
+internal sealed class OpenVrSession(IOpenVr vr, Action<VrReport> report, VrOffset offset, Func<IVrFrameSource>? source = null, Action<VrOffset>? placed = null) : IDisposable
 {
     public const string LogContext = "VR";
     public const string ThreadName = "CargoPlan VR";
@@ -61,6 +65,7 @@ internal sealed class OpenVrSession(IOpenVr vr, Action<VrReport> report, VrOffse
     public const string SecondInstanceText = "VR: another SC-CargoPlan already shows its overlay in SteamVR. Close it, then turn VR on again.";
     public const string ClosedText = "VR: SteamVR has closed, so VR is off. Turn it on again once SteamVR runs.";
     public const string TooLargeText = "VR: the overlay is larger than 4096 px, which SteamVR can't show. Make it smaller.";
+    public const string CaptureFailedText = "VR: the window capture couldn't start, so VR is off. Details are in cargoplan.log.";
 
     /// <summary>How often the VR thread looks at the event queues while connected (the spike's 10 ms).</summary>
     public static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(10);
@@ -87,6 +92,7 @@ internal sealed class OpenVrSession(IOpenVr vr, Action<VrReport> report, VrOffse
     private VrOffset _offset = offset;
     private double _referenceYaw;
     private bool _placing;
+    private VrFeed? _feed;
     private readonly ThrottledLine _configureLog = new(ConfigureLogInterval, line => AppLog.Write(LogContext, line));
     private readonly long _started = Stopwatch.GetTimestamp();
 
@@ -269,15 +275,45 @@ internal sealed class OpenVrSession(IOpenVr vr, Action<VrReport> report, VrOffse
         if (created != EVROverlayError.None)
         {
             AppLog.Write(LogContext, $"CreateOverlay: {created}");
-            ShutDown();
+            ShutDown(reinit: false);
             report(new VrReport(false, created is EVROverlayError.KeyInUse ? SecondInstanceText : RefusedText(created.ToString())));
             return;
         }
 
         Recenter("connect");
+        if (source is not null && !StartFeed(source))
+        {
+            // Within the connect's second: inside VRto3D's wait, so no re-init (S14.7 G7).
+            ShutDown(reinit: false);
+            report(new VrReport(false, CaptureFailedText));
+            return;
+        }
+
         (_connected, _toldTooLarge, _placing) = (true, false, false);
         report(new VrReport(true, null));
-        feed?.Start();
+    }
+
+    /// <summary>
+    /// Builds the capture (S14.7: 0.4–1.2 s on this thread). WinRT and D3D11 are a boundary (A6): no adapter, a window gone
+    /// or a Windows without the capture throw; the reason goes to the log, the notice names the log.
+    /// </summary>
+    private bool StartFeed(Func<IVrFrameSource> build)
+    {
+        var watch = Stopwatch.StartNew();
+        IVrFrameSource capture;
+        try
+        {
+            capture = build();
+        }
+        catch (Exception error)
+        {
+            AppLog.Write(LogContext, $"the window capture couldn't start: {error}");
+            return false;
+        }
+
+        _feed = new VrFeed(capture, line => AppLog.Write(LogContext, line));
+        AppLog.Write(LogContext, Invariant($"capture up in {watch.Elapsed.TotalMilliseconds:F1} ms: {capture.Description}"));
+        return true;
     }
 
     /// <summary>The head's yaw of now becomes the reference, the offset applies (D131); the log names why (T14.3b).</summary>
@@ -375,28 +411,19 @@ internal sealed class OpenVrSession(IOpenVr vr, Action<VrReport> report, VrOffse
             Follow();
         }
 
-        if (feed is null)
+        _host.Poll();
+        if (_feed is null)
         {
-            _host.Poll();
             return;
         }
 
-        feed.Stats.Count("flips", _host.Poll());
+        _feed.Pump(_host, Stopwatch.GetElapsedTime(_started));
 
         // The feed's state reaches the notice only from here, so nothing of it follows a quit's hint (A13).
-        if (feed.TooLarge != _toldTooLarge)
+        if (_feed.TooLarge != _toldTooLarge)
         {
-            _toldTooLarge = feed.TooLarge;
+            _toldTooLarge = _feed.TooLarge;
             report(new VrReport(true, _toldTooLarge ? TooLargeText : null));
-        }
-
-        if (_host.Ready && feed.Take() is { } frame)
-        {
-            var watch = Stopwatch.StartNew();
-            var error = _host.Upload(frame);
-            feed.Stats.Add("upload", watch.Elapsed.TotalMilliseconds);
-            feed.Stats.Count(error == EVROverlayError.None ? "uploads" : "failed");
-            feed.Return(frame);
         }
     }
 
@@ -408,17 +435,54 @@ internal sealed class OpenVrSession(IOpenVr vr, Action<VrReport> report, VrOffse
             vr.AcknowledgeQuit();
         }
 
-        ShutDown();
+        // SteamVR closing leaves nobody to connect to; the player's off and the app's exit get the re-init (S14.7 G7).
+        ShutDown(reinit: !quit);
         AppLog.Write(LogContext, Invariant($"{(quit ? "VREvent_Quit acknowledged and shut down" : "turned off")} in {watch.Elapsed.TotalMilliseconds:F1} ms"));
         report(new VrReport(false, quit ? ClosedText : null));
     }
 
-    private void ShutDown()
+    private void ShutDown(bool reinit)
     {
-        feed?.Stop();
+        DisposeFeed();
         _host.Destroy();
         vr.Shutdown();
         (_initialized, _connected, _placing) = (false, false, false);
+        if (reinit)
+        {
+            ReInit();
+        }
+    }
+
+    /// <summary>
+    /// One more connect and disconnect right after the shutdown (S14.7 G7, exit variant "reinit": 89.6 ms, no freeze, the
+    /// renderer paused ≈ 77 ms): VRto3D ignores a disconnect within ≈ 5 s of an app event, and the connect is one. No
+    /// overlay, no wait constant. A refusal (SteamVR gone meanwhile) is only logged.
+    /// </summary>
+    private void ReInit()
+    {
+        var watch = Stopwatch.StartNew();
+        var error = vr.Init(EVRApplicationType.VRApplication_Background);
+        if (error == EVRInitError.None)
+        {
+            vr.Shutdown();
+        }
+
+        AppLog.Write(LogContext, Invariant($"re-init: {error} in {watch.Elapsed.TotalMilliseconds:F1} ms"));
+    }
+
+    private void DisposeFeed()
+    {
+        var feed = _feed;
+        _feed = null;
+        try
+        {
+            feed?.Dispose();
+        }
+        catch (Exception error)
+        {
+            // WinRT and D3D11 are a boundary (A6): a failed release must not keep the session from shutting down.
+            AppLog.Write(LogContext, $"the window capture didn't close cleanly: {error}");
+        }
     }
 
     /// <summary>
@@ -448,7 +512,7 @@ internal sealed class OpenVrSession(IOpenVr vr, Action<VrReport> report, VrOffse
         {
             try
             {
-                ShutDown();
+                ShutDown(reinit: false);
             }
             catch (Exception again) when (again is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException or SEHException)
             {
@@ -457,7 +521,7 @@ internal sealed class OpenVrSession(IOpenVr vr, Action<VrReport> report, VrOffse
         }
 
         (_initialized, _connected, _placing) = (false, false, false);
-        feed?.Stop();
+        DisposeFeed();
         report(new VrReport(false, notice));
     }
 }

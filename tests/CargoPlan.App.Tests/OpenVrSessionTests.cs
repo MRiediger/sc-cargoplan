@@ -1,107 +1,99 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using CargoPlan.App.Vr;
 using Valve.VR;
 
 namespace CargoPlan.App.Tests;
 
-// T14.1, D131: the session's state machine and its VR thread, without SteamVR; T14.2: with the feed.
+// T14.1, D131: the session's state machine and its VR thread, without SteamVR; T14.7a: with the WGC feed on that thread,
+// one overlay, and a re-init on every disconnect of the player's (S14.7 G7: VRto3D pauses its renderer otherwise).
 public sealed class OpenVrSessionTests : IDisposable
 {
-    private const string A = "cargoplan.vr.a";
-    private const string B = "cargoplan.vr.b";
+    private static readonly string Key = VrOverlayHost.Key;
 
     private static readonly string[] Connected =
     [
-        "TryLoad", "Init VRApplication_Background", $"Create {A}", $"Create {B}", "HeadPose",
-        "Width 1 0.6", "Alpha 1 1", "Transform 1", "Width 2 0.6", "Alpha 2 1", "Transform 2",
+        "TryLoad", "Init VRApplication_Background", $"Create {Key}", "Flag 1 IsPremultiplied True", "HeadPose",
+        "Width 1 0.6", "Alpha 1 1", "Transform 1",
     ];
 
-    private static readonly string[] Down = ["Destroy 1", "Destroy 2", "Shutdown"];
+    // VR off and app exit: a connect right after the shutdown, inside VRto3D's wait after an app event (S14.7 G7).
+    private static readonly string[] Off = ["Destroy 1", "Shutdown", "Init VRApplication_Background", "Shutdown"];
+
+    // SteamVR closing: no re-init, there is nobody left to talk to.
+    private static readonly string[] Down = ["Destroy 1", "Shutdown"];
 
     private readonly FakeOpenVr _vr = new();
     private readonly ConcurrentQueue<VrReport> _reports = new();
     private readonly ConcurrentQueue<VrOffset> _placed = new();
-
-    // Unchanged by default: no upload, so the call lists stay those of T14.1 unless a test hands over a frame.
-    private readonly FakeCapture _capture = new() { Otherwise = VrShotKind.Unchanged };
-    private readonly VrFeed _feed;
+    private readonly FakeFrameSource _source = new();
+    private readonly ConcurrentQueue<int> _builds = new();
     private readonly OpenVrSession _session;
 
-    public OpenVrSessionTests()
-    {
-        _feed = _capture.Feed();
-        _session = new OpenVrSession(_vr, _reports.Enqueue, VrOffset.Default, _feed, _placed.Enqueue);
-    }
+    public OpenVrSessionTests() => _session = new OpenVrSession(_vr, _reports.Enqueue, VrOffset.Default, Build, _placed.Enqueue);
 
-    public void Dispose()
-    {
-        _capture.Block?.Set();
-        _session.Dispose();
-    }
+    /// <summary>Thrown by the next build of the source, like a capture that can't start.</summary>
+    private Exception? BuildThrows { get; set; }
+
+    public void Dispose() => _session.Dispose();
 
     [Fact]
-    public void Turning_on_connects_as_a_background_app_with_two_overlays_and_the_first_frame_in_A()
+    public void Turning_on_connects_as_a_background_app_with_one_overlay_and_the_first_frame_shows()
     {
-        // Successor of "…and_the_test_image_in_A" (T14.1): the feed's first frame instead of the test picture.
-        _capture.Next.Enqueue(VrShotKind.Captured);
+        // Successor of "…two_overlays_and_the_first_frame_in_A" (T14.2): one overlay, shown with its first texture.
+        _source.Arrive(4, 2);
 
         _session.Start();
 
-        WaitFor(() => _vr.Calls.Contains("Raw 1 4x2"));
-        _reports.Should().Contain(new VrReport(true, null));
-        _vr.Calls.Should().Equal([.. Connected, "Raw 1 4x2"]);
-        _feed.IsRunning.Should().BeTrue();
-
-        // A shows only after its image has loaded (SetOverlayRaw is asynchronous, S14.0).
-        _vr.Overlay(1, EVREventType.VREvent_ImageLoaded);
         WaitFor(() => _vr.Calls.Contains("Show 1"));
-        _vr.Calls.Should().Equal([.. Connected, "Raw 1 4x2", "Show 1"]);
+        _reports.Should().Contain(new VrReport(true, null));
+        _vr.Calls.Should().Equal([.. Connected, "Texture 1 101", "Show 1"]);
     }
 
     [Fact]
-    public void The_next_frame_waits_for_the_load_and_then_flips_to_B()
+    public void The_next_frame_goes_up_into_the_same_overlay()
     {
-        _capture.Otherwise = VrShotKind.Captured;
+        // Successor of "The_next_frame_waits_for_the_load_and_then_flips_to_B" (T14.2).
+        _source.Arrive(4, 2);
         Connect();
-        WaitFor(() => _vr.Calls.Contains("Raw 1 4x2"));
+        WaitFor(() => _vr.Calls.Contains("Show 1"));
 
-        // The start's second capture is ready, but A hasn't loaded yet: nothing goes to B before that.
-        Thread.Sleep(VrFeed.TrailingDelay * 2);
-        _vr.Calls.Should().NotContain("Raw 2 4x2");
+        _source.Arrive(5, 2);
 
-        _vr.Overlay(1, EVREventType.VREvent_ImageLoaded);
-        WaitFor(() => _vr.Calls.Contains("Raw 2 4x2"));
-        _vr.Overlay(2, EVREventType.VREvent_ImageLoaded);
-        WaitFor(() => _vr.Calls.Contains("Hide 1"));
-
-        _vr.Calls.Skip(Connected.Length).Should().Equal("Raw 1 4x2", "Show 1", "Raw 2 4x2", "Show 2", "Hide 1");
+        WaitFor(() => _vr.Calls.Contains("Texture 1 102"));
+        _vr.Calls.Skip(Connected.Length).Should().Equal("Texture 1 101", "Show 1", "Texture 1 102");
     }
 
     [Fact]
-    public void Feed_and_session_keep_their_threads_apart()
+    public void The_source_is_built_used_and_disposed_on_the_VR_thread()
     {
-        // D131: the capture thread makes no OpenVR call, the VR thread no capture.
-        _capture.Next.Enqueue(VrShotKind.Captured);
+        // Successor of "Feed_and_session_keep_their_threads_apart" (T14.2): D3D11's immediate context isn't thread-safe,
+        // so one thread owns it and every OpenVR call (S14.7).
+        _source.Arrive(4, 2);
         Connect();
-        WaitFor(() => _vr.Calls.Contains("Raw 1 4x2"));
+        WaitFor(() => _vr.Calls.Contains("Show 1"));
 
-        _vr.Threads.Should().ContainSingle();
-        _capture.Captures.Select(c => c.Thread).Distinct().Should().ContainSingle().Which.Should().NotBe(_vr.Threads[0]);
+        _session.Stop();
+        WaitFor(() => !_session.IsRunning);
+
+        _vr.Threads.Should().ContainSingle().Which.Should().NotBe(Environment.CurrentManagedThreadId);
+        _builds.Should().Equal(_vr.Threads[0]);
+        _source.Threads.Distinct().Should().Equal(_vr.Threads[0]);
+        _source.Disposed.Should().BeTrue();
     }
 
     [Fact]
     public void A_window_above_4096_px_gives_a_notice_once_and_clears_it_when_it_fits()
     {
-        _capture.Otherwise = VrShotKind.TooLarge;
+        _source.Arrive(5000, 10);
         Connect();
 
         WaitFor(() => _reports.Contains(new VrReport(true, OpenVrSession.TooLargeText)));
-        Thread.Sleep(VrFeed.TrailingDelay * 2);
+        Thread.Sleep(10 * (int)OpenVrSession.PollInterval.TotalMilliseconds);
         _reports.Should().Equal(new VrReport(true, null), new VrReport(true, OpenVrSession.TooLargeText));
 
-        _capture.Otherwise = VrShotKind.Unchanged;
-        _feed.MarkDirty(VrFrameStyle.None);
+        _source.Arrive(4, 2);
 
         WaitFor(() => _reports.Last() == new VrReport(true, null));
     }
@@ -110,57 +102,52 @@ public sealed class OpenVrSessionTests : IDisposable
     public void After_a_quit_the_closed_hint_stays_although_the_window_was_too_large()
     {
         // A13: errors may vanish, hints must stay. The feed's state reaches the notice only through the VR thread.
-        _capture.Otherwise = VrShotKind.TooLarge;
+        _source.Arrive(5000, 10);
         Connect();
         WaitFor(() => _reports.Contains(new VrReport(true, OpenVrSession.TooLargeText)));
 
         _vr.SystemEvents.Enqueue(EVREventType.VREvent_Quit);
         WaitFor(() => !_session.IsRunning);
-        Thread.Sleep(VrFeed.TrailingDelay * 2);
 
         _reports.Last().Should().Be(new VrReport(false, OpenVrSession.ClosedText));
     }
 
     [Fact]
-    public void A_quit_is_acknowledged_within_a_second_while_the_capture_hangs()
+    public void Turning_off_disposes_the_source()
     {
-        // PrintWindow waits for the UI thread (S14.0); the VR thread must not wait for PrintWindow (D131).
-        _capture.Block = new ManualResetEventSlim(false);
+        // Successor of "Turning_off_stops_the_feed" (T14.2).
         Connect();
-        WaitFor(() => !_capture.Captures.IsEmpty);
-
-        var watch = Stopwatch.StartNew();
-        _vr.SystemEvents.Enqueue(EVREventType.VREvent_Quit);
-        WaitFor(() => _vr.Calls.Contains("Shutdown"));
-
-        watch.ElapsedMilliseconds.Should().BeLessThan(1000);
-        _feed.IsRunning.Should().BeTrue("the capture still hangs");
-        _capture.Block.Set();
-        WaitFor(() => !_feed.IsRunning);
-    }
-
-    [Fact]
-    public void Turning_off_stops_the_feed()
-    {
-        Connect();
-        _feed.IsRunning.Should().BeTrue();
 
         _session.Stop();
 
-        WaitFor(() => !_feed.IsRunning);
+        WaitFor(() => _source.Disposed);
     }
 
     [Fact]
-    public void Without_SteamVR_the_feed_never_starts()
+    public void Without_SteamVR_no_source_is_built()
     {
+        // Successor of "Without_SteamVR_the_feed_never_starts" (T14.2).
         _vr.InitResult = EVRInitError.Init_NoServerForBackgroundApp;
 
         _session.Start();
         WaitFor(() => !_reports.IsEmpty && !_session.IsRunning);
-        Thread.Sleep(50);
 
-        _capture.Captures.Should().BeEmpty();
-        _feed.IsRunning.Should().BeFalse();
+        _builds.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void A_capture_that_cannot_start_turns_vr_off_with_a_notice()
+    {
+        // WinRT and D3D11 are a boundary (A6): no device, no capture item. Within a second of the connect, inside VRto3D's
+        // wait, so no re-init (S14.7 G7).
+        BuildThrows = new COMException("no adapter", unchecked((int)0x887A0004));
+
+        _session.Start();
+
+        WaitFor(() => !_reports.IsEmpty && !_session.IsRunning);
+        _reports.Should().Equal(new VrReport(false, OpenVrSession.CaptureFailedText));
+        _vr.Calls.Should().Equal([.. Connected, .. Down]);
+        TestLog.Text().Should().Contain("no adapter");
     }
 
     [Fact]
@@ -175,7 +162,7 @@ public sealed class OpenVrSessionTests : IDisposable
     }
 
     [Fact]
-    public void Quit_acknowledges_destroys_both_overlays_and_shuts_down()
+    public void Quit_acknowledges_destroys_the_overlay_and_shuts_down_without_a_re_init()
     {
         Connect();
 
@@ -184,6 +171,7 @@ public sealed class OpenVrSessionTests : IDisposable
         WaitFor(() => !_session.IsRunning);
         _vr.Calls.Should().Equal([.. Connected, "AcknowledgeQuit", .. Down]);
         _reports.Last().Should().Be(new VrReport(false, OpenVrSession.ClosedText));
+        _source.Disposed.Should().BeTrue();
     }
 
     [Fact]
@@ -197,25 +185,7 @@ public sealed class OpenVrSessionTests : IDisposable
 
         WaitFor(() => _reports.Last() == new VrReport(true, null));
         _vr.Calls.Count(c => c == "Init VRApplication_Background").Should().Be(2);
-    }
-
-    [Fact]
-    public void A_quit_while_A_is_still_loading_shuts_down_and_shows_nothing()
-    {
-        // E2 (T14.1): SteamVR closing right after the connect; two expectations are open (ImageLoaded, Show). Since T14.2
-        // with the feed's first frame instead of the test picture.
-        _capture.Next.Enqueue(VrShotKind.Captured);
-        Connect();
-        WaitFor(() => _vr.Calls.Contains("Raw 1 4x2"));
-
-        _vr.SystemEvents.Enqueue(EVREventType.VREvent_Quit);
-        WaitFor(() => !_session.IsRunning);
-
-        // A late ImageLoaded finds nobody listening.
-        _vr.Overlay(1, EVREventType.VREvent_ImageLoaded);
-        Thread.Sleep(10 * (int)OpenVrSession.PollInterval.TotalMilliseconds);
-        _vr.Calls.Should().Equal([.. Connected, "Raw 1 4x2", "AcknowledgeQuit", .. Down]);
-        _reports.Last().Should().Be(new VrReport(false, OpenVrSession.ClosedText));
+        _builds.Should().HaveCount(2);
     }
 
     [Fact]
@@ -226,7 +196,7 @@ public sealed class OpenVrSessionTests : IDisposable
         using var ui = new ManualResetEventSlim();
         using var session = new OpenVrSession(_vr, report => Task.Run(() => { ui.Wait(); _reports.Enqueue(report); }), VrOffset.Default);
         session.Start();
-        WaitFor(() => _vr.Calls.Contains("Transform 2"));
+        WaitFor(() => _vr.Calls.Contains("Transform 1"));
 
         var watch = Stopwatch.StartNew();
         _vr.SystemEvents.Enqueue(EVREventType.VREvent_Quit);
@@ -280,25 +250,13 @@ public sealed class OpenVrSessionTests : IDisposable
     [Fact]
     public void A_second_instance_gets_key_in_use_and_shuts_down()
     {
-        _vr.CreateResults[A] = EVROverlayError.KeyInUse;
+        _vr.CreateResults[Key] = EVROverlayError.KeyInUse;
 
         _session.Start();
 
         WaitFor(() => !_reports.IsEmpty && !_session.IsRunning);
         _reports.Should().Equal(new VrReport(false, OpenVrSession.SecondInstanceText));
-        _vr.Calls.Should().Equal("TryLoad", "Init VRApplication_Background", $"Create {A}", "Shutdown");
-    }
-
-    [Fact]
-    public void Key_in_use_on_the_second_overlay_destroys_the_first()
-    {
-        _vr.CreateResults[B] = EVROverlayError.KeyInUse;
-
-        _session.Start();
-
-        WaitFor(() => !_reports.IsEmpty && !_session.IsRunning);
-        _reports.Should().Equal(new VrReport(false, OpenVrSession.SecondInstanceText));
-        _vr.Calls.Should().Equal("TryLoad", "Init VRApplication_Background", $"Create {A}", $"Create {B}", "Destroy 1", "Shutdown");
+        _vr.Calls.Should().Equal("TryLoad", "Init VRApplication_Background", $"Create {Key}", "Shutdown");
     }
 
     [Fact]
@@ -313,45 +271,65 @@ public sealed class OpenVrSessionTests : IDisposable
     }
 
     [Fact]
-    public void Turning_off_shuts_down_and_clears_the_notice()
+    public void Turning_off_shuts_down_connects_once_more_and_clears_the_notice()
     {
+        // S14.7 G7: a disconnect later than ≈ 5 s after VRto3D's last app event pauses its renderer while SC runs; one
+        // more connect and disconnect right after the shutdown falls inside that wait (Exit variant "reinit").
         Connect();
 
         _session.Stop();
 
         WaitFor(() => !_session.IsRunning);
-        _vr.Calls.Should().Equal([.. Connected, .. Down]);
+        _vr.Calls.Should().Equal([.. Connected, .. Off]);
         _reports.Last().Should().Be(new VrReport(false, null));
+        TestLog.Text().Should().Contain("re-init: None");
+    }
+
+    [Fact]
+    public void A_refused_re_init_is_only_logged()
+    {
+        Connect();
+        _vr.InitResults.Enqueue(EVRInitError.Init_NoServerForBackgroundApp);
+
+        _session.Stop();
+
+        WaitFor(() => !_session.IsRunning);
+        _vr.Calls.Should().Equal([.. Connected, "Destroy 1", "Shutdown", "Init VRApplication_Background"]);
+        _reports.Last().Should().Be(new VrReport(false, null));
+        TestLog.Text().Should().Contain("re-init: Init_NoServerForBackgroundApp");
     }
 
     [Fact]
     public void Never_turned_on_it_calls_nothing_and_has_no_thread()
     {
-        // Invariant 3: VR off = no OpenVR call, no thread.
+        // Invariant 3: VR off = no OpenVR call, no thread, no capture.
         _session.Stop();
         _session.Dispose();
 
         _vr.Calls.Should().BeEmpty();
         _reports.Should().BeEmpty();
+        _builds.Should().BeEmpty();
         _session.IsRunning.Should().BeFalse();
     }
 
     [Fact]
-    public void Dispose_while_connected_shuts_down_before_it_returns()
+    public void Dispose_while_connected_shuts_down_with_a_re_init_before_it_returns()
     {
+        // App exit with VR on: the case of the freeze in S14.7 G7.
         Connect();
 
         _session.Dispose();
 
         _session.IsRunning.Should().BeFalse();
-        _vr.Calls.Should().Equal([.. Connected, .. Down]);
+        _vr.Calls.Should().Equal([.. Connected, .. Off]);
+        _source.Disposed.Should().BeTrue();
     }
 
     // T14.3b: recenter (connect, key, seated reset) = reference yaw from the head now plus the stored offset; place (K1) =
     // head-locked while held, the offset from the pose on release.
 
     [Fact]
-    public void A_recenter_places_both_overlays_with_the_head_pose_of_now()
+    public void A_recenter_places_the_overlay_with_the_head_pose_of_now()
     {
         Connect();
         var head = VrPoses.Pose(40, at: (0.2f, 1.1f, -0.1f));
@@ -524,7 +502,7 @@ public sealed class OpenVrSessionTests : IDisposable
         // The reference stays the connect's (no recenter); the position is the head's of now, as on a release (T14.3b).
         var expected = VrPlacement.Place(VrPlacement.HeadYawDegrees(VrPoses.Pose(10)), (0.1, 0.2, 0), offset).Transform;
         WaitFor(() => Placed(expected));
-        _vr.Calls.Skip(Connected.Length).Should().Contain(["Width 1 0.8", "Alpha 1 0.5", "Width 2 0.8", "Alpha 2 0.5"]);
+        _vr.Calls.Skip(Connected.Length).Should().Contain(["Width 1 0.8", "Alpha 1 0.5"]);
         _placed.Should().BeEmpty("a change from the window is stored by the window");
     }
 
@@ -559,8 +537,8 @@ public sealed class OpenVrSessionTests : IDisposable
         _vr.Head = head;
         Connect();
         _vr.Calls.Take(Connected.Length).Should().Equal(
-            "TryLoad", "Init VRApplication_Background", $"Create {A}", $"Create {B}", "HeadPose",
-            "Width 1 0.8", "Alpha 1 0.5", "Transform 1", "Width 2 0.8", "Alpha 2 0.5", "Transform 2");
+            "TryLoad", "Init VRApplication_Background", $"Create {Key}", "Flag 1 IsPremultiplied True", "HeadPose",
+            "Width 1 0.8", "Alpha 1 0.5", "Transform 1");
         Placed(VrPlacement.Place(head, offset).Transform).Should().BeTrue();
     }
 
@@ -578,7 +556,7 @@ public sealed class OpenVrSessionTests : IDisposable
 
         WaitFor(() => Placed(VrPlacement.Place(head, VrOffset.Default).Transform));
         Thread.Sleep(10 * (int)OpenVrSession.PollInterval.TotalMilliseconds);
-        _vr.Calls.Skip(calls).Should().Equal("HeadPose", "Width 1 0.6", "Alpha 1 1", "Transform 1", "Width 2 0.6", "Alpha 2 1", "Transform 2");
+        _vr.Calls.Skip(calls).Should().Equal("HeadPose", "Width 1 0.6", "Alpha 1 1", "Transform 1");
     }
 
     [Fact]
@@ -591,16 +569,19 @@ public sealed class OpenVrSessionTests : IDisposable
         _session.Configure(VrOffset.Default with { WidthMeters = 0.72 });
         _session.Configure(VrOffset.Default with { WidthMeters = 0.73 });
 
-        WaitFor(() => _vr.Calls.Contains("Width 2 0.73"));
+        WaitFor(() => _vr.Calls.Contains("Width 1 0.73"));
         WaitFor(() => TestLog.Text().Contains("width=0.73 m", StringComparison.Ordinal));
     }
 
-    // The two newest overlays are the live ones: a reconnect makes new handles (3 and 4), and 1 and 2 keep their last
-    // transform (T14.5: checking 1 and 2 passed a reconnect only while 30° right of a head at 30° matched the old hold).
-    private bool Placed(HmdMatrix34_t expected)
+    // The newest overlay is the live one: a reconnect makes a new handle, and the old one keeps its last transform (T14.5:
+    // checking fixed handles passed a reconnect only while 30° right of a head at 30° matched the old hold).
+    private bool Placed(HmdMatrix34_t expected) =>
+        !_vr.Transforms.IsEmpty && VrPoses.Near(_vr.Transforms[_vr.Transforms.Keys.Max()], expected);
+
+    private IVrFrameSource Build()
     {
-        ulong[] live = [.. _vr.Transforms.Keys.OrderDescending().Take(2)];
-        return live.Length == 2 && live.All(handle => VrPoses.Near(_vr.Transforms[handle], expected));
+        _builds.Enqueue(Environment.CurrentManagedThreadId);
+        return BuildThrows is { } error ? throw error : _source;
     }
 
     private void Connect()

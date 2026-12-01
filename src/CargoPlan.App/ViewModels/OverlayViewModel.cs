@@ -850,16 +850,28 @@ public sealed partial class OverlayViewModel(Ship ship, ShipCatalog? ships = nul
     [NotifyCanExecuteChangedFor(nameof(BeginPlaceVrCommand))]
     public partial bool IsVrOn { get; set; }
 
+    /// <summary>
+    /// Whether this Windows runs the VR mode (T14.7a: Windows 11 and up, <see cref="VrSupport"/>). Without it the toggle
+    /// can't run, so neither the hotkey nor vr.enabled turns VR on; the settings window says why (E1 of the approval).
+    /// </summary>
+    public bool IsVrAvailable { get; init; } = VrSupport.IsAvailable;
+
     /// <summary>The player turned VR on or off (T14.3b): the app keeps the choice as vr.enabled. Not for a session that ended by itself.</summary>
     public event Action<bool>? VrToggled;
 
     /// <summary>The player's recenter and place mode (T14.3b, K1): the app hands them to the mirror.</summary>
     public event Action<VrGesture>? VrGestured;
 
-    /// <summary>Run by the toggleVr hotkey (T14.3b) and the settings window's VR switch (T14.4).</summary>
-    [RelayCommand]
+    /// <summary>Run by the toggleVr hotkey (T14.3b) and the settings window's VR switch (T14.4); from Windows 11 only.</summary>
+    [RelayCommand(CanExecute = nameof(IsVrAvailable))]
     private void ToggleVr()
     {
+        if (!IsVrAvailable)
+        {
+            // Execute doesn't ask CanExecute; the hotkey service does, the settings window's switch is hidden.
+            return;
+        }
+
         IsVrOn = !IsVrOn;
         VrToggled?.Invoke(IsVrOn);
     }

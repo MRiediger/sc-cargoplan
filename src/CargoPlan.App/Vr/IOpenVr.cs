@@ -27,8 +27,10 @@ internal interface IOpenVr
 
     EVROverlayError SetTransform(ulong handle, HmdMatrix34_t transform);
 
-    /// <summary>Hands a picture to SteamVR, 4 bytes per pixel in RGBA; it loads asynchronously (VREvent_ImageLoaded).</summary>
-    EVROverlayError SetRaw(ulong handle, byte[] rgba, int width, int height);
+    /// <summary>Hands an ID3D11Texture2D* to SteamVR as the overlay's picture (T14.7a), gamma, premultiplied per the flag.</summary>
+    EVROverlayError SetTexture(ulong handle, nint texture);
+
+    EVROverlayError SetFlag(ulong handle, VROverlayFlags flag, bool on);
 
     EVROverlayError Show(ulong handle);
 
@@ -95,19 +97,16 @@ internal sealed class OpenVrApi : IOpenVr
     public EVROverlayError SetTransform(ulong handle, HmdMatrix34_t transform) =>
         OpenVR.Overlay.SetOverlayTransformAbsolute(handle, ETrackingUniverseOrigin.TrackingUniverseSeated, ref transform);
 
-    public EVROverlayError SetRaw(ulong handle, byte[] rgba, int width, int height)
+    // Texture_t { handle, eType, eColorSpace }: with ETextureType.DirectX the handle is an ID3D11Texture2D* (openvr_api.cs
+    // Texture_t, openvr.h "ETextureType"). Gamma explicitly (S14.7, Martin): Auto means gamma for 8 bits per channel
+    // (openvr.h v2.15.6 line 153), Linear with B8G8R8A8_UNORM SteamVR refuses with InvalidTexture (S14.7, three runs).
+    public EVROverlayError SetTexture(ulong handle, nint texture)
     {
-        // SteamVR copies the bytes within the call (S14.0: read back byte-identical); pinned only for its length.
-        var pinned = GCHandle.Alloc(rgba, GCHandleType.Pinned);
-        try
-        {
-            return OpenVR.Overlay.SetOverlayRaw(handle, pinned.AddrOfPinnedObject(), (uint)width, (uint)height, 4);
-        }
-        finally
-        {
-            pinned.Free();
-        }
+        var picture = new Texture_t { handle = texture, eType = ETextureType.DirectX, eColorSpace = EColorSpace.Gamma };
+        return OpenVR.Overlay.SetOverlayTexture(handle, ref picture);
     }
+
+    public EVROverlayError SetFlag(ulong handle, VROverlayFlags flag, bool on) => OpenVR.Overlay.SetOverlayFlag(handle, flag, on);
 
     public EVROverlayError Show(ulong handle) => OpenVR.Overlay.ShowOverlay(handle);
 

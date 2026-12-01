@@ -206,6 +206,21 @@ public partial class SettingsWindowXamlTests
         sections.IndexOf("Updates").Should().Be(sections.IndexOf("VR") + 1);
     }
 
+    [Fact]
+    public void Below_Windows_11_the_vr_section_keeps_its_header_and_shows_one_line_instead_of_its_controls()
+    {
+        // T14.7a, E1: the line and the controls take turns; the header "VR" stays.
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var section = Root().Descendants().Single(e => (string?)e.Attribute(x + "Name") == "VrSection");
+        var line = section.Descendants().Single(e => (string?)e.Attribute("Text") == "{x:Static vm:VrSettingsViewModel.UnavailableText}");
+        var controls = section.Descendants().Single(e => (string?)e.Attribute(x + "Name") == "VrControls");
+
+        line.Attribute("Visibility")!.Value.Should().Be("{Binding IsUnavailable, Mode=OneTime, Converter={StaticResource BooleanToVisibilityConverter}}");
+        controls.Attribute("Visibility")!.Value.Should().Be("{Binding IsAvailable, Mode=OneTime, Converter={StaticResource BooleanToVisibilityConverter}}");
+        controls.Descendants().Should().Contain(e => e.Name.LocalName == "CheckBox", "the switch is a control too");
+        controls.Descendants().Should().Contain(e => (string?)e.Attribute(x + "Name") == "VrHotkeysPanel");
+    }
+
     [GeneratedRegex(@"\{x:Static (?<prefix>\w+):(?<type>\w+)\.(?<member>\w+)\}")]
     private static partial Regex StaticReference();
 }

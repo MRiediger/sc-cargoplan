@@ -1081,6 +1081,22 @@ public class OverlayViewModelTests
     }
 
     [Fact]
+    public void Below_Windows_11_the_toggle_can_not_run_and_tells_nothing()
+    {
+        // T14.7a, E1: VR needs Windows 11 (S14.7 G5: the capture border can be turned off from build 20348). The hotkey
+        // service checks CanExecute first, so toggleVr does nothing and vr.enabled stays as it is.
+        var viewModel = new OverlayViewModel(FrozenShips.Load("hull_a")) { IsVrAvailable = false };
+        List<bool> toggled = [];
+        viewModel.VrToggled += toggled.Add;
+
+        viewModel.ToggleVrCommand.CanExecute(null).Should().BeFalse();
+        viewModel.ToggleVrCommand.Execute(null);
+
+        viewModel.IsVrOn.Should().BeFalse();
+        toggled.Should().BeEmpty();
+    }
+
+    [Fact]
     public void A_session_that_ends_by_itself_turns_the_wish_off_without_a_toggle()
     {
         var viewModel = WithPlan();
