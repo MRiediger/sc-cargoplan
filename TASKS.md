@@ -839,7 +839,7 @@ wahres A 129 → t-Alpha 101, A 210 → 176). **Folge (Martins Regel):** kein T1
 Known issue für v0.9.0. T14.7 wird vorgezogen und blockiert den Merge; Reihenfolge T14.5 Gate zu Ende (ohne Merge) →
 S14.7 → T14.7a → Merge `--no-ff` → T14.6.
 
-### [ ] T14.7 Echtes Alpha im VR-Bild: Pfad c (vorgezogen, Merge-Blocker)
+### [x] T14.7 Echtes Alpha im VR-Bild: Pfad c (vorgezogen, Merge-Blocker)
 
 **Warum:** `PrintWindow` kann kein Alpha liefern (Befund T14.5): halbtransparente Inhalte (Holo bei geringer Deckkraft,
 Kisten, Halos) kommen in der Brille deckend auf Schwarz an; VR ist an dieser Stelle kein Spiegel (Invariante 1). Der
@@ -967,7 +967,7 @@ außerhalb des Repos: `s147.ps1`, `GATE.md`, `watch-fg.ps1`, `g1ana.py`, Datenor
 was VR unter Windows 10 zeigt (Schalter, Hinweis); `MinUpdateInterval` erst ab 26100, darunter das eigene Tor im Feed;
 T14.6 nennt Windows 11 als Voraussetzung für VR (Release-Notes, Wiki-Seite „VR“). **Abgenommen 01.12.2026 (Martin).**
 
-#### [ ] T14.7a Umsetzung: WGC-Feed (nach Freigabe des Spikes)
+#### [x] T14.7a Umsetzung: WGC-Feed (nach Freigabe des Spikes) (01.12.2026, abgenommen 01.12.)
 
 - WGC-Feed ersetzt `PrintWindow`; Key, Rot/Blau-Tausch und Double-Buffer entfallen, wenn G2 hält; `RenderSignal`, wenn
   G6 hält
@@ -1051,18 +1051,23 @@ Läufen (01.12.) nach dem Re-Connect weder „No profile“ noch `auto_focus` in
 | `VrOverlayHostTests` Double-Buffer ×7 | neue `VrOverlayHostTests`: Flag IsPremultiplied, erste Textur zeigt, abgelehnte zeigt nichts, nach Destroy wieder, Breite/Alpha/Transform aufs eine Overlay |
 | `OpenVrSessionTests` Flip, Key in use am zweiten Overlay, Quit während A lädt | ein Overlay: „The_next_frame_goes_up_into_the_same_overlay“, Key in use, Quit ohne Re-Init; neu: Re-Init bei Aus und Dispose, abgelehnter Re-Init nur geloggt, Quelle wirft → Notice |
 
-**Gate (Martin, SC in VR, Luma/VRto3D, Release `b861e56` im Run-Ordner, `t147a.ps1`):** offen
+**Gate (Martin, 01.12.2026, 09:4x–10:00 Ortszeit, SC in VR, Luma/VRto3D, Release `b861e56` im Run-Ordner, `t147a.ps1`;
+Belege aus `measure-frames.log`, `cargoplan.log` des Profils, `vrto3d.txt` ab Z. 1554, CC):**
 
 | Punkt | Ergebnis | Beleg |
 |---|---|---|
-| Hull B, Holo 6 %: Brille = Desktop-Bild | offen | |
-| G1 Frame-Zeit über dem Spiel (`-G3`, 5 Runden, Regel E1 von T14.5) | offen | |
-| B6 Holo-Schwelle (Vorher: ≥ 20 % erträglich) | offen | |
-| Freeze: CargoPlan mit VR an und sichtbarem Overlay schließen, SC vorn, 3× (`-Mark` / `-Freeze`) | offen | |
-| Freeze: VR aus ≥ 15 s nach dem Connect, 3× | offen | |
-| K1: VR aus → 15 s warten → kein Sprung der Sicht, kein Piepton | offen | |
-| Kein gelber Rahmen, Cursor in der Brille sichtbar | offen | |
-| F3 mit VR an: kein leeres Bild in der Brille | offen | |
+| Hull B, Holo 6 %: Brille = Desktop-Bild | **bestanden** | Martin: „passt“ |
+| G1 Frame-Zeit über dem Spiel (`-G3`, 5 Runden, Regel E1 von T14.5) | **bestanden, +0,3 pp** | `hull_c` 24,7 / 0,3 / 0,6 / 0,9 / 1,0 → **0,9 %** (95,8–119,6 fps); `vr` 5,2 / 1,5 / 0,5 / 0,8 / 1,2 → **1,2 %** (113,9–119,4 fps); erste Runde beider Ziele Ausreißer (Anlauf), der Median trägt; T14.5 mit PrintWindow +3,3 pp. Kein Known issue „Takt“ für v0.9.0 |
+| B6 Holo-Schwelle (Vorher: ≥ 20 % erträglich) | **keine Schwelle mehr** | Martin: „kein schwarzer Block, so lassen“ |
+| Kein gelber Rahmen | **bestanden** | Martin; Log „border required False“, „borderless access Allowed“ (drei Starts) |
+| Cursor in der Brille sichtbar | nicht gemeldet | WGC-Session mit „cursor True“ (Log); `WgcSourceTests` |
+| F3 mit VR an: kein leeres Bild in der Brille | **bestanden** | Martin: „Brille zeigt KEIN kurzes leeres Display“; 8 Scans 09:57:28–09:57:59 (`NoContractInFrame`, kein Vertrag offen) |
+| Freeze: CargoPlan mit VR an schließen, SC vorn | **bestanden, 3×** | Martin: „Freeze nein“; drei `-Branch`-Starts (Sicherungen 09:54:50, 09:57:17, 09:59:15), Schließen 09:56:08 / 09:58:08 / 09:59:56 nach 77 / 49 / 20 s, je „re-init: None in 110.0 / 92.9 / 94.6 ms“ und in `vrto3d.txt` `Unload` → `renderer paused` → Re-Connect → `renderer resumed` |
+| Freeze: VR aus ≥ 15 s nach dem Connect | **bestanden, 1×** (Gate: 3×) | 09:59:34, 17 s nach dem Connect, „re-init: None in 94.5 ms“, danach `renderer resumed`; 1 s später VR wieder an (Capture in 33 ms) |
+| K1: nach dem Re-Init kein Sprung der Sicht, kein Piepton | **aus den Logs: keiner**; von Martin nicht einzeln gemeldet | In allen 10 Trennungen seit Z. 1554 (5 × G1 `vr`, 4 im Profil, 1 CC) nach dem `Unload` weder „No profile“ noch `TriggerOpenVRRecenter[auto_focus]`; „No profile“ und `auto_focus` nur beim Connect eines **neuen** Prozesses (bekannt, T14.5 G5b); VR wieder an im selben Prozess (09:59:35) ohne „No profile“ und ohne `auto_focus`. Kein Known issue „with VRto3D“ für den Re-Init |
+
+**Abnahme (Martin, 01.12.2026): „Freigabe“.** Gegenüber dem Gate-Text: „VR aus ≥ 15 s“ einmal statt dreimal, K1 und
+Cursor nicht einzeln gemeldet (Log-Belege oben); Martins Freigabe nimmt sie an.
 
 ### [ ] T14.6 Release v0.9.0
 
@@ -1091,8 +1096,8 @@ Läufen (01.12.) nach dem Re-Connect weder „No profile“ noch `auto_focus` in
   Desktop-Mirror im Scanbereich liegt“ **mit Folge**: Zielnamen können abgeschnitten werden, eine Station wird dann zu
   mehreren Stopps (Plan in VR prüfen oder am Desktop scannen); Wiki-Satz (englisch, Text liefert Claude.ai). Der Satz
   „mit Blick auf Reward und Vertragstext liegt der Vertrag vollständig im Bereich“ hält nach T14.5 nicht
-- Takt über dem Spiel (T14.5 G1 +3,3 pp, E1): „VR feed costs about N % frame rate while the overlay changes“, N aus der
-  Wiederholung in T14.7a
+- ~~Takt über dem Spiel (T14.5 G1 +3,3 pp, E1): „VR feed costs about N % frame rate while the overlay changes“, N aus der
+  Wiederholung in T14.7a~~ entfällt: T14.7a mit WGC +0,3 pp, bestanden
 - Cursor (T14.5 G2): mit F1 (Interaktionsmodus) behält SC die Maus und zeigt seinen Kreis; bedienen über ESC und die
   Maus am Desktop-Fenster (Ergänzung zum Cursor-Known-issue aus T14.2)
 - README, Release-Notes, OpenVR-NOTICE
