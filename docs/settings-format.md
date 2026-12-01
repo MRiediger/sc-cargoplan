@@ -339,6 +339,7 @@ its default; a word out of the list or a time out of its range falls back to the
 
 | Key | What | Default |
 |---|---|---|
+| `routes.showPlanTab` | `false` hides the tab strip "Cargo \| Plan" (K13): the overlay is as in v0.7.0, F3 on an offer goes into the cargo, `routes.tab` and `routes.json` stay as they are. Written only as `false`; turning it on in the settings window's "Plan tab" section ("Show the Plan tab") removes the key, and a hand-written `true` reads as missing and goes with the next save. While a plan runs the tab shows anyway (its block and station bar need it) and the switch is locked ("Shown while a plan is running – end the plan first"); a plan ending with the switch off takes the tab away with the notice "Plan tab hidden. Turn it on again in Settings › Plan tab." | missing (shown) |
 | `routes.tab` | `"cargo"` or `"plan"`: the tab under the header the overlay starts in; every switch is saved. With **Plan** selected, F3 on an offer only notes the contract in `routes.json` and leaves the cargo as it is ("Observed (Plan tab): … – cargo unchanged"). | `"cargo"` |
 | `routes.rank` | The highest rank the port matrix shows, `"trainee"`, `"rookie"`, `"junior"`, `"member"`, `"experienced"`, `"senior"` or `"master"`; set with the matrix's rank button or in the settings window's "Plan tab" section (T13.3), which show each other's change. `"master"` shows every template. | `"master"` |
 | `routes.faction` | Your side in Pyro, `"hh"` (Headhunters) or `"cfp"` (Citizens for Prosperity); narrows Red Wind contracts only; set with the matrix's faction button or in the "Plan tab" section ("Both sides"). `null` shows both. | `null` |
@@ -354,7 +355,8 @@ hub a loop's row shows, the map's focus, zoom and your own plan on it last for t
 don't know `routes`: they start with the default settings and say so, as for `shipData` (v0.7.0: "Settings not loaded,
 using defaults (The JSON property 'routes' could not be mapped …)"). Once the older version has saved, its first save
 kept your file as `settings.json.bak`: close the overlay and rename it to `settings.json` before you start v0.8.0 again,
-since each start's first save replaces the backup.
+since each start's first save replaces the backup. v0.8.0 doesn't know `routes.showPlanTab` either and refuses the file
+the same way, so the key is written only while the tab is hidden.
 
 ## VR
 
@@ -451,7 +453,7 @@ away if you want to keep it longer.
 |---|---|---|
 | 1 | versions before the look became a setting | `overlay`, `hotkeys` |
 | 2 | v0.1.0 to v0.3.1 | plus `appearance`, `legend`, `toolWindowTheme`, `contractTracker`, `hotkeys.syncContractTracker`, `hotkeys.replan`, `hotkeys.discardPlan`, `hotkeys.undo`, `hotkeys.redo`, `hotkeys.resetView`, `ship`, `recentShips`, `shipOutline`, `downloadShipHolograms`, `holoOpacity`, `holoHullColor`, `holoEdgeColor`, `shipView` and the newer `appearance` values, each optional within version 2 |
-| 3 | v0.4.0 and later | without `contractTracker`, `hotkeys.syncContractTracker` and a camera's `pxPerCell`, `panX`, `panY`; plus `hotkeys.scanContracts` (optional); from v0.5.0 plus `updates`, from v0.6.0 plus `shipData`, from v0.8.0 plus `routes`, from v0.9.0 plus `vr` (all optional, no new version, D105 addenda, D120); from v0.9.0 unknown sections are kept |
+| 3 | v0.4.0 and later | without `contractTracker`, `hotkeys.syncContractTracker` and a camera's `pxPerCell`, `panX`, `panY`; plus `hotkeys.scanContracts` (optional); from v0.5.0 plus `updates`, from v0.6.0 plus `shipData`, from v0.8.0 plus `routes`, from v0.9.0 plus `vr` and `routes.showPlanTab` (all optional, no new version, D105 addenda, D120); from v0.9.0 unknown sections are kept |
 
 ### Older files
 

@@ -81,6 +81,52 @@ Regeln aus Fehlern, die durchgerutscht sind. Gelten für jeden Task.
 
 ---
 
+## Komfort K13 – Plan-Reiter ausblendbar (1.12.2026, Branch `feat/k13-plan-tab-toggle` von `main`)
+
+### [ ] K13 Plan-Reiter ausblendbar, `routes.showPlanTab` (D120-Addendum K13)
+
+**Warum:** Wer nur nach Ladeplan fliegt, braucht die Leiste „Cargo | Plan“ nicht: 26 px, und F3 auf ein Angebot bleibt aus
+der Ladung, wenn zuletzt „Plan“ gewählt war. Abschaltbar, dann sieht das Overlay aus wie v0.7.0; Daten bleiben.
+- Einstellungsfenster, Abschnitt „Plan tab“, erste Zeile „Show the Plan tab“ → `routes.showPlanTab`
+- aus: Leiste, Plan-Ansicht, Block „Plan“, Stationsleiste weg; F3 auf ein Angebot geht in die Ladung, Beobachtung bleibt
+- `routes.tab` und `routes.json` unberührt; Schalter gesperrt, solange eine Route läuft
+- Doku: settings-format.md, D120-Addendum, Wiki „Plan tab“ (lokaler Clone `..\sc-cargoplan.wiki`)
+
+**Akzeptanz:**
+- [ ] Schalter aus → Leiste und Plan-Ansicht weg, Ladung und Legende wie v0.7.0; an → Reiter zurück, Wahl wie vorher
+- [ ] F3 auf ein Angebot bei ausgeblendetem Reiter → in die Ladung, Beobachtung in routes.json
+- [ ] `routes.tab` wird beim Ausblenden nie überschrieben
+- [ ] Laufende Route: Reiter sichtbar trotz `false`, Haken gesetzt und gesperrt mit Hinweis; End plan → Reiter weg + Notice
+- [ ] settings.json: Schlüssel fehlt = an, nur `false` wird geschrieben
+
+**Präzisierung in der Planphase, ratifiziert durch Freigabe (1.12.2026):**
+1. `bool? ShowPlanTab` mit `WhenWritingNull`, fehlt = an; an entfernt den Schlüssel (v0.8.0 verweigert unbekannte Schlüssel
+   in einem bekannten Abschnitt). Ein von Hand geschriebenes `true` gilt als fehlend und geht beim nächsten Speichern.
+   „Reset“ entfällt: der Abschnitt hat keinen Reset-Knopf (Backlog, H1).
+2. `IsRoutesTabSelected` bleibt die Wahl; neu `IsPlanTabWanted` (Schalter), berechnet `IsPlanTabShown` (Schalter oder
+   laufende Route) und `IsPlanTabActive` = gezeigt und gewählt; XAML-Trigger, Offer-Zweig von `ApplyScan` und
+   `SetOverlayInput` nehmen `IsPlanTabActive` → `routes.tab` wird nie überschrieben.
+3. Aktive Route in routes.json beim Start mit `showPlanTab: false` → Reiter trotzdem sichtbar, Logzeile.
+4. Block „Plan“ und Stationsleiste brauchen keine eigene Bedingung (`HasRoute`; keine Route ohne Reiter).
+- E1: im Fall 3 Haken gesetzt und gesperrt, Hinweis „Shown while a plan is running – end the plan first“; endet die Route,
+  geht der Reiter mit Notice.
+- E2: CI-Beleg vor dem Push auf `main`.
+- Eigene `NoticeSource.PlanTab` statt der Move-Zeile (Finish plan belegt sie mit „Plan finished …“); Text (H2) „Plan tab
+  hidden. Turn it on again in Settings › Plan tab.“; gelöscht, wenn der Schalter an geht, und mit dem nächsten Schritt des
+  Plans.
+
+**Tests (erst rot: `CS0117 OverlayViewModel enthält keine Definition für IsPlanTabActive`; danach per Mutation rot:
+Offer-Zweig zurück auf `IsRoutesTabSelected` → `Offer_with_the_Plan_tab_hidden_…`, Notice beim Routenende entfernt →
+`A_running_plan_keeps_the_tab_…`):** `SettingsStoreTests` (Schlüssel fehlt/`false`/`true` von Hand),
+`SettingsSessionTests` (Schalter schreibt `false`/`null`, zweites Fenster folgt), `RouteScanTests` (Wahl bleibt, Sperre,
+Notice, Löschen der Notice), `RoutesSwitchTests` (Angebot bei ausgeblendetem Reiter), `OverlayTabStripXamlTests`,
+`OverlayInputStylesTests`, `SettingsWindowXamlTests`.
+
+**Gate am Aufzug (Martin):** aus = sieht aus wie v0.7.0, F3 auf ein Angebot landet in der Ladung; an = Reiter zurück,
+Matrix voll.
+
+---
+
 ## Bugfix B19 – Stationsleiste im Scrollbereich der Legende (29.11.2026, Branch `fix/b19-station-bar-scroll` von `main`)
 
 ### [x] B19 Stationsleiste im Scrollbereich (D126-Addendum B19, `c3493a6`, abgenommen 29.11.)
@@ -1137,6 +1183,8 @@ Kein Plan, sondern Reaktion: wird erst zum Task, wenn der Anlass eintritt.
   Scan aus dem Compositor-Bild hilft nicht (Lage hängt ebenso an der Kopfhaltung). **Auslöser:** Scans ohne Reward trotz
   Blick auf den Vertrag, oder < 8/10 im Gate T14.5. → **Eingetreten (T14.5: 0 von 7 mit Reward, abgeschnittene
   Zielnamen)**; Entscheidung Martin: für v0.9.0 Known issue, bleibt hier bis zum nächsten Anlass.
+- Reset-Knopf für den Abschnitt „Plan tab“ (D30: jeder Abschnitt hat „Reset to defaults“; fehlt seit T13.3, gefunden in
+  K13, H1). **Auslöser:** nächster Task, der den Abschnitt anfasst.
 - VR-Feed: bei reiner Cursor-Bewegung nur den Cursor auf das letzte Bild neu zeichnen statt `PrintWindow` (T14.2, K3).
   Gegen: zweiter Pfad mit gemerktem Bild ohne Cursor; 15 Hz Aufnahme bei Maus über dem Fenster hat G3 in S14.0 bestanden.
   **Auslöser:** Takt über dem Spiel stört, während die Maus über dem Overlay steht (Gate T14.5 oder Nutzer-Report).
