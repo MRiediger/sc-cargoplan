@@ -81,6 +81,15 @@ Regeln aus Fehlern, die durchgerutscht sind. Gelten für jeden Task.
 - **Spike-Belege gehören auf den Spike-Branch, nicht in einen Ordner neben dem Repo.** Der Branch wird nie gemergt,
   kostet `main` nichts und überlebt jeden Shift+Entf. Anlass S14.0: `evidence\` mit Logs und SHA-Datei war nach der
   Abnahme weg; der Befund trug, aber der Beleg fehlt.
+- **Darstellungs-Gates mit den Extremwerten der Settings fahren**, nicht nur mit den Defaults: kleinste und größte
+  Deckkraft, Breite, Größe, die ein Spieler einstellen kann. Anlass Phase 14: Holo-Deckkraft 6 % kam in der Brille als
+  schwarze, deckende Silhouette an (`PrintWindow` liefert kein Alpha); die Gates T14.1–T14.4 fanden es nicht, erst
+  Martins eigene Einstellung im Spiel-Gate T14.5 zeigte es, und der Merge musste auf S14.7/T14.7a warten.
+- **Fremd-Treiber-Verhalten gehört in den Spike**, nicht ins Gate: wie reagiert jede Komponente der Kette (Treiber,
+  Runtime, Compositor) auf Connect, Trennen und Beenden unseres Prozesses. Anlass Phase 14: dass VRto3D CargoPlan zur
+  App macht (Profil, `auto_focus`-Recenter, pausierter Renderer beim Trennen), zeigte sich erst in den Gates T14.3b
+  und T14.5; geklärt erst in S14.7 aus VRto3Ds Quelle und Log. Im Spike gehören dazu die Logs jeder Komponente
+  (`vrto3d.txt`, `vrserver.txt`) bei Connect, Trennen und Beenden.
 
 ---
 
@@ -181,6 +190,27 @@ und E2“):**
 - **Zu prüfen von Martin (Halt 1):** „Depth 0.1, Convergence 1“ steht im Wiki als Wert im **Star-Citizen-Profil** von
   VRto3D (CC-Annahme aus S14.7 E1: ohne CargoPlan-Profil gelten die SC-Werte); SC-Einstellungen „One Eye / Fill“ wie im
   Startprompt.
+
+**Halt 1 abgenommen (Martin, 1.12.2026)** mit beiden Lehren (oben unter „Lehren“) und:
+- **E1** Hotkey-Vorschlag für Place `NumMultiply` (Numpad *) statt `Num0`: feuert mit NumLock an und aus; Martin
+  bestätigt, dass SC Numpad * nicht belegt. Wiki `VR-mode` nachgezogen.
+- **E2** VR-Smoke in Stufe 3: VR aus → 15 s warten → springt die Spielsicht, piept es? Ja → Satz „expect the beep and
+  the 12-s recenter once more when VR goes off“ ins Freeze-Bullet der Wiki-Seite; nein → bleibt (T14.7a K1 aus den
+  Logs: nach dem Re-Init weder „No profile“ noch `auto_focus`).
+- **E3** „in the Star Citizen profile“ bleibt; Martin nennt das Profil seiner Werte (`StarCitizen.exe` oder
+  `default`), die Doku folgt dem.
+
+**Befund Stufe 2 (CC, 1.12.2026):**
+- Lokaler Pack auf `release/v0.9.0` (`publish.ps1 -Version 0.9.0 -DeltaBase github`): `Delta base` v0.8.0, 17 Dateien
+  gepatcht, 375 gleich, 4 neu; Delta 8 281 493 B (**8,3 MB** = 7,9 MiB); Layout-Check passed (394 Dateien in
+  `current\`, 110 Schiffsdateien `ships-2026.11.2`, 5 PDBs, Version 0.9.0); Tarball-Check passed (328 Dateien).
+  ZIP 104 794 874 B (99,9 MiB) gegen v0.8.0 97 221 218 B: **+7,57 MB** (+7,2 MiB). Die +6,7 / 7,9 des Startprompts
+  stammen aus S14.7 (MiB, gegen einen lokalen 0.8.1-Pack mit OpenVR); die Notes nennen die gemessenen Werte
+  (+7,6 MB, Delta ≈ 8 MB).
+- Entwurf `docs/release-notes/v0.9.0.md`, Aufbau v0.8.0: Headline · Updating · New: VR mode · Changed (K13, Numpad,
+  B19) · Files · Size · Known issues (VR + gültige aus v0.8.0) · Fuß mit OpenVR-Credit, Valve im Disclaimer, OpenVR im
+  Nicht-MIT-Satz. Jede Zeile hat Commits in der Vollständigkeitstabelle. Link-Check: 9 externe URLs 200; `VR-mode`
+  ist erst nach dem Wiki-Push online (Anker gegen den Wiki-Branch geprüft).
 
 **Vollständigkeit `git log --no-merges v0.8.0..main` (43 Commits) → Abschnitt der Notes:**
 
