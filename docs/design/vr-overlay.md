@@ -138,7 +138,7 @@ y = 1,5 m, 13–18 s später kommt der Reset und setzt ihn auf (0, 0, 0), Yaw 0.
 1. **Wer löst `SeatedZeroPoseReset` 13–18 s nach dem Connect aus** (Luma-Bridge, Desktop+)? Das Design hängt nicht davon
    ab: T14.3b reagiert auf das Event, statt auf ein Timing zu hoffen.
 
-## 6. Endstand (01.12.2026, Release v0.9.0)
+## 6. Endstand (01.12.2026, Release v0.9.0, Tag `v0.9.0` auf `2503263`)
 
 - **Gebaut:** T14.1 Sitzung, Quit, Reconnect · T14.2 Feed · T14.3a `vr` in settings.json, Reader hält fremde Abschnitte
   (D105-Addendum) · T14.3b Hotkeys, Recenter, Place, Numpad ohne Modifier · T14.4 Abschnitt „VR“ · T14.5 Gate im Spiel,
