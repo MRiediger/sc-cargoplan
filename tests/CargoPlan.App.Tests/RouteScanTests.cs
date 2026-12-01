@@ -355,6 +355,77 @@ public sealed class RouteScanTests : IDisposable
         });
     }
 
+    // --- K13: the Plan tab hidden (routes.showPlanTab) ---
+
+    [Fact]
+    public void A_hidden_Plan_tab_is_never_active_and_the_players_choice_stays()
+    {
+        // Point 2: IsRoutesTabSelected stays the choice (routes.tab is never overwritten); only a shown tab is active.
+        var overlay = Overlay(null);
+        overlay.IsRoutesTabSelected = true;
+        List<string?> told = [];
+        overlay.PropertyChanged += (_, e) => told.Add(e.PropertyName);
+
+        overlay.IsPlanTabWanted = false;
+
+        (overlay.IsPlanTabShown, overlay.IsPlanTabActive, overlay.IsRoutesTabSelected).Should().Be((false, false, true));
+        told.Should().Contain([nameof(OverlayViewModel.IsPlanTabShown), nameof(OverlayViewModel.IsPlanTabActive)]);
+
+        overlay.IsPlanTabWanted = true;
+        (overlay.IsPlanTabShown, overlay.IsPlanTabActive).Should().Be((true, true), "on again, the tab opens where the player left it");
+    }
+
+    [Fact]
+    public void A_running_plan_keeps_the_tab_and_locks_the_switch_until_it_ends_then_the_tab_goes_with_a_notice()
+    {
+        // Point 3, E1: a route in routes.json with the switch off shows the tab anyway; the settings window shows it checked
+        // and disabled with the reason; End plan takes the tab away and says how to get it back.
+        var overlay = Overlay(Planned);
+        overlay.IsPlanTabWanted = false;
+        var window = new RoutesSettingsViewModel(RoutesSettings.Default with { ShowPlanTab = false }, (_, _, _, _, _, _) => { },
+            _ => { }, _ => { }, route: overlay.ActiveRoute);
+
+        overlay.IsPlanTabShown.Should().BeTrue();
+        (window.ShowPlanTab, window.CanChangeShowPlanTab, window.IsShowPlanTabLocked).Should().Be((true, false, true));
+        RoutesSettingsViewModel.LockedHint.Should().Be("Shown while a plan is running – end the plan first");
+
+        overlay.ActiveRoute!.EndCommand.Execute(null);
+
+        (overlay.IsPlanTabShown, overlay.IsPlanTabActive).Should().Be((false, false));
+        overlay.Notices.Should().Equal(OverlayViewModel.PlanTabHiddenText);
+        OverlayViewModel.PlanTabHiddenText.Should().Be("Plan tab hidden. Turn it on again in Settings › Plan tab.");
+        (window.ShowPlanTab, window.CanChangeShowPlanTab, window.IsShowPlanTabLocked).Should().Be((false, true, false));
+        window.Detach();
+    }
+
+    [Fact]
+    public void A_plan_ending_with_the_tab_shown_says_nothing_about_the_tab()
+    {
+        var overlay = Overlay(Planned);
+
+        overlay.ActiveRoute!.EndCommand.Execute(null);
+
+        overlay.IsPlanTabShown.Should().BeTrue();
+        overlay.Notices.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task The_hidden_tabs_notice_goes_when_the_switch_goes_on_or_with_the_next_step()
+    {
+        var overlay = Overlay(Planned);
+        overlay.IsPlanTabWanted = false;
+        overlay.ActiveRoute!.EndCommand.Execute(null);
+
+        overlay.IsPlanTabWanted = true;
+        overlay.Notices.Should().BeEmpty();
+
+        var other = Overlay(Planned);
+        other.IsPlanTabWanted = false;
+        other.ActiveRoute!.EndCommand.Execute(null);
+        await Scan(other, Raw(View.Accepted));
+        other.Notices.Should().Equal("Scanned #1 · From Everus Harbor · 8 SCU Stims to Riker");
+    }
+
     private OverlayViewModel Overlay(Route? route, IReadOnlyList<HaulTemplate>? templates = null)
     {
         var data = new HaulingLoad.Loaded(new HaulingData(templates ?? [Junior], Places), []);

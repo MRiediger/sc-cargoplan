@@ -11,7 +11,7 @@ namespace CargoPlan.App.ViewModels;
 public sealed record RoutesChoice(string Value, string Text);
 
 /// <summary>
-/// The settings window's section of the Plan tab (T13.3): the player's rank and faction, set once instead of through the
+/// The settings window's section of the Plan tab (T13.3): whether the tab shows at all (K13, routes.showPlanTab); the player's rank and faction, set once instead of through the
 /// tab's filter buttons, which write the same values (routes.rank, routes.faction); the loops' times (T13.4,
 /// routes.times), which the tab only shows; whether measured loop times count (T13.6c, routes.useMeasured); the height of the custom route's bar under the map (gate finding 7b, routes.mapLegendHeight). Applied at once through the settings
 /// session (D30); its own DataContext like the Ship data section's, and it follows the session while the window is open,
@@ -22,29 +22,43 @@ public sealed partial class RoutesSettingsViewModel : ObservableObject
     /// <summary>The faction choice for "both sides"; settings.json writes null for it.</summary>
     public const string AnyFaction = "any";
 
-    private readonly Action<string, string?, RoutesTimes, bool, double> _change;
+    private readonly Action<string, string?, RoutesTimes, bool, double, bool?> _change;
 
     private readonly Action<EventHandler<RoutesSettings>> _unfollow;
 
     // The Plan tab's count of measured loops (gate finding T13.6c), followed until the window closes; null without a tab.
     private readonly IMeasuredSummary? _measured;
 
+    // The running route, which keeps the Plan tab shown (K13); null without one.
+    private readonly ActiveRouteViewModel? _route;
+
     // True while values come from the session: they are what it holds already, nothing to write back.
     private bool _following;
 
-    /// <param name="change">Writes rank, faction (null = both), the loops' times, the measured times' switch and the map
-    /// legend's height (a share) into the session's routes section.</param>
+    // The switch as the file has it (K13); the checkbox shows it checked while a route runs, whatever this says.
+    private bool _showPlanTab = true;
+
+    /// <param name="change">Writes rank, faction (null = both), the loops' times, the measured times' switch, the map
+    /// legend's height (a share) and routes.showPlanTab as the file keeps it (null = shown, false = hidden) into the
+    /// session's routes section.</param>
     /// <param name="follow">Subscribes to <see cref="SettingsSession.RoutesChanged"/>.</param>
     /// <param name="unfollow">Unsubscribes, from <see cref="Detach"/> when the window closes.</param>
     /// <param name="measured">How many loops the overlay's ship has measured, for the line under the switch; null hides it.</param>
+    /// <param name="route">The overlay's route: while one runs the Plan tab switch is locked (K13); null never locks it.</param>
     public RoutesSettingsViewModel(
         RoutesSettings current,
-        Action<string, string?, RoutesTimes, bool, double> change,
+        Action<string, string?, RoutesTimes, bool, double, bool?> change,
         Action<EventHandler<RoutesSettings>> follow,
         Action<EventHandler<RoutesSettings>> unfollow,
-        IMeasuredSummary? measured = null)
+        IMeasuredSummary? measured = null,
+        ActiveRouteViewModel? route = null)
     {
-        (_change, _unfollow, _measured) = (change, unfollow, measured);
+        (_change, _unfollow, _measured, _route) = (change, unfollow, measured, route);
+        if (route is not null)
+        {
+            route.PropertyChanged += OnRouteChanged;
+        }
+
         Show(current);
         follow(OnSessionChanged);
         if (measured is not null)
@@ -53,6 +67,18 @@ public sealed partial class RoutesSettingsViewModel : ObservableObject
             MeasuredText = measured.Text;
         }
     }
+
+    /// <summary>Why the switch can't be changed: the running plan needs the tab (K13, E1).</summary>
+    public const string LockedHint = "Shown while a plan is running – end the plan first";
+
+    /// <summary>The checkbox "Show the Plan tab" (K13): checked while a route runs, then the switch is locked.</summary>
+    [ObservableProperty]
+    public partial bool ShowPlanTab { get; set; } = true;
+
+    /// <summary>A route runs (K13, point 3): the tab stays, the switch is disabled and the hint shows.</summary>
+    public bool IsShowPlanTabLocked => _route?.HasRoute == true;
+
+    public bool CanChangeShowPlanTab => !IsShowPlanTabLocked;
 
     /// <summary>"No loop measured yet with MISC Hull B – finish a plan 3 times.": why the switch changes nothing yet.</summary>
     [ObservableProperty]
@@ -138,6 +164,11 @@ public sealed partial class RoutesSettingsViewModel : ObservableObject
         {
             _measured.Changed -= OnMeasuredChanged;
         }
+
+        if (_route is not null)
+        {
+            _route.PropertyChanged -= OnRouteChanged;
+        }
     }
 
     private void OnMeasuredChanged(object? sender, EventArgs e) => MeasuredText = _measured!.Text;
@@ -156,11 +187,40 @@ public sealed partial class RoutesSettingsViewModel : ObservableObject
 
     partial void OnMapLegendHeightPercentChanged(int value) => Write();
 
+    partial void OnShowPlanTabChanged(bool value)
+    {
+        if (!_following)
+        {
+            _showPlanTab = value;
+            Write();
+        }
+    }
+
+    private void OnRouteChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ActiveRouteViewModel.HasRoute))
+        {
+            OnPropertyChanged(nameof(IsShowPlanTabLocked));
+            OnPropertyChanged(nameof(CanChangeShowPlanTab));
+            ShowSwitch();
+        }
+    }
+
+    // Checked while a route runs, else what the file says; never written back from here.
+    private void ShowSwitch()
+    {
+        var following = _following;
+        _following = true;
+        ShowPlanTab = _showPlanTab || IsShowPlanTabLocked;
+        _following = following;
+    }
+
     private void Write()
     {
         if (!_following)
         {
-            _change(Rank, Faction == AnyFaction ? null : Faction, new RoutesTimes((int)Math.Round(Station), (int)Math.Round(Crate), (int)Math.Round(Jump)), UseMeasured, MapLegendHeightPercent / 100.0);
+            _change(Rank, Faction == AnyFaction ? null : Faction, new RoutesTimes((int)Math.Round(Station), (int)Math.Round(Crate), (int)Math.Round(Jump)), UseMeasured, MapLegendHeightPercent / 100.0,
+                _showPlanTab ? null : false);
         }
     }
 
@@ -174,6 +234,8 @@ public sealed partial class RoutesSettingsViewModel : ObservableObject
         (Station, Crate, Jump) = (settings.Times.Station, settings.Times.Crate, settings.Times.Jump);
         UseMeasured = settings.UseMeasured;
         MapLegendHeightPercent = (int)Math.Round(settings.MapLegendHeight * 100);
+        _showPlanTab = settings.IsPlanTabShown;
+        ShowSwitch();
         _following = false;
     }
 }

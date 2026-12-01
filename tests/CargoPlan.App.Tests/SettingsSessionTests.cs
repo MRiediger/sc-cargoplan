@@ -722,7 +722,7 @@ public sealed class SettingsSessionTests : IDisposable
             changed => session.ChangeRoutes(session.Current.Routes with { Rank = changed.Rank, Faction = changed.Faction }));
         session.RoutesChanged += (_, changed) => tab.Follow(changed);
         var window = new RoutesSettingsViewModel(session.Current.Routes,
-            (rank, faction, times, measured, height) => session.ChangeRoutes(session.Current.Routes with { Rank = rank, Faction = faction, Times = times, UseMeasured = measured, MapLegendHeight = height }),
+            ChangeRoutes(session),
             handler => session.RoutesChanged += handler, handler => session.RoutesChanged -= handler);
 
         tab.NextCommand.Execute("faction");
@@ -746,7 +746,7 @@ public sealed class SettingsSessionTests : IDisposable
         var tab = new RoutesViewModel(new HaulingLoad.None("no data in this test"), new(2026, 11, 2), session.Current.Routes, null);
         session.RoutesChanged += (_, changed) => tab.Follow(changed);
         var window = new RoutesSettingsViewModel(session.Current.Routes,
-            (rank, faction, times, measured, height) => session.ChangeRoutes(session.Current.Routes with { Rank = rank, Faction = faction, Times = times, UseMeasured = measured, MapLegendHeight = height }),
+            ChangeRoutes(session),
             handler => session.RoutesChanged += handler, handler => session.RoutesChanged -= handler);
         (window.MapLegendHeightPercent, window.MapLegendHeightText, tab.MapLegendHeight).Should().Be((50, "50 %", 0.5));
 
@@ -764,7 +764,7 @@ public sealed class SettingsSessionTests : IDisposable
         // T13.4: the loops' times are set in the window only; rank and faction stay as they were.
         var session = Create();
         RoutesSettingsViewModel Window() => new(session.Current.Routes,
-            (rank, faction, times, measured, height) => session.ChangeRoutes(session.Current.Routes with { Rank = rank, Faction = faction, Times = times, UseMeasured = measured, MapLegendHeight = height }),
+            ChangeRoutes(session),
             handler => session.RoutesChanged += handler, handler => session.RoutesChanged -= handler);
         var (window, other) = (Window(), Window());
 
@@ -783,7 +783,7 @@ public sealed class SettingsSessionTests : IDisposable
         List<RoutesSettings> told = [];
         session.RoutesChanged += (_, routes) => told.Add(routes);
         RoutesSettingsViewModel Window() => new(session.Current.Routes,
-            (rank, faction, times, measured, height) => session.ChangeRoutes(session.Current.Routes with { Rank = rank, Faction = faction, Times = times, UseMeasured = measured, MapLegendHeight = height }),
+            ChangeRoutes(session),
             handler => session.RoutesChanged += handler, handler => session.RoutesChanged -= handler);
         var (window, other) = (Window(), Window());
         window.UseMeasured.Should().BeTrue();
@@ -801,7 +801,7 @@ public sealed class SettingsSessionTests : IDisposable
         // Gate finding T13.6c (E): the window knows an IMeasuredSummary, not the Plan tab; here a fake.
         var session = Create();
         var summary = new FakeSummary("No loop measured yet with MISC Hull B – finish a plan 3 times.");
-        RoutesSettingsViewModel Window(IMeasuredSummary? measured) => new(session.Current.Routes, (_, _, _, _, _) => { },
+        RoutesSettingsViewModel Window(IMeasuredSummary? measured) => new(session.Current.Routes, (_, _, _, _, _, _) => { },
             handler => session.RoutesChanged += handler, handler => session.RoutesChanged -= handler, measured);
         var window = Window(summary);
         (window.MeasuredText, window.HasMeasuredText).Should().Be((summary.Text, true));
@@ -816,6 +816,37 @@ public sealed class SettingsSessionTests : IDisposable
 
         (Window(new FakeSummary("")).HasMeasuredText, Window(null).HasMeasuredText).Should().Be((false, false), "no ship, or no tab: no line");
     }
+
+    [Fact]
+    public void The_Plan_tab_switch_goes_into_the_routes_section_off_as_false_and_on_without_the_key()
+    {
+        // K13 (point 1): missing = shown, so on writes null and the file loses the key; another window follows.
+        var session = Create();
+        RoutesSettingsViewModel Window() => new(session.Current.Routes, ChangeRoutes(session),
+            handler => session.RoutesChanged += handler, handler => session.RoutesChanged -= handler);
+        var (window, other) = (Window(), Window());
+        (window.ShowPlanTab, window.CanChangeShowPlanTab, window.IsShowPlanTabLocked).Should().Be((true, true, false));
+
+        window.ShowPlanTab = false;
+        session.Current.Routes.Should().Be(RoutesSettings.Default with { ShowPlanTab = false });
+        other.ShowPlanTab.Should().BeFalse();
+
+        window.ShowPlanTab = true;
+        session.Current.Routes.Should().Be(RoutesSettings.Default);
+        other.ShowPlanTab.Should().BeTrue();
+    }
+
+    /// <summary>The settings window's writer of the routes section, as the app's (App.CreateRoutesSettingsViewModel).</summary>
+    private static Action<string, string?, RoutesTimes, bool, double, bool?> ChangeRoutes(SettingsSession session) =>
+        (rank, faction, times, measured, height, showPlanTab) => session.ChangeRoutes(session.Current.Routes with
+        {
+            Rank = rank,
+            Faction = faction,
+            Times = times,
+            UseMeasured = measured,
+            MapLegendHeight = height,
+            ShowPlanTab = showPlanTab,
+        });
 
     private sealed class FakeSummary(string text) : IMeasuredSummary
     {

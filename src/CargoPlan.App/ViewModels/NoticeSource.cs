@@ -67,6 +67,12 @@ public enum NoticeSource
     Vr,
 
     /// <summary>
+    /// The Plan tab went away as its route ended, since routes.showPlanTab is false (K13, E1); its own line, so
+    /// "Plan finished …" in <see cref="Move"/> stays. Cleared when the switch goes on and by the next step of the plan.
+    /// </summary>
+    PlanTab,
+
+    /// <summary>
     /// What the last move, Re-plan or scan did, or why it was refused (D24, D65, D66, D104); cleared by the next move, tick,
     /// plan or undo.
     /// </summary>

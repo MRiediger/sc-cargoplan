@@ -151,6 +151,10 @@ public sealed record AppSettings(
 /// <param name="MapLegendHeight">The share of the overlay's height the custom route's bar under the map takes at most, then
 /// it scrolls (gate finding 7b, D129): <see cref="MinMapLegendHeight"/> to <see cref="MaxMapLegendHeight"/>. Set in the
 /// settings window only.</param>
+/// <param name="ShowPlanTab">The tab strip "Cargo | Plan" with the Plan tab (K13): missing or null = shown, false = hidden,
+/// the overlay as in v0.7.0. Written only as false: v0.8.0 refuses an unknown key in a known section, so turning it on
+/// removes the key. A running route keeps the tab shown (the overlay's <c>IsPlanTabShown</c>). Set in the settings window
+/// only.</param>
 public sealed record RoutesSettings(
     string Tab = RoutesSettings.CargoTab,
     string Rank = RoutesSettings.AnyRank,
@@ -160,7 +164,8 @@ public sealed record RoutesSettings(
     string LoopsSort = RoutesSettings.SortByHour,
     string PlanBlock = RoutesSettings.BlockOpen,
     bool UseMeasured = true,
-    double MapLegendHeight = RoutesSettings.DefaultMapLegendHeight)
+    double MapLegendHeight = RoutesSettings.DefaultMapLegendHeight,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? ShowPlanTab = null)
 {
     public const double MinMapLegendHeight = 0.1;
 
@@ -195,6 +200,10 @@ public sealed record RoutesSettings(
 
     [JsonIgnore]
     public bool IsPlanTab => Tab == PlanTab;
+
+    /// <summary>The player wants the Plan tab (K13); the overlay shows it also while a route runs.</summary>
+    [JsonIgnore]
+    public bool IsPlanTabShown => ShowPlanTab != false;
 
     /// <summary>The sort as Core knows it; a word out of the format is the default (the load corrected it with a line).</summary>
     [JsonIgnore]

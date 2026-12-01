@@ -42,7 +42,8 @@ public class OverlayInputStylesTests
 
     [Theory]
     [InlineData(nameof(OverlayViewModel.IsLocked), true)]
-    [InlineData(nameof(OverlayViewModel.IsRoutesTabSelected), true)]
+    [InlineData(nameof(OverlayViewModel.IsPlanTabActive), true)]
+    [InlineData(nameof(OverlayViewModel.IsRoutesTabSelected), false)] // K13: the choice of a hidden tab sets nothing; IsPlanTabActive follows it
     [InlineData(nameof(OverlayViewModel.IsManuallyLocked), false)]
     [InlineData(nameof(OverlayViewModel.IsOverlayHidden), false)]
     [InlineData(null, false)]

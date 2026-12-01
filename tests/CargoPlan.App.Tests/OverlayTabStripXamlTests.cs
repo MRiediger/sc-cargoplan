@@ -42,6 +42,17 @@ public class OverlayTabStripXamlTests
     }
 
     [Fact]
+    public void The_strip_goes_with_the_Plan_tab_switch_and_only_the_shown_tab_decides()
+    {
+        // K13: routes.showPlanTab false hides the strip; the views follow IsPlanTabActive (shown and selected), so a
+        // hidden Plan tab never takes the room, while routes.tab keeps the player's choice.
+        var root = Root();
+
+        Named(root, "TabStrip").Attribute("Visibility")!.Value.Should().Be("{Binding IsPlanTabShown, Converter={StaticResource BooleanToVisibilityConverter}}");
+        root.ToString().Should().NotContain("{Binding IsRoutesTabSelected}", "the choice alone decides nothing in the overlay");
+    }
+
+    [Fact]
     public void The_tabs_stay_while_locked_and_follow_the_appearance()
     {
         // E2: the selection shows where F3 goes, locked too; the buttons' look comes from settings.json like the header's.
@@ -60,7 +71,7 @@ public class OverlayTabStripXamlTests
     public void The_Plan_tab_collapses_legend_and_ship_view(string name)
     {
         var style = Named(Root(), name).Elements().Single(e => e.Name.LocalName.EndsWith(".Style"));
-        var trigger = style.Descendants().Single(e => e.Name.LocalName == "DataTrigger" && (string?)e.Attribute("Binding") == "{Binding IsRoutesTabSelected}");
+        var trigger = style.Descendants().Single(e => e.Name.LocalName == "DataTrigger" && (string?)e.Attribute("Binding") == "{Binding IsPlanTabActive}");
 
         trigger.Attribute("Value")!.Value.Should().Be("True");
         trigger.Elements().Single().Attribute("Property")!.Value.Should().Be("Visibility");
@@ -77,7 +88,7 @@ public class OverlayTabStripXamlTests
         plan.Parent.Should().BeSameAs(cargo.Parent, "both fill the overlay's last child");
         plan.Parent!.ElementsAfterSelf().Should().BeEmpty("the last child of the overlay's dock panel fills the rest");
         var style = plan.Elements().Single(e => e.Name.LocalName.EndsWith(".Style")).ToString();
-        style.Should().Contain("Value=\"Collapsed\"").And.Contain("{Binding IsRoutesTabSelected}");
+        style.Should().Contain("Value=\"Collapsed\"").And.Contain("{Binding IsPlanTabActive}");
         cargo.Descendants().Should().Contain(e => (string?)e.Attribute(X + "Name") == "ShipView");
     }
 

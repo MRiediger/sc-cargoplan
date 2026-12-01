@@ -144,6 +144,20 @@ public sealed class RoutesSwitchTests : IDisposable
         routes.Observations.Entries.Should().ContainSingle().Which.Key.Should().Be(JuniorSmall);
     }
 
+    [Fact]
+    public async Task Offer_with_the_Plan_tab_hidden_goes_into_the_plan_as_in_v070_and_is_still_observed()
+    {
+        // K13: routes.showPlanTab false, routes.tab "plan" kept from before: the hidden tab keeps nothing out of the cargo.
+        _overlay.IsPlanTabWanted = false;
+
+        var routes = await Scan(routesSelected: true, Raw(View.Offer));
+
+        _overlay.Missions.Should().ContainSingle().Which.Contract!.Scan.QuantitiesEstimated.Should().BeTrue();
+        _overlay.Notices.Should().Contain(n => n.StartsWith("Scanned #1", StringComparison.Ordinal));
+        _overlay.IsRoutesTabSelected.Should().BeTrue("the choice stays for when the tab is back");
+        routes.Observations.Entries.Should().ContainSingle().Which.Key.Should().Be(JuniorSmall);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
