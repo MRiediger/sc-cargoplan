@@ -159,6 +159,11 @@ v0.9.0 → v0.9.1 auf `cargotest` und VR-Edit-Smoke, (4) Wiki-Merge, Nachlauf.
 - **Blocker:** B20 vor dem Tag (Martin): Fix `fix/b20-mtree-lf` ab `main`, Wächter gegen `\r` unabhängig von der
   tar-Version, Lehre in TASKS.md; publish.ps1 ist Build, nicht App, E2 bleibt.
 
+**Nach B20 (CC, 03.12.2026):** B20 abgenommen und `--no-ff` nach `main` (`43602ae`), `main` in `release/v0.9.1`
+(`7aaecb8`). Pack neu mit `-DeltaBase github`: 16 gepatcht, 380 gleich; Delta 709 580 B (0,71 MB), ZIP 104 805 151 B,
+Full 104 849 162 B; Layout-Check passed; Tarball-Check passed (328 Dateien, 66 679 296 B). Notes unverändert richtig
+(≈ 0,7 MB, ≈ 100 MB). CLAUDE.md (Distribution): v0.9.1 99,9 MiB (+10 KB), Delta von v0.9.0 0,71 MB, Stand v0.9.1.
+
 **Vollständigkeit `git log --no-merges v0.9.0..main` (11 Commits) → Abschnitt der Notes:**
 
 | Commits | Inhalt | In den Notes |
