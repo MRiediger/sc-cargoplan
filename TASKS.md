@@ -253,6 +253,51 @@ y 348–1012 (110 % DPI).
 - **ESC in VR** gibt den Lock schon heute frei (SC zeigt seinen Cursor), am Desktop bearbeitbar, Cursor im Spiegel:
   das ist das Zielverhalten für das mobiGlas.
 
+**Plan Schritt 1 → D132 (03.12.2026, Freigabe mit B und der Abhilfe aus Punkt 2, Auflagen K1, K2):** Präzisierungen in
+der Planphase, ratifiziert durch Freigabe:
+- Taste `editVr` (Umschalter, Default null, D104) hebt den Auto-Lock in VR auf: `IsLocked = IsManuallyLocked ||
+  (IsAutoLocked && !(IsVrEditing && Cursor über dem Overlay))`. Ohne VR-Verbindung tut die Taste nichts und setzt eine
+  Notice. Die Cursor-Ebene (Schritt 2) kommt nur, wenn das Gate sie verlangt.
+- **E4:** F1 ist empfohlene Belegung, kein Default. Settings-Zeile und Wiki: „Bind the same key as your mobiGlas (F1):
+  opening it unlocks the overlay, closing it locks again.“ D132 hält fest, warum die T3.3-Ablehnung der Tastenheuristik
+  hier nicht gilt (nur VR, E2 als Netz).
+- **E5 (Hypothese fürs Gate):** Die Sichtbarkeit des Cursors hängt am Thread des Fensters unter dem Cursor. Über dem
+  entsperrten Overlay zeichnet Windows deshalb den Cursor von CargoPlan.
+- **B statt E2-Aus:** Verlässt der Cursor das Overlay, pausiert VR-Edit nur (gesperrt, solange er draußen ist). Es
+  endet durch die Taste, durch eine VR-Trennung, durch `IsVrOn` aus oder durch ein ausgeblendetes Overlay. Damit bleibt
+  eine mit dem mobiGlas geteilte Taste im Takt. Kein `MoveCursor` beim Einschalten.
+- **Abhilfe Punkt 2:** Steht der Cursor über einem eigenen Fenster (`WindowFromPoint` + Prozess-ID, nur lesend), behält
+  der Auto-Lock seinen letzten Wert. Sonst sieht er unseren eigenen sichtbaren Cursor, und das Overlay sperrt sich nach
+  VR-Edit-Aus nicht wieder.
+- **K1:** Der Desync-Fall gehört ins Gate. In VR: mobiGlas per F1 auf, VR-Edit an, mobiGlas per ESC zu, fliegen, den
+  versteckten Cursor übers Overlay führen, klicken. Was dabei passiert, kommt als gemessener Satz ins D11-Addendum, dazu
+  in die Wiki: „close the mobiGlas with the same key you opened it with“.
+- **K2:** Das Terminal ist der Hauptfall. Gate zuerst am Terminal (Hull B, echte Lieferung abhaken, Kiste ziehen), dann
+  am mobiGlas. Stört F1 am Terminal (es öffnet das mobiGlas darüber), empfiehlt die Wiki zusätzlich eine eigene Taste
+  (Numpad).
+- **Umsetzung der Abhilfe (Präzisierung in der Planphase, ratifiziert durch Freigabe):** „über dem Overlay“ prüft das
+  Fensterrechteck (`GetWindowBounds` + `GetCursorPos`), nicht `WindowFromPoint`. Wie dieses ein durchklickbares
+  Layered-Fenster behandelt, ist nicht dokumentiert (A3). Über dem Overlay in VR darf der Auto-Lock nur einrasten, nicht
+  lösen (`AutoLockRule.Next`: `current || reading`). Grund: Nach VR-Edit-Aus kann `GetCursorInfo` bis zur nächsten
+  Mausbewegung noch unseren Cursor melden, und das Overlay bliebe entsperrt. Am Desktop gilt die Regel nicht (sie
+  braucht eine VR-Verbindung). Dazu kommt die Notice „VR edit: move the overlay into the game window …“, solange VR-Edit
+  an ist und der Clip das Overlay verfehlt (Neu 1 aus 0b).
+
+**Stand Schritt 1 (03.12.2026):** Rot: CS0117 (`HotkeyAction.EditVr` fehlt). Grün: 442/442 in den betroffenen Klassen
+(`VrEditTests` 21, `AutoLockRuleTests` +6, `CursorStateMonitorTests` 10, Hotkey- und Session-Tests +4, Store- und XAML-Tests erweitert). Voll: App 2589/2589 (vorher 2548), Core 2543, Import 430, Ocr 34; Build 0 Warnungen.
+Logzeile `VR: edit on|off` bei jedem Wechsel.
+
+**Gate Schritt 1 (Martin, in VR, ohne `--data-dir`, mit `--log-lock`):** `editVr` auf F1 legen (Settings → VR).
+1. **Terminal (K2):** Hull B, Frachtaufzug-Terminal offen, F1 → Overlay klickbar? Cursor im Overlay sichtbar (E5)?
+   Echte Lieferung abhaken, **eine Kiste ziehen** (E3). Stört das mobiGlas, das F1 dabei öffnet?
+2. **mobiGlas:** F1 auf → Overlay klickbar, Cursor sichtbar? Aus dem Overlay heraus und zurück (B: sperrt und gibt
+   wieder frei)? F1 zu → sofort gesperrt?
+3. **Desync (K1):** F1 mobiGlas auf, mit ESC schließen, fliegen, den versteckten Cursor übers Overlay führen, klicken.
+   Was passiert? (Satz fürs D11-Addendum)
+4. Löst ein Klick im Overlay auch eine Aktion im Spiel aus (Raw Input)? Stört es, dass SC den Cursor beim Wechsel
+   sichtbar/versteckt in die Mitte setzt?
+5. Ohne VR: F1 → Notice „VR edit needs VR on.“, am Desktop sonst alles wie v0.9.0.
+
 ### [ ] Release v0.9.1
 
 Muster [release-v0.9.0.md](docs/tasks-archive/release-v0.9.0.md), Branch `release/v0.9.1`: Textabgleich (README, Wiki

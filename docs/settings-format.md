@@ -79,9 +79,15 @@ load at start; the editor's Scan button still works and loads it on its first pr
 window loads it at once (D108). `toggleVr` turns VR on and off and keeps your choice as `vr.enabled`, `recenterVr`
 puts the overlay back where it hangs relative to your view of now, and `placeVr` works while held: the overlay hangs in
 front of your head, and where you release it, it stays, as the new `vr.yawDegrees` and `vr.pitchDegrees` ([VR](#vr)).
-Unlike the other hotkeys, the three VR hotkeys are **only written once set**, and clearing one removes it from the file,
-so a file without them stays readable for v0.8.0. The settings window sets them in its **VR** section, checked against
-every other hotkey. A hotkey needs Ctrl, Alt or Win unless it is an F key
+`editVr` (since v0.9.1) switches VR edit: in VR the mobiGlas and the terminal keep the cursor hidden, so the overlay
+stays locked; with VR edit on it unlocks while the cursor is over it and locks again when the cursor leaves. Bind the
+same key as your mobiGlas (F1): opening it unlocks the overlay, closing it locks again; close the mobiGlas with the key
+that opened it, or VR edit stays on. Without a VR connection the key only says so (D132).
+Unlike the other hotkeys, the four VR hotkeys are **only written once set**, and clearing one removes it from the file,
+so a file without them stays readable for v0.8.0. **Going back** from v0.9.1 with `editVr` set: v0.9.0 and older
+can't read the file (an unknown key in a known section), start with the default settings and say so; once that version
+has saved, your file is `settings.json.bak`. Clear the key first if you go back. The settings window sets them in its
+**VR** section, checked against every other hotkey. A hotkey needs Ctrl, Alt or Win unless it is an F key
 (F1–F11, F13–F24) or on the numpad (`Num0`–`Num9`, `NumAdd`, `NumSubtract`, `NumMultiply`, `NumDivide`, `NumDecimal`;
 not with Shift alone, which Windows turns into the key with NumLock off). `Num5` works with NumLock on and off; the other
 numpad digits and `NumDecimal` only with NumLock on, since with it off they are the arrow and navigation keys.
@@ -483,7 +489,7 @@ away if you want to keep it longer.
 |---|---|---|
 | 1 | versions before the look became a setting | `overlay`, `hotkeys` |
 | 2 | v0.1.0 to v0.3.1 | plus `appearance`, `legend`, `toolWindowTheme`, `contractTracker`, `hotkeys.syncContractTracker`, `hotkeys.replan`, `hotkeys.discardPlan`, `hotkeys.undo`, `hotkeys.redo`, `hotkeys.resetView`, `ship`, `recentShips`, `shipOutline`, `downloadShipHolograms`, `holoOpacity`, `holoHullColor`, `holoEdgeColor`, `shipView` and the newer `appearance` values, each optional within version 2 |
-| 3 | v0.4.0 and later | without `contractTracker`, `hotkeys.syncContractTracker` and a camera's `pxPerCell`, `panX`, `panY`; plus `hotkeys.scanContracts` (optional); from v0.5.0 plus `updates`, from v0.6.0 plus `shipData`, from v0.8.0 plus `routes`, from v0.9.0 plus `vr` and `routes.showPlanTab`, from v0.9.1 plus `toolWindows` (all optional, no new version, D105 addenda, D120, D34 addendum K14); from v0.9.0 unknown sections are kept |
+| 3 | v0.4.0 and later | without `contractTracker`, `hotkeys.syncContractTracker` and a camera's `pxPerCell`, `panX`, `panY`; plus `hotkeys.scanContracts` (optional); from v0.5.0 plus `updates`, from v0.6.0 plus `shipData`, from v0.8.0 plus `routes`, from v0.9.0 plus `vr` and `routes.showPlanTab`, from v0.9.1 plus `toolWindows` and `hotkeys.editVr` (all optional, no new version, D105 addenda, D120, D34 addendum K14, D132); from v0.9.0 unknown sections are kept |
 
 ### Older files
 

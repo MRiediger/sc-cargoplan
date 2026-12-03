@@ -17,7 +17,7 @@ public enum HotkeyModifiers : uint
 
 /// <summary>
 /// What a hotkey does; the names in settings.json are toggleLock, toggleOverlay, replan, discardPlan, undo, redo,
-/// resetView, scanContracts, toggleVr, recenterVr and placeVr (D17, D66, K2.3, K2.4, K1.3, D104, D131).
+/// resetView, scanContracts, toggleVr, recenterVr, placeVr and editVr (D17, D66, K2.3, K2.4, K1.3, D104, D131, D132).
 /// </summary>
 public enum HotkeyAction
 {
@@ -53,6 +53,12 @@ public enum HotkeyAction
 
     /// <summary>Held: the overlay hangs in front of the head; released: it stays there and the offset is stored (T14.3b, K1).</summary>
     PlaceVr,
+
+    /// <summary>
+    /// Switches VR edit (K15, D132): in VR the auto-lock gives way while the cursor is over the overlay. Suggested: the
+    /// mobiGlas's own key, so opening it unlocks and closing it locks again.
+    /// </summary>
+    EditVr,
 }
 
 /// <summary>A key combination: modifiers plus one key. Built by <see cref="HotkeyParser"/>, polled by <see cref="HotkeyPoller{TAction}"/>.</summary>

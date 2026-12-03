@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO;
 using System.Windows;
+using System.Windows.Interop;
 using System.Windows.Threading;
 using CargoPlan.App.Diagnostics;
 using CargoPlan.App.Editor;
@@ -968,6 +969,12 @@ public partial class App : Application
                     mirror.Off();
                 }
             }
+
+            // K15, D132: rare, and the gate reads it next to the Lock: lines of --log-lock.
+            if (e.PropertyName == nameof(OverlayViewModel.IsVrEditing))
+            {
+                AppLog.Write(Vr.OpenVrSession.LogContext, viewModel.IsVrEditing ? "edit on" : "edit off");
+            }
         };
         if (!session.Current.EffectiveVr.Enabled)
         {
@@ -1058,7 +1065,8 @@ public partial class App : Application
             AppLog.Write("Lock", $"logging the lock state ({StartOptions.LogLockSwitch})");
         }
 
-        _cursorMonitor = new CursorStateMonitor(viewModel, options.LogLock ? new LockLog() : null);
+        var overlayHandle = new WindowInteropHelper(overlay).Handle;
+        _cursorMonitor = new CursorStateMonitor(viewModel, () => overlayHandle, options.LogLock ? new LockLog() : null);
         _cursorMonitor.Start();
     }
 

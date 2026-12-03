@@ -33,6 +33,8 @@ public sealed partial class HotkeyEditor : ObservableObject
 
     public const string PlaceVrLabel = "Place in VR (hold)";
 
+    public const string EditVrLabel = "Edit in VR on / off";
+
     public const string NotSetText = "Not set";
 
     public const string RecordingText = "Press the keys…";

@@ -16,6 +16,12 @@ public sealed class HotkeysViewModel
     public const string VrHint = "Numpad keys need NumLock on; Numpad 5 works either way.";
 
     /// <summary>
+    /// Under the VR rows (K15, D132, E4): F1 is a suggestion, not a default (D104). Shared with the mobiGlas, the key keeps
+    /// VR edit in step with it; leaving the overlay only pauses VR edit, so nothing turns it around.
+    /// </summary>
+    public const string EditVrHint = "Bind the same key as your mobiGlas (F1): opening it unlocks the overlay, closing it locks again.";
+
+    /// <summary>
     /// Under the scan's row (D108): clearing the key is how scanning is turned off, and the OCR then stays unloaded. No
     /// number of megabytes: it would age with every model or runtime version; D108 and the wiki hold it.
     /// </summary>
@@ -42,6 +48,7 @@ public sealed class HotkeysViewModel
         ToggleVr = new(HotkeyAction.ToggleVr, HotkeyEditor.ToggleVrLabel, settings.ToggleVr, Commit, suspend, resume);
         RecenterVr = new(HotkeyAction.RecenterVr, HotkeyEditor.RecenterVrLabel, settings.RecenterVr, Commit, suspend, resume);
         PlaceVr = new(HotkeyAction.PlaceVr, HotkeyEditor.PlaceVrLabel, settings.PlaceVr, Commit, suspend, resume);
+        EditVr = new(HotkeyAction.EditVr, HotkeyEditor.EditVrLabel, settings.EditVr, Commit, suspend, resume);
     }
 
     public HotkeyEditor Lock { get; }
@@ -66,8 +73,10 @@ public sealed class HotkeysViewModel
 
     public HotkeyEditor PlaceVr { get; }
 
+    public HotkeyEditor EditVr { get; }
+
     /// <summary>Every editor, in the window's order (the VR ones last, in their section); the window cancels their recordings.</summary>
-    public IEnumerable<HotkeyEditor> All => [Lock, Overlay, Scan, Replan, Discard, Undo, Redo, ResetView, ToggleVr, RecenterVr, PlaceVr];
+    public IEnumerable<HotkeyEditor> All => [Lock, Overlay, Scan, Replan, Discard, Undo, Redo, ResetView, ToggleVr, RecenterVr, PlaceVr, EditVr];
 
     private string? Commit(HotkeyEditor editor, Hotkey? hotkey) =>
         hotkey is not null && All.FirstOrDefault(other => !ReferenceEquals(other, editor) && other.Hotkey == hotkey) is { } taken

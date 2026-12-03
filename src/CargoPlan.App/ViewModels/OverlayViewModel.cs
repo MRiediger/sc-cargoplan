@@ -24,6 +24,14 @@ public sealed partial class OverlayViewModel(Ship ship, ShipCatalog? ships = nul
 {
     public const string NoPlanText = "No cargo. Open the editor to enter missions.";
 
+    /// <summary>The editVr key without a VR connection (K15, D132): VR edit is for the headset only.</summary>
+    public const string VrEditNeedsVrText = "VR edit needs VR on.";
+
+    /// <summary>
+    /// VR edit on, but the overlay's window lies outside the rectangle Star Citizen clips the hidden cursor to (K15 0b).
+    /// </summary>
+    public const string VrEditOutOfReachText = "VR edit: move the overlay into the game window, Star Citizen keeps the cursor there.";
+
     public const string MoveRefusedPrefix = "Move refused: ";
 
     public const string TickRefusedPrefix = "Tick refused: ";
@@ -392,11 +400,39 @@ public sealed partial class OverlayViewModel(Ship ship, ShipCatalog? ships = nul
     public partial bool IsAutoLocked { get; set; }
 
     /// <summary>
+    /// VR edit (K15, D132), switched by the editVr key: in VR the auto-lock gives way while the cursor is over the overlay.
+    /// Leaving the overlay only pauses it (B), so a key shared with the mobiGlas stays in step; the key, a lost connection,
+    /// VR off and a hidden overlay end it.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLocked))]
+    public partial bool IsVrEditing { get; private set; }
+
+    /// <summary>Set by the cursor state monitor: the cursor is inside the overlay's window (K15, D132).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLocked))]
+    public partial bool IsCursorOverOverlay { get; set; }
+
+    /// <summary>Set by the cursor state monitor: Star Citizen clips the cursor to a rectangle that misses the overlay (K15 0b).</summary>
+    [ObservableProperty]
+    public partial bool IsOverlayOutOfReach { get; set; }
+
+    /// <summary>
+    /// The session's last report said connected (D131); unlike <see cref="IsVrOn"/>, the wish, this is SteamVR being there.
+    /// VR edit needs it.
+    /// </summary>
+    public bool IsVrConnected { get; private set; }
+
+    // The editVr key ran without a connection; its notice stands until VR connects or the key works (A13).
+    private bool _vrEditRefused;
+
+    /// <summary>
     /// true = click-through: mouse input goes to the window below. Default false, see D11.
     /// The manual lock forces locked but doesn't lift the auto-lock: unlocked by hand still locks
-    /// while flying, or the next tractor-beam click would be lost.
+    /// while flying, or the next tractor-beam click would be lost. VR edit lifts the auto-lock only with the cursor
+    /// over the overlay (K15, D132); the manual lock still wins.
     /// </summary>
-    public bool IsLocked => IsManuallyLocked || IsAutoLocked;
+    public bool IsLocked => IsManuallyLocked || (IsAutoLocked && !(IsVrEditing && IsCursorOverOverlay));
 
     /// <summary>
     /// The update line below the notices (T11.2, D109): set once at the start; its state says whether it shows. An element
@@ -416,6 +452,55 @@ public sealed partial class OverlayViewModel(Ship ship, ShipCatalog? ships = nul
     partial void OnIsManuallyLockedChanged(bool value) => FollowLock();
 
     partial void OnIsAutoLockedChanged(bool value) => FollowLock();
+
+    partial void OnIsVrEditingChanged(bool value)
+    {
+        FollowLock();
+        ShowVrEditNotice();
+    }
+
+    partial void OnIsCursorOverOverlayChanged(bool value) => FollowLock();
+
+    partial void OnIsOverlayOutOfReachChanged(bool value) => ShowVrEditNotice();
+
+    partial void OnIsVrOnChanged(bool value)
+    {
+        if (!value)
+        {
+            // A new session reports again; until then there is no SteamVR to edit in.
+            IsVrConnected = false;
+            IsVrEditing = false;
+        }
+    }
+
+    partial void OnIsOverlayHiddenChanged(bool value)
+    {
+        if (value)
+        {
+            IsVrEditing = false;
+        }
+    }
+
+    /// <summary>Run by the editVr hotkey (K15, D132). Without a VR connection it only says why (A13: the one writer).</summary>
+    [RelayCommand]
+    private void ToggleVrEdit()
+    {
+        if (!IsVrEditing && !IsVrConnected)
+        {
+            _vrEditRefused = true;
+            ShowVrEditNotice();
+            return;
+        }
+
+        _vrEditRefused = false;
+        IsVrEditing = !IsVrEditing;
+        ShowVrEditNotice();
+    }
+
+    /// <summary>The one writer of <see cref="NoticeSource.VrEdit"/> (A13).</summary>
+    private void ShowVrEditNotice() => SetNotice(
+        NoticeSource.VrEdit,
+        _vrEditRefused ? VrEditNeedsVrText : IsVrEditing && IsOverlayOutOfReach ? VrEditOutOfReachText : null);
 
     /// <summary>U2: locked, the update lines keep their text and hide their controls, like the header's buttons.</summary>
     private void FollowLock()
@@ -941,9 +1026,16 @@ public sealed partial class OverlayViewModel(Ship ship, ShipCatalog? ships = nul
     internal void ApplyVrReport(VrReport report)
     {
         SetNotice(NoticeSource.Vr, report.Notice);
-        if (!report.Connected)
+        IsVrConnected = report.Connected;
+        if (report.Connected)
+        {
+            _vrEditRefused = false;
+            ShowVrEditNotice();
+        }
+        else
         {
             IsVrOn = false;
+            IsVrEditing = false;
         }
     }
 

@@ -397,16 +397,19 @@ public sealed record LegendSettings(bool Visible = true, string Position = "bott
 /// <param name="ToggleVr">Turns VR on and off and keeps the choice as <c>vr.enabled</c> (T14.3b).</param>
 /// <param name="RecenterVr">Places the VR overlay relative to the head's yaw of now (T14.3b).</param>
 /// <param name="PlaceVr">Held: the VR overlay hangs in front of the head; released: it stays there (T14.3b, K1).</param>
+/// <param name="EditVr">Switches VR edit: the auto-lock gives way over the overlay in VR (K15, D132). Suggested F1, no default.</param>
 /// <remarks>
-/// The three VR hotkeys are written only once set (T14.3b, like <see cref="AppSettings.Vr"/>): v0.8.0 refuses an unknown
-/// key in a known section, so a <c>"toggleVr": null</c> would cost it the whole file. Clear removes them from the file.
+/// The VR hotkeys are written only once set (T14.3b, like <see cref="AppSettings.Vr"/>): v0.8.0 and v0.9.0 refuse an
+/// unknown key in a known section, so a <c>"toggleVr": null</c> (v0.8.0) or <c>"editVr": null</c> (v0.9.0) would cost
+/// them the whole file. Clear removes them from the file.
 /// </remarks>
 public sealed record HotkeySettings(
     string? ToggleLock = null, string? ToggleOverlay = null, string? Replan = null, string? DiscardPlan = null,
     string? Undo = null, string? Redo = null, string? ResetView = null, string? ScanContracts = HotkeySettings.DefaultScanKey,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ToggleVr = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RecenterVr = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PlaceVr = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PlaceVr = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EditVr = null)
 {
     /// <summary>F3: next to the game's own panel keys (F1 mobiGlas, F2 starmap) (S10.0).</summary>
     public const string DefaultScanKey = "F3";

@@ -67,6 +67,7 @@ public sealed class HotkeyService
             [HotkeyAction.ToggleVr] = viewModel.ToggleVrCommand,
             [HotkeyAction.RecenterVr] = viewModel.RecenterVrCommand,
             [HotkeyAction.PlaceVr] = viewModel.BeginPlaceVrCommand,
+            [HotkeyAction.EditVr] = viewModel.ToggleVrEditCommand,
         };
         _releaseCommands = new() { [HotkeyAction.PlaceVr] = viewModel.EndPlaceVrCommand };
 
@@ -84,6 +85,7 @@ public sealed class HotkeyService
             (HotkeyAction.ToggleVr, settings.ToggleVr),
             (HotkeyAction.RecenterVr, settings.RecenterVr),
             (HotkeyAction.PlaceVr, settings.PlaceVr),
+            (HotkeyAction.EditVr, settings.EditVr),
         ];
         foreach (var (action, text) in texts)
         {
@@ -209,6 +211,7 @@ public sealed class HotkeyService
         HotkeyAction.ToggleVr => "toggleVr",
         HotkeyAction.RecenterVr => "recenterVr",
         HotkeyAction.PlaceVr => "placeVr",
+        HotkeyAction.EditVr => "editVr",
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
     };
 }

@@ -208,7 +208,11 @@ public partial class SettingsWindowXamlTests
         // The hotkeys' editors, in a panel of their own that takes HotkeysViewModel; after the Plan tab, before Updates.
         var hotkeys = section.Descendants().Single(e => (string?)e.Attribute(x + "Name") == "VrHotkeysPanel");
         hotkeys.Elements().Where(e => e.Name.LocalName == "ContentControl").Select(e => (string?)e.Attribute("Content"))
-            .Should().Equal("{Binding ToggleVr, Mode=OneTime}", "{Binding RecenterVr, Mode=OneTime}", "{Binding PlaceVr, Mode=OneTime}");
+            .Should().Equal("{Binding ToggleVr, Mode=OneTime}", "{Binding RecenterVr, Mode=OneTime}", "{Binding PlaceVr, Mode=OneTime}",
+                "{Binding EditVr, Mode=OneTime}");
+        // K15, D132 (E4): the suggestion stands under the rows, with the numpad's.
+        hotkeys.Elements().Where(e => e.Name.LocalName == "TextBlock").Select(e => (string?)e.Attribute("Text"))
+            .Should().Equal("{x:Static vm:HotkeysViewModel.VrHint}", "{x:Static vm:HotkeysViewModel.EditVrHint}");
         var sections = root.Descendants().Where(e => e.Name.LocalName == "GroupBox").Select(e => (string?)e.Attribute("Header")).ToList();
         sections.IndexOf("VR").Should().Be(sections.IndexOf("Plan tab") + 1);
         sections.IndexOf("Updates").Should().Be(sections.IndexOf("VR") + 1);

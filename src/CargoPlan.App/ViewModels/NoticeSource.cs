@@ -67,6 +67,12 @@ public enum NoticeSource
     Vr,
 
     /// <summary>
+    /// VR edit (K15, D132): the key ran without a VR connection, or Star Citizen keeps the cursor out of the overlay's
+    /// window. One writer, the view model; the refusal goes when VR connects or the key works, the reach with VR edit.
+    /// </summary>
+    VrEdit,
+
+    /// <summary>
     /// The Plan tab went away as its route ended, since routes.showPlanTab is false (K13, E1); its own line, so
     /// "Plan finished …" in <see cref="Move"/> stays. Cleared when the switch goes on and by the next step of the plan.
     /// </summary>
