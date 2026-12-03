@@ -20,7 +20,8 @@ shows it in a translucent window next to the game.
   loops ranked by aUEC per hour, and a map. Start a plan, accept its contracts at the terminal, press F3 on each, and a
   station bar takes you through the stops.
 - **VR mode** (Windows 11, SteamVR): the overlay mirrored into your headset, placed relative to your head; you still
-  work it at the desktop window. More: [VR mode](https://github.com/MRiediger/sc-cargoplan/wiki/VR-mode).
+  work it at the desktop window, and in the mobiGlas a key of yours unlocks it (VR edit). More:
+  [VR mode](https://github.com/MRiediger/sc-cargoplan/wiki/VR-mode).
 - Click-through while the game has the mouse. A separate window: nothing is injected into the game.
 - 109 ships and one cargo module configuration. Racks, hull and outline of all but two come from the game files; the
   135c and the 600i Executive Edition still use Fleetyards data.
@@ -127,6 +128,13 @@ The VR mode is new in v0.9.0:
   a CargoPlan profile in VRto3D ([why](https://github.com/MRiediger/sc-cargoplan/wiki/VR-mode#vrto3d)).
 - Going back to v0.8.0 after you set up VR or hid the Plan tab: v0.8.0 starts with the default settings
   ([Troubleshooting](https://github.com/MRiediger/sc-cargoplan/wiki/Troubleshooting#known-issues)).
+
+VR edit is new in v0.9.1:
+
+- At the cargo elevator terminal in VR the overlay stays locked: you use the terminal with F, and nothing there
+  switches VR edit. Open the ESC menu instead: Star Citizen shows its cursor there, and the overlay unlocks.
+- VR edit needs the overlay's desktop window inside the Star Citizen window; otherwise the bottom line says so.
+- Going back to v0.9.0 after you set the VR edit key: v0.9.0 starts with the default settings. Clear the key first.
 
 All known issues: [Troubleshooting](https://github.com/MRiediger/sc-cargoplan/wiki/Troubleshooting#known-issues).
 
