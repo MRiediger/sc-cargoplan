@@ -145,6 +145,20 @@ v0.9.0 → v0.9.1 auf `cargotest` und VR-Edit-Smoke, (4) Wiki-Merge, Nachlauf.
   Files · Size · Known issues (vier neue, dann die gültigen aus v0.9.0; Cursor-Zeile ohne die T14.5-Annahme zu F1) · Fuß
   unverändert. Link-Check: 6 externe URLs 200, 4 Wiki-Anker gegen den Branch `v0.9.1`.
 
+**Notes freigegeben (Halt 2, 03.12.2026, Claude.ai) mit K1–K3, sprachlich Z. 2 und Z. 23 übernommen:**
+- **K1** Rückweg-Zeile: Claude.ai nahm eine Notice „section toolWindows is unknown … did you mean …?“ an. **Gegenbefund
+  (CC):** v0.9.0 zeigt keine Notice, nur die Logzeile `kept unknown section(s) "toolWindows" as they are` (K14 E2, Test
+  `A_kept_section_named_like_none_gets_no_line("toolWindows")`: Abstand zu `toolWindowTheme` 5 > `MisspeltDistance` 2;
+  heute am v0.9.0-Download gemessen). Satz deshalb: „v0.9.0 keeps it untouched, with one line in its log and no notice,
+  and opens them as before“, nicht der vorgeschlagene. Martin bestätigt oder verwirft an Halt 3.
+- **K2** Terminal-Zeile: F1 am Terminal war **nicht** im Gate (K15 Gate 2: am Terminal nur F). Neuer Smoke-Schritt
+  in Stufe 3, bevor der Satz steht: am Frachtaufzug-Terminal F1 drücken: öffnet sich das mobiGlas, schaltet VR-Edit,
+  ist das Overlay klickbar? Der Satz folgt dem Ergebnis.
+- **K3** ESC-Satz („Esc closes the mobiGlas too, and ends VR edit with it“) und Wiki „Cyan frame while you fly“ unter
+  Vorbehalt bis zum Smoke (H5); fällt er durch, wird die Zeile gestrichen, nicht der Code geändert.
+- **Blocker:** B20 vor dem Tag (Martin): Fix `fix/b20-mtree-lf` ab `main`, Wächter gegen `\r` unabhängig von der
+  tar-Version, Lehre in TASKS.md; publish.ps1 ist Build, nicht App, E2 bleibt.
+
 **Vollständigkeit `git log --no-merges v0.9.0..main` (11 Commits) → Abschnitt der Notes:**
 
 | Commits | Inhalt | In den Notes |
