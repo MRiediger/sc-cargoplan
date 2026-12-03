@@ -403,6 +403,28 @@ Regeln aus Fehlern, die durchgerutscht sind. Gelten für jeden Task.
   App macht (Profil, `auto_focus`-Recenter, pausierter Renderer beim Trennen), zeigte sich erst in den Gates T14.3b
   und T14.5; geklärt erst in S14.7 aus VRto3Ds Quelle und Log. Im Spike gehören dazu die Logs jeder Komponente
   (`vrto3d.txt`, `vrserver.txt`) bei Connect, Trennen und Beenden.
+- **Textdateien für fremde Werkzeuge mit explizitem Zeilenende schreiben, nie mit dem Plattform-Default.** Anlass B20:
+  `publish.ps1` schrieb die mtree-Liste für bsdtar mit `WriteAllLines` (CRLF unter Windows); libarchive 3.8.1 aus dem
+  Windows-Update vom 03.12.2026 lehnt das ab und packte einen leeren Tarball, ältere Versionen schluckten es still. Dazu
+  ein Wächter, der unabhängig von der Werkzeugversion anschlägt, sonst bleibt der Fehler auf ungepatchten Runnern
+  unsichtbar.
+
+## Bugfix B20 – mtree-Liste mit LF (03.12.2026, Branch `fix/b20-mtree-lf` ab `main`)
+
+### [ ] B20 Linux-Tarball scheitert mit libarchive 3.8.1
+
+**Warum:** Der lokale Pack für v0.9.1 brach ab: `tar.exe: Error reading archive …\cli.mtree: Can't parse line 2`,
+Tarball 29 B. Seit den Windows-Updates vom 03.12.2026 ist `tar.exe` bsdtar / libarchive 3.8.1 und lehnt CRLF in der
+mtree-Liste ab; `publish.ps1` schrieb sie mit `WriteAllLines`. Die CI-Runner packen noch, ein gepatchter Runner
+würde den Tag-Lauf mit leerem Tarball beenden (Befund Release v0.9.1, Stufe 2). Blocker vor dem Tag (Martin).
+- Liste mit LF schreiben; danach Wächter: enthält die Datei ein `\r`, bricht `publish.ps1` mit Meldung ab (Auflage
+  Martin: schlägt auf jeder tar-Version an).
+- A2-Sweep über `build/`, `tools/`, Workflows: nur diese Stelle nutzt das Plattform-Zeilenende; `.sha256` und
+  `.ship-data/current` schreiben schon `` `n ``, `>> $env:GITHUB_ENV` liest GitHub selbst.
+
+**Akzeptanz:** lokaler Pack mit „Tarball check … passed“ (vorher rot), Gegenprobe des Wächters (CRLF wirft, LF still),
+CI grün auf `ubuntu-latest`, `windows-latest` und „Linux CLI from the release tarball“, der lokale Tarball startet unter
+WSL ohne `chmod`; Merge `--no-ff` nach `main` nach Martins Abnahme.
 
 ---
 

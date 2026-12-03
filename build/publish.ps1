@@ -192,7 +192,13 @@ foreach ($item in Get-ChildItem $linuxFull -Recurse -Force | Sort-Object FullNam
     }
 }
 $mtreeFile = Join-Path $linuxRoot 'cli.mtree'
-[System.IO.File]::WriteAllLines($mtreeFile, $mtree)
+# LF, never the platform's CRLF (B20): bsdtar with libarchive 3.8.1 (Windows update of 3 Dec 2026) refuses a CR in the
+# list ("Can't parse line 2") and packs nothing; older ones swallow it. The guard fails on every tar version alike, so a
+# CRLF can't hide on a runner that isn't patched yet.
+[System.IO.File]::WriteAllText($mtreeFile, ($mtree -join "`n") + "`n")
+if ([System.IO.File]::ReadAllText($mtreeFile).Contains("`r")) {
+    throw "The mtree list $mtreeFile has a CR; bsdtar from libarchive 3.8 on refuses it. Write it with LF only."
+}
 
 # Windows' own bsdtar: Git's GNU tar may come first on the PATH of a runner, and it reads no mtree.
 $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
