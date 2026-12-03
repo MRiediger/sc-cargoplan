@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Windows.Threading;
+using CargoPlan.App.Diagnostics;
 using CargoPlan.App.ViewModels;
 using CargoPlan.App.Win32;
 
@@ -17,15 +18,18 @@ public sealed class CursorStateMonitor
     public static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(150);
 
     private readonly OverlayViewModel _viewModel;
+    private readonly LockLog? _log;
     private readonly DispatcherTimer _timer = new() { Interval = Interval };
 
     // GetForegroundWindow is cheap, resolving the process name is not: only on a window change.
     private nint _lastWindow;
     private string? _lastProcessName;
 
-    public CursorStateMonitor(OverlayViewModel viewModel)
+    /// <param name="log">Set by <c>--log-lock</c> (K15 step 0): every change of the readings goes to cargoplan.log.</param>
+    public CursorStateMonitor(OverlayViewModel viewModel, LockLog? log = null)
     {
         _viewModel = viewModel;
+        _log = log;
         _timer.Tick += OnTick;
     }
 
@@ -42,8 +46,16 @@ public sealed class CursorStateMonitor
             _lastProcessName = ProcessNameOf(window);
         }
 
+        // Read once for the decision and the log. Denied (secure desktop) counts as showing: no auto-lock there.
+        var cursor = NativeMethods.ReadCursor();
+
         // Unchanged values raise no PropertyChanged, so setting it every tick is free.
-        _viewModel.IsAutoLocked = AutoLockRule.ShouldLock(_lastProcessName, NativeMethods.IsCursorShowing());
+        _viewModel.IsAutoLocked = AutoLockRule.ShouldLock(_lastProcessName, cursor?.IsShowing ?? true);
+
+        if (_log?.Next(new LockSample(_lastProcessName, cursor?.Flags, cursor?.Handle ?? 0, _viewModel.IsAutoLocked)) is { } line)
+        {
+            AppLog.Write("Lock", line);
+        }
     }
 
     /// <summary>

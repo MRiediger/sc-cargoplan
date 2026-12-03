@@ -237,6 +237,16 @@ public class StartOptionsTests
         StartOptions.Parse([]).LogInput.Should().BeFalse();
     }
 
+    // K15 step 0: foreground process, cursor flags and handle and the auto-lock in cargoplan.log, for the VR measurement.
+    [Theory]
+    [InlineData("--log-lock")]
+    [InlineData("--Log-Lock")]
+    public void Log_lock_writes_the_lock_state(string arg)
+    {
+        StartOptions.Parse([arg]).Should().Be(new StartOptions(false, null, null, LogLock: true));
+        StartOptions.Parse([]).LogLock.Should().BeFalse();
+    }
+
     // T14.3b: vr.enabled and the VR hotkeys replace the developer's switch of T14.1; it is ignored like any unknown one.
     [Fact]
     public void Vr_dev_is_gone_and_ignored()

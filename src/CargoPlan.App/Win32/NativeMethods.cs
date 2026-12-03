@@ -111,19 +111,28 @@ internal static partial class NativeMethods
         return GetWindowThreadProcessId(hwnd, out var processId) == 0 ? null : (int)processId;
     }
 
+    /// <summary>GetCursorInfo's flags as they are and its cursor handle (0 = no cursor).</summary>
+    public readonly record struct CursorState(uint Flags, nint Handle)
+    {
+        /// <summary>
+        /// Whether the system draws the cursor. Star Citizen hides it with ShowCursor in flight and first person
+        /// (flags = 0, spike in D11 addendum T3.3).
+        /// </summary>
+        public bool IsShowing => (Flags & CURSOR_SHOWING) != 0;
+    }
+
     /// <summary>
-    /// Whether the system draws the cursor. Star Citizen hides it with ShowCursor in flight and first person
-    /// (flags = 0, spike in D11 addendum T3.3).
-    /// The secure desktop (Win+L, UAC, Ctrl+Alt+Del) denies access; the game gets no input there,
-    /// so that counts as showing: no auto-lock. Any other failure is a bug (e.g. wrong cbSize) and throws.
+    /// The cursor's state now. The secure desktop (Win+L, UAC, Ctrl+Alt+Del) denies access: null, and the caller counts
+    /// that as showing, because the game gets no input there (no auto-lock). Any other failure is a bug (e.g. wrong
+    /// cbSize) and throws.
     /// </summary>
     /// <exception cref="Win32Exception">The call failed for another reason than the secure desktop.</exception>
-    public static bool IsCursorShowing()
+    public static CursorState? ReadCursor()
     {
         CURSORINFO info = new() { cbSize = (uint)Marshal.SizeOf<CURSORINFO>() };
         if (GetCursorInfo(ref info))
         {
-            return (info.flags & CURSOR_SHOWING) != 0;
+            return new CursorState(info.flags, info.hCursor);
         }
 
         var error = Marshal.GetLastPInvokeError();
@@ -132,7 +141,7 @@ internal static partial class NativeMethods
             throw new Win32Exception(error);
         }
 
-        return true;
+        return null;
     }
 
     /// <summary>

@@ -1052,7 +1052,13 @@ public partial class App : Application
         }
 #endif
 
-        _cursorMonitor = new CursorStateMonitor(viewModel);
+        // K15 step 0: the readings behind the auto-lock, for the measurement in VR; reads only.
+        if (options.LogLock)
+        {
+            AppLog.Write("Lock", $"logging the lock state ({StartOptions.LogLockSwitch})");
+        }
+
+        _cursorMonitor = new CursorStateMonitor(viewModel, options.LogLock ? new LockLog() : null);
         _cursorMonitor.Start();
     }
 

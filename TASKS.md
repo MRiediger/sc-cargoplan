@@ -154,6 +154,34 @@ das Overlay zuverlässig (zählen); reicht das WPF-Cursor-Element bei 100 ms WGC
 
 Branch `feat/k15-vr-edit` ab `main` nach dem K14-Merge.
 
+**Plan Schritt 0 (03.12.2026, Branch `feat/k15-vr-edit` ab `2da4dd0`, Freigabe mit E1, E2):**
+
+1. `NativeMethods.ReadCursor()` liefert `CursorState(Flags, Handle)`, `null` auf dem gesicherten Desktop; der Monitor liest
+   einmal je Tick für Entscheidung und Log, `null` zählt wie bisher als sichtbar (kein Auto-Lock). `IsCursorShowing`
+   entfällt (einziger Aufrufer war der Monitor). **Präzisierung in der Planphase, ratifiziert durch Freigabe:** `flags`
+   roh in Hex statt nur `CURSOR_SHOWING` (`CURSOR_SUPPRESSED = 0x2` seit Windows 8).
+2. `Diagnostics/LockLog` (rein): `Next(LockSample)` gibt eine Zeile nur bei Änderung von Prozess, `flags`, `hCursor` oder
+   Auto-Lock; Format `process=StarCitizen flags=0x0 hCursor=0x0 autoLock=on`, gesicherter Desktop `flags=denied hCursor=-`.
+3. `--log-lock` in `StartOptions`, Startzeile im Log, Monitor mit `LockLog` nur mit dem Schalter.
+- **E1:** `hCursor` als Handle in Hex, nicht nur ≠ 0: unterscheidet den Cursor des Spiels von Systemcursorn, wo `flags`
+  gleich aussehen.
+- **E2:** Martins Messung läuft **ohne `--data-dir`** gegen die echte settings.json: der Dev-Build (0.0.0-dev) startet
+  bewusst mit `vr.enabled`, Platzierung und VR-Hotkeys aus dem Profil. Nur der eigene Vorab-Lauf läuft im Scratch.
+
+**Stand Schritt 0 (03.12.2026):** Rot: CS0246 (`LockSample` fehlt). Grün: 88/88 (`LockLogTests`, `StartOptionsTests`,
+`AutoLockRule` unverändert). Vorab-Lauf im Scratch (`--log-lock --data-dir`): Startzeile, `process=Code flags=0x1
+hCursor=0x10007`, `process=Notepad flags=0x1 hCursor=0x10005`; ein Cursor-Wechsel ohne Prozesswechsel gibt ebenfalls
+eine Zeile.
+
+**Protokoll Martin (offen):**
+```powershell
+dotnet run --project src/CargoPlan.App -c Release -- --log-lock
+```
+In VR, je einmal: Flug → F1 mobiGlas auf → zu → ESC auf → zu → Terminal benutzen → weg. Dann dasselbe am Desktop.
+Danach die `Lock:`-Zeilen aus `%LocalAppData%\SC-CargoPlan\cargoplan.log` mit der Uhrzeit je Schritt. Befund als
+Tabelle (Zustand · Vordergrund · flags · hCursor · autoLock) hier und im D11-Addendum, rohe Zeilen auf
+`spike/k15-lock-log` (nie gemergt).
+
 ### [ ] Release v0.9.1
 
 Muster [release-v0.9.0.md](docs/tasks-archive/release-v0.9.0.md), Branch `release/v0.9.1`: Textabgleich (README, Wiki
