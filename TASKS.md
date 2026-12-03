@@ -176,6 +176,36 @@ Full 104 849 162 B; Layout-Check passed; Tarball-Check passed (328 Dateien, 66 6
 | `bb73a12`, `453fde5`, `fc53928` | K15: `editVr`, Versetzen + Rahmen, ESC (D132) | New: VR edit; Files; Known issues |
 | `84cb1ab`, `7075ff3` | K15: Gate 3, Abnahme | nein |
 
+**Stufe 3 (CC, 03.12.2026):** Draft-PR #39 nur für CI (Run 47162497343 success, alle drei Jobs); DoD im sauberen
+Worktree `..\sc-cargoplan-rel091` auf `fb57761`: Build `0 Warnung(en)`, `dotnet format --verify-no-changes` Exit 0,
+Tests 5609/5609 (Import 430, Ocr 34, App 2602, Core 2543). Merge `--no-ff` nach `main` (`8813121`), Pack auf dem Merge
+grün (Delta 709 731 B, ZIP 104 805 220 B). Martin hat `main` gepusht und `v0.9.1` getaggt; PR #39 steht auf „merged“.
+
+**Release-Prüfung (CC, 03.12.2026)**, alle Assets frisch in einen leeren Ordner geladen:
+
+| Prüfung | Soll | Ist |
+|---|---|---|
+| CI auf `main` (Merge-Push) | grün | Run 47166407987 success |
+| Workflow „Release“ | grün | Run 47167945879 success auf `8813121` |
+| Tag | auf dem Merge | `v0.9.1` annotiert („v0.9.1 - VR edit“), zeigt auf `8813121` = `origin/main` |
+| Release | Latest, kein Pre-Release, kein Draft | `isPrerelease false`, `isDraft false`, `releases/latest` = `v0.9.1`, 17:59:54 UTC |
+| Body | = `docs/release-notes/v0.9.1.md` | zeichengleich nach CRLF→LF (8 071 Zeichen) |
+| Assets | 7 | ZIP 104 805 136, `.sha256` 98, Full 104 849 147, Delta 704 711, Feed 734, Tarball 66 680 724, `.sha256` 107 |
+| SHA256 ZIP / Tarball | = `.sha256` | beide gleich |
+| `releases.win.json` | 0.9.1 voll + Delta, Size/SHA1/SHA256 = Asset | alle gleich; dazu `Full 0.9.0` 104 838 417 = Asset von v0.9.0 |
+| `check-portable.ps1` gegen den Download | passed | `passed (394 files in current\, 110 ship files of ships-2026.11.2, 5 PDBs, version 0.9.1)` |
+| `check-cli-tarball.ps1` gegen den Download | passed | `passed (328 files in SC-CargoPlan-Cli/, 110 ship files of ships-2026.11.2, CargoPlan.Cli executable, version 0.9.1)`; der Tarball der CI ist mit B20 gebaut |
+| ZIP-Wurzel | `SC-CargoPlan.exe`, `Update.exe`, `.portable`, `current\` | genau diese |
+| Runtime (B7) | = lokales Pack | 10.0.15 (App und Cli), `coreclr.dll` 10.0.1526.53008 beide |
+| Cli-Version | `0.9.1+8813121…` | `0.9.1+88131216f7970d7285f86a86434ef6c51e4d9592`; `ships --version` mit leerem Datenordner `ships-2026.11.2 (baseline)` |
+| OpenVR im ZIP | byte-gleich mit v0.9.0 | `openvr_api.dll` SHA256 `BAB8AC6E…` = v0.9.0; `openvr\LICENSE.txt`, `Microsoft.Windows.SDK.NET.dll`, `WinRT.Runtime.dll` da |
+| Erster Frame gegen v0.9.0 | unverändert, keiner über 1 s | abwechselnd, je leerer `--data-dir`, aus den Downloads, 5 Paare: v0.9.0 768/751/743/744/742 → **744 ms**, v0.9.1 914/742/751/734/740 → **742 ms**; kein Lauf über 1 s (Backlog-Auslöser nicht erreicht) |
+| Größe | ≈ v0.9.0, Delta ≈ 0,7 MB | ZIP +10 730 B gegen v0.9.0; Delta 0,70 MB (Notes „≈ 0.7 MB“, „about 100 MB“ stimmen) |
+| Wiki | live nach Push | `master` `0b3b82d` lokal (`--no-ff` aus `v0.9.1`), Link-Check 189 interne Links, 0 kaputt; Push Martin |
+
+**Offen für Halt 3 (Martin):** Gates Auto-Update v0.9.0 → v0.9.1 auf `cargotest`, VR-Smoke ESC im Flug (H5, K3) und
+F1 am Frachtaufzug-Terminal (K2); K1-Gegenbefund (keine Notice bei `toolWindows`) bestätigen oder verwerfen.
+
 ---
 
 ## Lehren
