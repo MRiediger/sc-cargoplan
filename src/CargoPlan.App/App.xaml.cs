@@ -38,7 +38,7 @@ public partial class App : Application
     private CursorStateMonitor? _cursorMonitor;
 
     // Kept so the composition root visibly owns it; the window's events would keep it alive anyway.
-    private OverlayBoundsSaver? _boundsSaver;
+    private WindowBoundsSaver? _boundsSaver;
 
     // Same here: the overlay's events keep it alive, the field shows who owns it.
     private HotkeyService? _hotkeys;
@@ -526,7 +526,7 @@ public partial class App : Application
             _activeShipData is { } active ? HoloSource.UnavailableText(active) : null);
         if (settings.Overlay is { } saved)
         {
-            RestoreBounds(overlay, saved);
+            WindowBoundsRestore.Apply(overlay, saved);
         }
 
         if (options.LogInput)
@@ -536,7 +536,7 @@ public partial class App : Application
         }
 
         // The saver's Closed handler goes first and hands over pending bounds; Flush then writes a pending look change.
-        _boundsSaver = new OverlayBoundsSaver(overlay, session);
+        _boundsSaver = new WindowBoundsSaver(overlay, session.ChangeBounds);
         overlay.Closed += (_, _) => session.Flush();
         return new OverlayParts(ship, viewModel, session, overlay, scanner, scan);
     }
@@ -1117,19 +1117,4 @@ public partial class App : Application
             hotkeys.Resume);
     }
 
-    /// <summary>Saved bounds may lie on an unplugged monitor: clamped into today's virtual desktop.</summary>
-    private static void RestoreBounds(Window window, WindowBounds saved)
-    {
-        Rect screen = new(
-            SystemParameters.VirtualScreenLeft,
-            SystemParameters.VirtualScreenTop,
-            SystemParameters.VirtualScreenWidth,
-            SystemParameters.VirtualScreenHeight);
-
-        var bounds = WindowBoundsRestore.Clamp(saved.ToRect(), screen, new Size(window.MinWidth, window.MinHeight));
-        window.Left = bounds.Left;
-        window.Top = bounds.Top;
-        window.Width = bounds.Width;
-        window.Height = bounds.Height;
-    }
 }

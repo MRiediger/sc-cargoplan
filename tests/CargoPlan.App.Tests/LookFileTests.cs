@@ -48,6 +48,8 @@ public class LookFileTests
             ShipView = new ShipViewSettings(120, new Dictionary<string, ShipCamera> { ["hull_a"] = new(10, 20) }),
             Hotkeys = new HotkeySettings(ToggleLock: "Ctrl+Alt+L"),
             DownloadShipHolograms = false,
+            Overlay = new WindowBounds(1, 2, 300, 400),
+            ToolWindows = new ToolWindowBounds(new WindowBounds(5, 6, 400, 640), new WindowBounds(7, 8, 660, 420)), // K14
         };
 
         Look.Of(settings).Should().Be(Custom);

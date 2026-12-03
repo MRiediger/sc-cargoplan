@@ -4,23 +4,27 @@ using System.Windows.Threading;
 namespace CargoPlan.App.Settings;
 
 /// <summary>
-/// Saves the overlay's bounds whenever they change, debounced, not only on exit: a Star Citizen crash often
-/// takes the whole PC down, and the position would be lost every time (D13). Writes through the
-/// <see cref="SettingsSession"/>, which holds the rest of the settings (D34).
+/// Saves a window's bounds whenever they change, debounced, not only on exit: a Star Citizen crash often
+/// takes the whole PC down, and the position would be lost every time (D13). The overlay's go to
+/// <see cref="SettingsSession.ChangeBounds"/>, the tool windows' to their own method (K14); the session holds the rest of
+/// the settings (D34). One saver per window: a tool window gets a new one each time it opens.
 /// </summary>
-public sealed class OverlayBoundsSaver
+public sealed class WindowBoundsSaver
 {
     /// <summary>Saves once the window has rested this long; while dragging or resizing, events keep restarting it.</summary>
     public static readonly TimeSpan Debounce = TimeSpan.FromMilliseconds(500);
 
     private readonly Window _window;
-    private readonly SettingsSession _session;
-    private readonly DispatcherTimer _timer = new() { Interval = Debounce };
+    private readonly Action<WindowBounds> _save;
+    private readonly DispatcherTimer _timer;
 
-    public OverlayBoundsSaver(Window window, SettingsSession session)
+    /// <param name="save">Gets the bounds after the rest; it compares with what it holds, unchanged bounds write nothing.</param>
+    /// <param name="debounce">null = <see cref="Debounce"/>; tests pass their own, so they need no wall clock.</param>
+    public WindowBoundsSaver(Window window, Action<WindowBounds> save, TimeSpan? debounce = null)
     {
         _window = window;
-        _session = session;
+        _save = save;
+        _timer = new() { Interval = debounce ?? Debounce };
         _timer.Tick += OnTick;
 
         // Listens only from the first render on: positioning and first layout at startup are no change by the
@@ -72,8 +76,7 @@ public sealed class OverlayBoundsSaver
             return;
         }
 
-        // Unchanged bounds write nothing; the session compares with what it holds.
-        _session.ChangeBounds(Current());
+        _save(Current());
     }
 
     // ActualWidth/Height instead of Width/Height: the rendered size, as the lock window uses it too.

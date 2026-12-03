@@ -62,6 +62,10 @@ namespace CargoPlan.App.Settings;
 /// The VR mode (T14.3a, D131). Missing or null stays null and is <b>not written</b>, so a file the player never set VR in
 /// still opens in v0.8.0 (approval T14.3a, point 1); readers take <see cref="EffectiveVr"/>.
 /// </param>
+/// <param name="ToolWindows">
+/// Where the settings window and the editor stood last (K14). Missing or null stays null and is <b>not written</b>, like
+/// <paramref name="Vr"/>: v0.9.0 keeps an unknown object, but an unknown null costs it the file.
+/// </param>
 public sealed record AppSettings(
     int SchemaVersion,
     WindowBounds? Overlay = null,
@@ -80,7 +84,8 @@ public sealed record AppSettings(
     UpdateSettings? Updates = null,
     UpdateSettings? ShipData = null,
     RoutesSettings? Routes = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] VrSettings? Vr = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] VrSettings? Vr = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ToolWindowBounds? ToolWindows = null)
 {
     public static AppSettings Default { get; } = new(SettingsStore.SupportedSchemaVersion);
 

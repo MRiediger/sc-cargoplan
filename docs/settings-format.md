@@ -1,8 +1,8 @@
 # Settings file format
 
 `%LocalAppData%\SC-CargoPlan\settings.json` holds the overlay's position and size, your hotkeys, where
-the legend stands, the overlay's look, the tool windows' theme, your ship, the ships you chose last and the ship view as you left it on each. Position and size
-are saved whenever you move the overlay; the settings window (the gear in the header) sets and saves the look,
+the legend stands, the overlay's look, the tool windows' theme and where they stood, your ship, the ships you chose last and the ship view as you left it on each. Position and size
+are saved whenever you move the overlay or a tool window; the settings window (the gear in the header) sets and saves the look,
 the legend layout, the ship view (outline or hologram, its opacity and colours, hologram downloads, how far it zooms), the tool window theme and the hotkeys, and loads or saves a look as a [look file](#look-files); the ship name in the overlay header sets the ship and the recent ships. You can still edit the file by hand: close the overlay, edit the file, start
 the overlay again.
 
@@ -273,6 +273,34 @@ It doesn't change the overlay: that is `appearance`. It sits at the top level, n
 
 Lower case only. Missing or `null` means `"system"`. File dialogs and message boxes keep the Windows look.
 
+## Tool windows
+
+`toolWindows` holds where the settings window and the mission editor stood last, and their size (K14). Each is saved
+half a second after you stop moving or resizing it, and when you close it; a minimized or maximized window isn't saved.
+
+```json
+"toolWindows": {
+  "settings": { "left": 1500, "top": 40, "width": 420, "height": 700 },
+  "editor": { "left": -1700, "top": 300, "width": 760, "height": 480 }
+}
+```
+
+| Key | What | Default |
+|---|---|---|
+| `toolWindows.settings` | The settings window, in the same units as `overlay`. | missing: opens next to the overlay |
+| `toolWindows.editor` | The mission editor, likewise. | missing: opens centred on the overlay |
+
+**Always on screen.** When a window opens, its saved place is checked against the monitors you have now: a place on a
+monitor that is switched off or unplugged, or outside a lower resolution, moves to the nearest edge of the desktop, and a
+size below the window's minimum grows to it. A saved place is fixed: it doesn't follow the overlay when you move the
+overlay.
+
+The overlay writes `toolWindows` only once you moved a tool window, and only the window you moved; missing or `null`
+means both open as before. It isn't part of a [look file](#look-files). `toolWindows` isn't in the example above on
+purpose. **Going back:** v0.9.0 keeps the section as it is (one line in `cargoplan.log`, no notice) and opens the windows
+as before; v0.8.0 and older can't read a file with `toolWindows`, start with the default settings and say so, like
+for `routes` under [Routes](#routes): once that version has saved, your file is `settings.json.bak`.
+
 ## Ship
 
 `ship` is the id of the ship you haul with, the name of its file in the ship data's `ships\` without `.json` (`"c2_hercules"`).
@@ -455,7 +483,7 @@ away if you want to keep it longer.
 |---|---|---|
 | 1 | versions before the look became a setting | `overlay`, `hotkeys` |
 | 2 | v0.1.0 to v0.3.1 | plus `appearance`, `legend`, `toolWindowTheme`, `contractTracker`, `hotkeys.syncContractTracker`, `hotkeys.replan`, `hotkeys.discardPlan`, `hotkeys.undo`, `hotkeys.redo`, `hotkeys.resetView`, `ship`, `recentShips`, `shipOutline`, `downloadShipHolograms`, `holoOpacity`, `holoHullColor`, `holoEdgeColor`, `shipView` and the newer `appearance` values, each optional within version 2 |
-| 3 | v0.4.0 and later | without `contractTracker`, `hotkeys.syncContractTracker` and a camera's `pxPerCell`, `panX`, `panY`; plus `hotkeys.scanContracts` (optional); from v0.5.0 plus `updates`, from v0.6.0 plus `shipData`, from v0.8.0 plus `routes`, from v0.9.0 plus `vr` and `routes.showPlanTab` (all optional, no new version, D105 addenda, D120); from v0.9.0 unknown sections are kept |
+| 3 | v0.4.0 and later | without `contractTracker`, `hotkeys.syncContractTracker` and a camera's `pxPerCell`, `panX`, `panY`; plus `hotkeys.scanContracts` (optional); from v0.5.0 plus `updates`, from v0.6.0 plus `shipData`, from v0.8.0 plus `routes`, from v0.9.0 plus `vr` and `routes.showPlanTab`, from v0.9.1 plus `toolWindows` (all optional, no new version, D105 addenda, D120, D34 addendum K14); from v0.9.0 unknown sections are kept |
 
 ### Older files
 

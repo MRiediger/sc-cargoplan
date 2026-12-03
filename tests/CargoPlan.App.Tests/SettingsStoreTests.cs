@@ -1453,4 +1453,63 @@ public sealed class SettingsStoreTests : IDisposable
         hotkeys["placeVr"]!.GetValue<string>().Should().Be("Num0");
         hotkeys.ContainsKey("recenterVr").Should().BeFalse();
     }
+
+    // toolWindows (K14): optional, written only once a tool window was moved.
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void Tool_window_bounds_survive_write_read_write(bool settingsWindow, bool editor)
+    {
+        // Every state the tool windows reach (lesson B18): none moved, one of them, both.
+        WindowBounds? settingsBounds = settingsWindow ? new(1500, 40, 420, 700) : null;
+        WindowBounds? editorBounds = editor ? new(-1700, 300, 760, 480) : null;
+        var settings = AppSettings.Default with
+        {
+            ToolWindows = settingsWindow || editor ? new ToolWindowBounds(settingsBounds, editorBounds) : null,
+        };
+
+        SettingsStore.Save(SettingsPath, settings);
+        var first = File.ReadAllText(SettingsPath);
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+        SettingsStore.Save(SettingsPath, loaded);
+
+        problem.Should().BeNull();
+        loaded.Should().Be(settings);
+        File.ReadAllText(SettingsPath).Should().Be(first);
+        SavedFile().ContainsKey("toolWindows").Should().Be(settingsWindow || editor);
+        if (SavedFile()["toolWindows"] is JsonObject written)
+        {
+            written.ContainsKey("settings").Should().Be(settingsWindow);
+            written.ContainsKey("editor").Should().Be(editor);
+        }
+    }
+
+    [Theory]
+    [InlineData("""{ "schemaVersion": 3 }""")]
+    [InlineData("""{ "schemaVersion": 3, "toolWindows": null }""")]
+    public void File_without_tool_windows_reads_none_and_writes_none(string content)
+    {
+        WriteFile(content);
+
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+        SettingsStore.Save(SettingsPath, loaded);
+
+        problem.Should().BeNull();
+        loaded.ToolWindows.Should().BeNull();
+        SavedFile().ContainsKey("toolWindows").Should().BeFalse("v0.9.0 keeps an unknown object but not an unknown null");
+    }
+
+    [Fact]
+    public void Empty_tool_windows_read_as_no_bounds()
+    {
+        WriteFile("""{ "schemaVersion": 3, "toolWindows": { "editor": null } }""");
+
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+
+        problem.Should().BeNull();
+        loaded.ToolWindows.Should().Be(new ToolWindowBounds());
+    }
 }

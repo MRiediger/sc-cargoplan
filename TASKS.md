@@ -58,6 +58,111 @@ Abgeschlossene Phasen, Releases und Sessions, wortgleich verschoben (K11). Zeitr
 
 ---
 
+## Backlog III – v0.9.1 (03.12.2026)
+
+Drei Sessions in dieser Reihenfolge (Startprompt Martin, 03.12.2026): **K14 → K15 → Release v0.9.1**. Ein Task pro
+Session, A7-Stopp ab drei Dateien, Merge `--no-ff` erst nach Abnahme. settings.json bleibt Schema 3, alles Neue optional
+(D105-Muster); kein neuer Reiter. Nächste freie D-Nummer: **D132** (K15). Die Abschluss-Session archiviert den Abschnitt
+nach `docs/tasks-archive/backlog-iii.md` (K11).
+
+Festlegungen (Präzisierungen, ratifiziert durch den Startprompt): F1 bleibt der Einstieg (mobiGlas), kein CargoPlan-Hotkey
+auf F1; der Auto-Lock wird **nur** in VR und **nur** per Taste übergangen, am Desktop bleibt D11; keine Fokusübernahme
+(`SetForegroundWindow`), keine Controller-/Laserpointer-Eingabe; Clamp der Fensterlage auf den sichtbaren Desktop ist
+Pflicht (Luma als zweites Display); Entwurfs-Autosave bleibt im Backlog; Zahlen nur bei Core/Planer/Daten/Laufzeit, K14
+und K15 sind UI (Messung nur in K15 Schritt 0).
+
+### [x] K14 Settings- und Editor-Fenster merken ihre Lage (03.12.2026)
+
+**Warum:** `SettingsWindowPlacement.NextTo` sagte es selbst („Not saved … backlog“); Martin stellt das Settings-Fenster bei
+jedem Öffnen neu zurecht. Backlog-Zeile D19 (Editor-Position) wird damit zur Hälfte erledigt.
+- Optionaler Abschnitt `toolWindows: { settings: WindowBounds?, editor: WindowBounds? }`; fehlen beide = Verhalten v0.9.0.
+- A1, kein zweiter Saver: der Bounds-Saver des Overlays bekommt sein Ziel als Parameter, beide Werkzeugfenster hängen
+  denselben an (Debounce 500 ms, ab `ContentRendered`, nur `WindowState.Normal`); `SettingsSession` je Fenster eine
+  Schreibmethode, die bei unveränderten Werten nichts schreibt.
+- Beim Öffnen `WindowBoundsRestore.Clamp` gegen den virtuellen Bildschirm und `MinWidth/MinHeight` (Pflichtzeile).
+- Look-Datei (D77) ohne `toolWindows`; `docs/settings-format.md`; Backlog-Zeile D19 kürzen.
+
+**Tests (zuerst rot):** Rundweg schreiben → lesen → schreiben mit beiden Feldern, einem, keinem (Lehre B18); Clamp-Fall
+„rechts außerhalb“ landet am Rand; Saver schreibt nach Verschieben genau einmal.
+
+**Akzeptanz:** Settings-Fenster verschieben, schließen, öffnen → steht wo es war; dasselbe mit dem Editor;
+Monitor-Anordnung ändern (Luma ab) → Fenster erscheint sichtbar am Rand; frische settings.json ohne `toolWindows` → wie
+v0.9.0.
+
+**Plan (03.12.2026, Branch `feat/k14-tool-window-bounds` ab `4386f85`, Freigabe mit E1–E3):**
+
+1. `ToolWindowBounds(Settings?, Editor?)` als `AppSettings.ToolWindows`, oben und innen nur geschrieben, wenn gesetzt (wie
+   `vr`): v0.9.0 bewahrt ein unbekanntes Objekt, scheitert aber an einem unbekannten `null`.
+2. Saver mit Schreibfunktion statt Session; **Präzisierung in der Planphase, ratifiziert durch Freigabe:** umbenannt
+   `OverlayBoundsSaver` → `WindowBoundsSaver`, Debounce per Konstruktor (E1).
+3. `SettingsSession.ChangeSettingsWindowBounds` / `ChangeEditorBounds` schreiben sofort wie `ChangeBounds`.
+4. `WindowBoundsRestore.VirtualScreen()` und `Apply(Window, WindowBounds)` (aus `App.RestoreBounds` verschoben, setzt
+   `Manual` gegen das `CenterOwner` des Editors); `SettingsWindowPlacement.Place(saved, overlay, size, min, screen)`.
+5. `OverlayWindow.OnOpenSettings` / `OnOpenEditor`: gespeicherte Lage oder wie bisher, Saver je Öffnen.
+6. Doku: D34-Addendum K14 mit Gegenargument „absolut statt overlay-relativ“ (E3), D19-Verweis, settings-format.md
+   Abschnitt „Tool windows“ mit Downgrade-Satz (E2).
+
+- **E1:** Saver-Test ohne Wanduhr: Debounce 1 ms bzw. 1 h, pumpen bis zum Aufruf (Deckel 5 s), danach 100 ms weiter für
+  „genau ein“.
+- **E2:** Downgrade-Satz präzise. **Befund (Test gegen den Leser von v0.9.0, vor der Umsetzung):**
+  `A_kept_section_named_like_none_gets_no_line("toolWindows")` grün, also keine Notice, nur die Logzeile „kept unknown
+  section(s)“ (Abstand zu `toolWindowTheme` 5 > `MisspeltDistance` 2). Satz in settings-format.md danach: „v0.9.0
+  keeps the section as it is (one line in cargoplan.log, no notice)“.
+- **E3:** Gegenargument im D34-Addendum: die Lage ist absolut, das Settings-Fenster kann ein verschobenes Overlay
+  überdecken; gewollt.
+
+**Stand (03.12.2026):** Rot: 24 Compile-Fehler (CS0117/CS0246/CS1061) an genau den neuen Typen und Methoden. Grün: 284/284
+in den sechs betroffenen Klassen. Der Saver-Test fand eine Fixture-Lücke: ein `Window` ohne `Content` löst
+`ContentRendered` nie aus (Doku), das Testfenster bekommt einen `Border`. `Left` geht bei skaliertem Monitor über Pixel
+zurück (−6 999,85 statt −7 000), Assert mit 1 DIP Toleranz.
+
+**Abnahme (03.12.2026, Martin, Handprobe mit `--data-dir`):**
+- [x] Settings-Fenster verschieben, schließen, öffnen → steht wo es war (auch nach Neustart).
+- [x] Dasselbe mit dem Editor.
+- [x] Monitor-Anordnung geändert bzw. `left` außerhalb → Fenster sichtbar am Rand.
+- [x] Frische settings.json ohne `toolWindows` → wie v0.9.0, kein `toolWindows` in der Datei.
+- [x] Tests zuerst rot, dann grün; `dotnet build` 0 Warnungen, `dotnet test` 430 + 34 + 2536 + 2543 bestanden.
+
+### [ ] K15 VR-Edit: Overlay in VR ohne ESC bedienen
+
+**Warum:** In VR (OpenXR → SteamVR → VRto3D) bleibt das Overlay im mobiGlas gesperrt: SC hält dort den OS-Cursor
+versteckt, der Auto-Lock (D11) greift; im ESC-Menü ist es bedienbar. Am Desktop zeigen mobiGlas und ESC den Cursor
+(Befund Martin, 03.12.2026). F1 ist SCs mobiGlas, kein CargoPlan-Hotkey.
+
+**Schritt 0 – Messung vor jedem Code:** Dev-Schalter `--log-lock`: `CursorStateMonitor` schreibt bei jeder Änderung von
+Vordergrundprozess, `CURSOR_SHOWING`, `hCursor != 0` und `IsAutoLocked` eine Zeile nach cargoplan.log (Muster
+`--log-input`), nur Lesen. Martin in VR, je einmal: Flug → F1 mobiGlas auf → zu → ESC auf → zu → Terminal → weg; dann
+am Desktop. **Stopp mit Befund** (Tabelle wie D11-Addendum T3.3), dann Plan. Zeigt das VR-mobiGlas `flags 1` mit fremdem
+Prozessnamen, ist K15 ein Bugfix am Prozessvergleich und der Entwurf entfällt.
+
+**Entwurf, wenn der Befund die Lesart bestätigt (D132, Vorschlag):** Hotkey `editVr` (Default `null`, Doku empfiehlt eine
+Numpad-Taste), Toggle `IsVrEditing`; `IsLocked = IsManuallyLocked || (IsAutoLocked && !IsVrEditing)`. Nur bei verbundenem
+VR, sonst Notice „VR edit needs VR on“ ohne Wirkung. Eigener Cursor im Overlay (WGC nimmt einen versteckten Cursor nicht
+auf), Position aus `GetCursorPos`; Einschalten setzt den Cursor per `SetCursorPos` auf die Fenstermitte. Aus per Taste,
+VR-Trennung, `toggleVr` aus, Overlay ausblenden, App-Ende; nicht abhängig vom Cursor des Spiels. Kein
+`SetForegroundWindow`; Werkzeugfenster bleiben verborgen. Bekannte Grenze ins Gate: ein Klick erreicht SC per Raw-Input
+ebenfalls. Doku: D132, D11-Addendum, D97-Addendum, Settings „VR“, settings-format.md, Wiki „VR mode“ (F1 → `editVr` →
+bedienen → `editVr` → F1); A13: alle Schreiber von `NoticeSource.Vr` greppen.
+
+**Tests (zuerst rot):** `IsLocked`-Wahrheitstabelle Manual × Auto × VrEditing; VR-Edit geht mit der Trennung aus; Hotkey
+ohne Verbindung setzt nur die Notice; ex-Style-Test auf echtem HWND (vier Kombinationen aus T13.3a, mit VrEditing).
+
+**Gate in VR (Martin, Hull B am Aufzug):** mobiGlas auf → `editVr` → Cursor in der Brille → Ziel abhaken, Kiste ziehen,
+Reiter wechseln → `editVr` aus → mobiGlas zu; dreimal; einmal im Flug, einmal am Desktop ohne VR (nur Notice).
+Desktop-Verhalten gegen `main` unverändert. Offene Punkte: Schritt-0-Tabelle; erreicht ein Klick mit verstecktem Cursor
+das Overlay zuverlässig (zählen); reicht das WPF-Cursor-Element bei 100 ms WGC-Intervall (Martins Urteil).
+
+Branch `feat/k15-vr-edit` ab `main` nach dem K14-Merge.
+
+### [ ] Release v0.9.1
+
+Muster [release-v0.9.0.md](docs/tasks-archive/release-v0.9.0.md), Branch `release/v0.9.1`: Textabgleich (README, Wiki
+„VR mode“, „Settings“) → Release-Notes mit Freigabe durch Claude.ai (K14, K15, D132; Known issue Raw-Input-Klick, falls
+das Gate ihn zeigt) → Tag → ZIP nachmessen (`check-portable.ps1`, Delta zu v0.9.0 plausibel) → Auto-Update v0.9.0 →
+v0.9.1 auf `cargotest` → Wiki-Push. Archivierung K14/K15/Release nach `backlog-iii.md`.
+
+---
+
 ## Lehren
 
 Regeln aus Fehlern, die durchgerutscht sind. Gelten für jeden Task.
@@ -243,7 +348,7 @@ Kein Plan, sondern Reaktion: wird erst zum Task, wenn der Anlass eintritt.
   Alternative (b) nächste Kiste über alle Racks, Ablage behält „erstes Rack“. Auslöser: Hauler-Report oder Martin am Aufzug
   (Hull A von oben, Rack 1 leer). Wächter: `SceneHitTestTests.An_empty_rack_in_front_covers_the_cargo_behind_it` (T8.3, E1).
 - Orbit-Snap auf feste Winkel (z. B. 45°-Raster per Taste), falls freies Drehen schwer wiederholbar ist (D15).
-- Editor-Position in `settings.json`, Entwurfs-Autosave, Undo im Editor, falls der Zwei-Minuten-Durchlauf daran scheitert (D19). Undo-Teil → K2.
+- Entwurfs-Autosave, Undo im Editor, falls der Zwei-Minuten-Durchlauf daran scheitert (D19). Undo-Teil → K2; Editor-Position erledigt in K14 (`toolWindows.editor`).
 - Backdrop-Blur hinter dem Fenster (Spike: DWM vs. AllowsTransparency) (D28). Auslöser: Hauler-Report „Legende trotz Halo unlesbar“.
 - IBM-Palette (`648FFF 785EF0 DC267F FE6100 FFB000`) als vierte Stop-Palette, sobald eine IBM-eigene Quelle die Hex-Werte nennt; Orange liegt ΔE76 26 am Problemrot (unter der Schwelle 33,6), müsste also ohne Orange kommen (K4.2). Auslöser: Hauler fragt danach.
 - `appearance.crates.customStopColors` (Hex-Liste, aktiv bei `stopPalette = custom`), falls ein Hauler mit seltener Farbfehlsicht keine der drei Paletten lesen kann. Gegen: ungeprüfte Farben (D29), und eine Liste im Look-Record bricht die Gleichheit, an der K4.3 „Custom“ erkennt (K4.2).
@@ -274,7 +379,7 @@ Kein Plan, sondern Reaktion: wird erst zum Task, wenn der Anlass eintritt.
   ohne Schlusspunkt, „crates capped …“ klein; Weiß dreifach belegt (Rand „loaded“, Missionsrahmen, Okabe-Weiß). Auslöser:
   nach v0.1.0.
 - Auffangnetz je `DispatcherTimer` (Review F10): das D82-Netz (`GuardedAsync`, Pause nach 5 Fehlern) deckt nur den
-  Sync-Tick; `PlanSaver`, `OverlayBoundsSaver`, `CursorStateMonitor`, `HotkeyService`, `SettingsSession` laufen in
+  Sync-Tick; `PlanSaver`, `WindowBoundsSaver` (bis K14 `OverlayBoundsSaver`), `CursorStateMonitor`, `HotkeyService`, `SettingsSession` laufen in
   `DispatcherUnhandledException` (Log + Dialog, App endet). Bewusst so, die Ticks fangen selbst. Auslöser: ein Crash-Report
   aus einem dieser Ticks.
 - Virtual-Key-Codes an einem Ort (Review F16): `NativeMethods.cs` (Maustasten), `HotkeyPoller.cs` (Modifier),

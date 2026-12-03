@@ -23,4 +23,25 @@ public static class WindowBoundsRestore
 
         return new Rect(left, top, width, height);
     }
+
+    /// <summary>Today's virtual desktop in DIP: all monitors, as they are arranged now.</summary>
+    public static Rect VirtualScreen() => new(
+        SystemParameters.VirtualScreenLeft,
+        SystemParameters.VirtualScreenTop,
+        SystemParameters.VirtualScreenWidth,
+        SystemParameters.VirtualScreenHeight);
+
+    /// <summary>
+    /// Saved bounds onto a window before it shows, clamped into <see cref="VirtualScreen"/> and its MinWidth/MinHeight:
+    /// overlay at start, editor on open (K14). Manual, so a CenterOwner from XAML doesn't move it afterwards.
+    /// </summary>
+    public static void Apply(Window window, WindowBounds saved)
+    {
+        var bounds = Clamp(saved.ToRect(), VirtualScreen(), new Size(window.MinWidth, window.MinHeight));
+        window.WindowStartupLocation = WindowStartupLocation.Manual;
+        window.Left = bounds.Left;
+        window.Top = bounds.Top;
+        window.Width = bounds.Width;
+        window.Height = bounds.Height;
+    }
 }
