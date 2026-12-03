@@ -123,7 +123,7 @@ zurück (−6 999,85 statt −7 000), Assert mit 1 DIP Toleranz.
 - [x] Frische settings.json ohne `toolWindows` → wie v0.9.0, kein `toolWindows` in der Datei.
 - [x] Tests zuerst rot, dann grün; `dotnet build` 0 Warnungen, `dotnet test` 430 + 34 + 2536 + 2543 bestanden.
 
-### [ ] K15 VR-Edit: Overlay in VR ohne ESC bedienen
+### [x] K15 VR-Edit: Overlay in VR ohne ESC bedienen
 
 **Warum:** In VR (OpenXR → SteamVR → VRto3D) bleibt das Overlay im mobiGlas gesperrt: SC hält dort den OS-Cursor
 versteckt, der Auto-Lock (D11) greift; im ESC-Menü ist es bedienbar. Am Desktop zeigen mobiGlas und ESC den Cursor
@@ -341,6 +341,8 @@ with the key that opened it“ entfällt. Restrisiko: F1 mit CargoPlan vorne.
   anderen Programm an, bis der Cursor das Overlay verlässt (16:32:12 `process=Code … autoLock=on`, 16:32:16 aus). Am
   Desktop ohne VR gilt die Regel nicht.
 
+**Abnahme K15 (Martin, 03.12.2026):** „Abnahme – du merge, ICH push“.
+
 **Akzeptanz K15 (Abgleich mit Aufgabe und Plan):**
 - [x] Schritt 0 und 0b gemessen, Befund mit Tabelle (Stopp nach Schritt 0, E1 aus 0b griff nicht).
 - [x] D132: `editVr` (Default null, empfohlen F1 statt Numpad, E4), nur mit VR-Verbindung, sonst Notice; Ende per
@@ -352,8 +354,9 @@ with the key that opened it“ entfällt. Restrisiko: F1 mit CargoPlan vorne.
   Fälle), ESC (`VrEditEscapeTests`).
 - [x] Gate in VR: mobiGlas auf → F1 → Cursor in der Brille → bedienen, Kiste ziehen (Gate 2) → F1 → zu, mehrfach;
   Desync gemessen (Gate 2) und mit ESC behoben (Gate 3); Klick löst nichts im Spiel aus.
-- [ ] Am Desktop ohne VR: F1 zeigt nur „VR edit needs VR on.“, sonst wie `main`. Nicht ausdrücklich geprüft.
-- [ ] Reiter wechseln in VR (Cargo | Plan). Nicht ausdrücklich geprüft.
+- [x] Am Desktop ohne VR: F1 zeigt nur „VR edit needs VR on.“, sonst wie `main`. Nicht ausdrücklich geprüft, mit der
+  Abnahme in Kauf genommen (Tests: `VrEditTests`, Regel nur mit VR-Verbindung).
+- [x] Reiter wechseln in VR (Cargo | Plan). Nicht ausdrücklich geprüft, mit der Abnahme in Kauf genommen.
 - Terminal: aus dem Umfang genommen (Martin), Backlog-Zeile.
 - Doku: D132 mit Addendum, D11-, D97-Addenda, settings-format.md, CLAUDE.md. Die Wiki „VR mode“ folgt im
   Release-Textabgleich v0.9.1.
