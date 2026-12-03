@@ -330,12 +330,19 @@ public partial class OverlayWindow : Window
     /// <summary>
     /// Pencil and "Open editor": one editor at a time, a second click brings it to the front. Activate() because the
     /// editor has ShowActivated=False (D19); the click on the overlay gives this process the right to take the foreground.
+    /// Opens where it stood last, else centred on the overlay (K14).
     /// </summary>
     private void OnOpenEditor(object sender, RoutedEventArgs e)
     {
         if (_editor is null)
         {
             _editor = new MissionEditorWindow(new MissionEditorViewModel(_viewModel, _scanContract), _viewModel, _settings.ToolWindowTheme, this);
+            if (_settings.Current.ToolWindows?.Editor is { } saved)
+            {
+                WindowBoundsRestore.Apply(_editor, saved);
+            }
+
+            _ = new WindowBoundsSaver(_editor, _settings.ChangeEditorBounds);
             _editor.Closed += (_, _) => _editor = null;
             _editor.Show();
         }
@@ -344,8 +351,8 @@ public partial class OverlayWindow : Window
     }
 
     /// <summary>
-    /// Gear: one settings window at a time, a second click brings it to the front, like the editor. Opens next to the
-    /// overlay; the position is not saved (D34).
+    /// Gear: one settings window at a time, a second click brings it to the front, like the editor. Opens where it stood
+    /// last, else next to the overlay (D34 addendum K14).
     /// </summary>
     private void OnOpenSettings(object sender, RoutedEventArgs e)
     {
@@ -375,15 +382,17 @@ public partial class OverlayWindow : Window
                 _settings.ToolWindowTheme,
                 this);
 
-            Rect screen = new(
-                SystemParameters.VirtualScreenLeft,
-                SystemParameters.VirtualScreenTop,
-                SystemParameters.VirtualScreenWidth,
-                SystemParameters.VirtualScreenHeight);
-            var position = SettingsWindowPlacement.NextTo(
-                new Rect(Left, Top, ActualWidth, ActualHeight), new Size(_settingsWindow.Width, _settingsWindow.Height), screen);
-            _settingsWindow.Left = position.X;
-            _settingsWindow.Top = position.Y;
+            var bounds = SettingsWindowPlacement.Place(
+                current.ToolWindows?.Settings,
+                new Rect(Left, Top, ActualWidth, ActualHeight),
+                new Size(_settingsWindow.Width, _settingsWindow.Height),
+                new Size(_settingsWindow.MinWidth, _settingsWindow.MinHeight),
+                WindowBoundsRestore.VirtualScreen());
+            _settingsWindow.Left = bounds.Left;
+            _settingsWindow.Top = bounds.Top;
+            _settingsWindow.Width = bounds.Width;
+            _settingsWindow.Height = bounds.Height;
+            _ = new WindowBoundsSaver(_settingsWindow, _settings.ChangeSettingsWindowBounds);
 
             // A preset or import notice belongs to the open window (K4.3): it goes with it.
             _settingsWindow.Closed += (_, _) =>

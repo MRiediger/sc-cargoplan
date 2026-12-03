@@ -69,4 +69,18 @@ public class WindowBoundsRestoreTests
 
         WindowBoundsRestore.Clamp(saved, screen, MinSize).Should().Be(new Rect(-1920, 200, 520, 200));
     }
+
+    [Fact]
+    public void Apply_puts_saved_bounds_on_todays_virtual_screen_with_the_windows_minimum() => Sta.Run(() =>
+    {
+        // K14: the editor's path. Its XAML says CenterOwner; saved bounds must win over it.
+        Window window = new() { MinWidth = 480, MinHeight = 260, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+        var screen = WindowBoundsRestore.VirtualScreen();
+
+        WindowBoundsRestore.Apply(window, new WindowBounds(screen.Right + 5000, screen.Top, 100, 100));
+
+        new Rect(window.Left, window.Top, window.Width, window.Height)
+            .Should().Be(new Rect(screen.Right - 480, screen.Top, 480, 260));
+        window.WindowStartupLocation.Should().Be(WindowStartupLocation.Manual);
+    });
 }

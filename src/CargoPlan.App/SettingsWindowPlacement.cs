@@ -10,9 +10,17 @@ public static class SettingsWindowPlacement
     public const double Gap = 8;
 
     /// <summary>
+    /// Where it stood last (K14), brought on screen like the overlay's bounds; never moved yet, <see cref="NextTo"/> the
+    /// overlay at <paramref name="window"/>'s size.
+    /// </summary>
+    public static Rect Place(WindowBounds? saved, Rect overlay, Size window, Size minSize, Rect virtualScreen) =>
+        saved is null
+            ? new Rect(NextTo(overlay, window, virtualScreen), window)
+            : WindowBoundsRestore.Clamp(saved.ToRect(), virtualScreen, minSize);
+
+    /// <summary>
     /// Next to the overlay, top edges aligned, so the window covers neither the overlay nor, usually, the game in the
-    /// middle of the screen: right if it fits, else left, else pushed on screen. Not saved (the editor's position isn't
-    /// either, backlog).
+    /// middle of the screen: right if it fits, else left, else pushed on screen.
     /// </summary>
     public static Point NextTo(Rect overlay, Size window, Rect virtualScreen)
     {

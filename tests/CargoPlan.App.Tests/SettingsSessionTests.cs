@@ -202,6 +202,35 @@ public sealed class SettingsSessionTests : IDisposable
     }
 
     [Fact]
+    public void Tool_window_bounds_write_at_once_and_keep_each_other_and_the_overlay()
+    {
+        // K14: the saver has debounced already, like the overlay's.
+        WindowBounds settingsWindow = new(1500, 40, 420, 700);
+        WindowBounds editor = new(-1700, 300, 760, 480);
+        var session = Create(AppSettings.Default with { Overlay = Bounds });
+
+        session.ChangeSettingsWindowBounds(settingsWindow);
+        Saved().ToolWindows.Should().Be(new ToolWindowBounds(settingsWindow, null));
+
+        session.ChangeEditorBounds(editor);
+        Saved().ToolWindows.Should().Be(new ToolWindowBounds(settingsWindow, editor));
+        Saved().Overlay.Should().Be(Bounds);
+    }
+
+    [Fact]
+    public void Unchanged_tool_window_bounds_write_nothing()
+    {
+        WindowBounds settingsWindow = new(1500, 40, 420, 700);
+        WindowBounds editor = new(-1700, 300, 760, 480);
+        var session = Create(AppSettings.Default with { ToolWindows = new ToolWindowBounds(settingsWindow, editor) });
+
+        session.ChangeSettingsWindowBounds(settingsWindow);
+        session.ChangeEditorBounds(editor);
+
+        File.Exists(SettingsPath).Should().BeFalse();
+    }
+
+    [Fact]
     public void Flush_without_a_change_writes_nothing()
     {
         Create().Flush();

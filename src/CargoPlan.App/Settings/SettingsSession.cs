@@ -319,7 +319,7 @@ public sealed class SettingsSession
     }
 
     /// <summary>
-    /// From <see cref="OverlayBoundsSaver"/>, which has debounced already: saved at once, a pending look change with it.
+    /// From <see cref="WindowBoundsSaver"/>, which has debounced already: saved at once, a pending look change with it.
     /// </summary>
     public void ChangeBounds(WindowBounds bounds)
     {
@@ -329,6 +329,25 @@ public sealed class SettingsSession
         }
 
         Current = Current with { Overlay = bounds };
+        Save();
+    }
+
+    /// <summary>The settings window's <see cref="WindowBoundsSaver"/> (K14): like <see cref="ChangeBounds"/>.</summary>
+    public void ChangeSettingsWindowBounds(WindowBounds bounds) =>
+        ChangeToolWindows((Current.ToolWindows ?? new()) with { Settings = bounds });
+
+    /// <summary>The editor's <see cref="WindowBoundsSaver"/> (K14): like <see cref="ChangeBounds"/>.</summary>
+    public void ChangeEditorBounds(WindowBounds bounds) =>
+        ChangeToolWindows((Current.ToolWindows ?? new()) with { Editor = bounds });
+
+    private void ChangeToolWindows(ToolWindowBounds toolWindows)
+    {
+        if (toolWindows == Current.ToolWindows)
+        {
+            return;
+        }
+
+        Current = Current with { ToolWindows = toolWindows };
         Save();
     }
 
