@@ -328,6 +328,36 @@ durch Freigabe. `VrEditEscape` liest ESC wie einen Hotkey (Flanken des `HotkeyPo
 vorne und VR-Edit an, und ruft `EndVrEdit` (nur aus: kein Versetzen, keine Notice). Der Wiki-Satz „close the mobiGlas
 with the key that opened it“ entfällt. Restrisiko: F1 mit CargoPlan vorne.
 
+**Gate 3 (03.12.2026, ab 17:30 MEZ): bestanden (Martin: „alles erfolgreich“).** Log ab 16:31:32 UTC:
+- F1 → unlock → F1 → lock, zweimal (16:31:41/44, 16:31:47/49): `edit on`, `cursor to (2773,672)`, `flags=0x1
+  hCursor=0x10005 autoLock=on`, `edit off`.
+- F1 → unlock → ESC → lock → F1 → unlock: `Hotkey: Esc → VR edit off` um 16:31:59 und 16:32:06, das nächste F1 schaltet
+  wieder ein (16:32:03).
+- Blind aus dem Overlay heraus und wieder hinein: geht. Ein Klick im Overlay löst nichts im Spiel aus (Martin).
+- Nebenbefund: Beim Schließen des mobiGlas zeigt SC kurz seinen Cursor (`0x19D0DC7`, `0x49F0C1D`). Liegt der Cursor dabei
+  auf dem Overlay, bleibt der Auto-Lock an (16:31:44.9, 16:31:49.9): Die Regel „über dem Overlay nur einrasten“ schließt
+  das 1-s-Fenster aus Gate 1 dort mit.
+- Nebenbefund: Mit VR verbunden und dem Cursor auf dem Overlay bleibt der Auto-Lock auch nach dem Wechsel zu einem
+  anderen Programm an, bis der Cursor das Overlay verlässt (16:32:12 `process=Code … autoLock=on`, 16:32:16 aus). Am
+  Desktop ohne VR gilt die Regel nicht.
+
+**Akzeptanz K15 (Abgleich mit Aufgabe und Plan):**
+- [x] Schritt 0 und 0b gemessen, Befund mit Tabelle (Stopp nach Schritt 0, E1 aus 0b griff nicht).
+- [x] D132: `editVr` (Default null, empfohlen F1 statt Numpad, E4), nur mit VR-Verbindung, sonst Notice; Ende per
+  Taste, ESC, Trennung, VR aus, Ausblenden; kein `SetForegroundWindow`, Werkzeugfenster bleiben verborgen.
+  Präzisierungen in der Planphase, ratifiziert durch Freigabe: Pause statt Aus beim Verlassen (B), kein eigener Cursor
+  (E5 bestätigt), Versetzen einmal beim Einschalten, cyaner Rahmen, über dem Overlay in VR nur einrasten, ESC beendet.
+- [x] Tests zuerst: Wahrheitstabelle Manual × Auto × VrEditing × über dem Overlay (`VrEditTests`), Trennung beendet,
+  Hotkey ohne Verbindung setzt nur die Notice, ex-Style auf echtem HWND mit VR-Edit (`OverlayInputStylesTests`, drei
+  Fälle), ESC (`VrEditEscapeTests`).
+- [x] Gate in VR: mobiGlas auf → F1 → Cursor in der Brille → bedienen, Kiste ziehen (Gate 2) → F1 → zu, mehrfach;
+  Desync gemessen (Gate 2) und mit ESC behoben (Gate 3); Klick löst nichts im Spiel aus.
+- [ ] Am Desktop ohne VR: F1 zeigt nur „VR edit needs VR on.“, sonst wie `main`. Nicht ausdrücklich geprüft.
+- [ ] Reiter wechseln in VR (Cargo | Plan). Nicht ausdrücklich geprüft.
+- Terminal: aus dem Umfang genommen (Martin), Backlog-Zeile.
+- Doku: D132 mit Addendum, D11-, D97-Addenda, settings-format.md, CLAUDE.md. Die Wiki „VR mode“ folgt im
+  Release-Textabgleich v0.9.1.
+
 ### [ ] Release v0.9.1
 
 Muster [release-v0.9.0.md](docs/tasks-archive/release-v0.9.0.md), Branch `release/v0.9.1`: Textabgleich (README, Wiki
