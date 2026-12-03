@@ -507,6 +507,12 @@ public sealed partial class OverlayViewModel(Ship ship, ShipCatalog? ships = nul
         }
     }
 
+    /// <summary>
+    /// Esc with the game in front (K15, D132, gate 2): it closes the mobiGlas like F1, so VR edit ends with it and a key
+    /// shared with the mobiGlas stays in step. Only ends: no warp, no notice; off already, nothing changes.
+    /// </summary>
+    public void EndVrEdit() => IsVrEditing = false;
+
     /// <summary>The one writer of <see cref="NoticeSource.VrEdit"/> (A13).</summary>
     private void ShowVrEditNotice() => SetNotice(
         NoticeSource.VrEdit,

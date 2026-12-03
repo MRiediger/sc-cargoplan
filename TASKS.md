@@ -316,6 +316,18 @@ ratifiziert durch Freigabe.
 - Offen fürs Gate: Ob man nach dem Verlassen blind zurückfindet. Wenn nicht, ist der gezeichnete Cursor mit Randpfeil
   Schritt 2.
 
+**Gate 2 (03.12.2026, 17:16–17:20 MEZ):** F1 → unlock → F1 → lock geht. Nach jedem `VR: edit on` folgt `edit: cursor to
+(2773,672)`, danach liest der Monitor `flags=0x1 hCursor=0x10005` bei `autoLock=on`: Windows zeichnet unseren Pfeil, E5
+stimmt. Kisten ziehen geht (E3). **Fehler:** F1 → unlock → ESC → unlock → F1 → lock (16:16:01 an, 16:16:38 ESC schließt
+das mobiGlas, VR-Edit bleibt an, 16:16:41 F1 öffnet und schaltet aus): der Desync aus K1, gemessen. ESC schließt im
+VR-mobiGlas immer das ganze mobiGlas, wie F1 (Martin). **Terminal:** Lauf 2 hat kein `F1 → editVr`, weil am Terminal
+nur F benutzt wird, nie F1. Mein Gate-Schritt war falsch. **Das Terminal bleibt vorerst draußen (Martin)**, Backlog.
+
+**Plan nach Gate 2 (Martin: „Erstmal das andere funktionierend bauen“):** Präzisierung in der Planphase, ratifiziert
+durch Freigabe. `VrEditEscape` liest ESC wie einen Hotkey (Flanken des `HotkeyPoller`, keine Einstellung), nur mit SC
+vorne und VR-Edit an, und ruft `EndVrEdit` (nur aus: kein Versetzen, keine Notice). Der Wiki-Satz „close the mobiGlas
+with the key that opened it“ entfällt. Restrisiko: F1 mit CargoPlan vorne.
+
 ### [ ] Release v0.9.1
 
 Muster [release-v0.9.0.md](docs/tasks-archive/release-v0.9.0.md), Branch `release/v0.9.1`: Textabgleich (README, Wiki
@@ -517,6 +529,7 @@ Kein Plan, sondern Reaktion: wird erst zum Task, wenn der Anlass eintritt.
 - Startordner der Look-Dialoge (Export/Import, K4.3): ohne `InitialDirectory` nimmt Windows den zuletzt benutzten Ordner der App, bei Martin `AppData\Roaming\VoiceAccess\UserPhrases\de-DE`. „Dokumente“ als Start beim ersten Export, falls Hauler ihre Datei nicht wiederfinden. Auslöser: Meldung.
 - `MissionFrame` (weiß, D68) ist dieselbe Farbe wie Okabe-Weiß (ΔE 0), obwohl der Kommentar „white is in no stop colour“ sagt: ein ausgewählter Missionsrahmen um eine weiße Kiste trägt nichts. Befund aus K4.2, kein Task; Auslöser: Look-Gate oder Hauler-Meldung.
 - Starbreaker (Fleetyards-Extractor, Rust) als Quelle für die Gitter von Frachtmodulen. Auslöser: zweites Schiff mit Frachtmodul.
+- VR-Edit am Terminal (K15, Gate 2): Das Terminal wird mit F bedient, nicht mit F1, also schaltet dort nichts VR-Edit. Optionen: eine zweite Taste für denselben Schalter (`editVr2`, Numpad) oder eine Taste für beides ohne mobiGlas-Takt; dazu, wie man das Terminal verlässt (ESC, F, Weggehen).
 - Sync Ships in der App (Fleetyards-API), falls sich Frachtgitter häufiger ändern als Releases erscheinen oder Hauler zwischen Releases fehlende Schiffe melden. Voraussetzungen: D-Eintrag Netzwerkzugriff des Overlays, Lizenzfrage für Laufzeitabrufe, Merge-Logik aus import-fleetyards.ps1 nach C# (T7.1b; das Skript liegt seit 4c nur noch in der Git-Historie, `a3430b9^`, D94). Seit D92/D94 wäre die Quelle Motherlode, nicht Fleetyards.
 - `CrateLayout.InOrder` beschleunigen (`StartingAt` ohne LINQ, Pruning), Auslöser: ein echter Plan mit der Notiz „too many crates to rearrange“ (D54). Erwartet bei Racks ab ~80 Zellen mit vielen 1-SCU-Kisten (T7.1c: 9×3×3, 32 + 40 × 1).
 - Optionale Spieler-Reihenfolge (Legende per Drag sortieren) → Stapelhinweise relativ zur Spieler-Reihenfolge („Shubin liegt auf Riker, Riker kommt zuerst“). Auslöser: Hauler wollen wieder wissen, welche Kiste zuerst runter muss (D64).

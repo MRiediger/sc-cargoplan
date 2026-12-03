@@ -81,8 +81,8 @@ puts the overlay back where it hangs relative to your view of now, and `placeVr`
 front of your head, and where you release it, it stays, as the new `vr.yawDegrees` and `vr.pitchDegrees` ([VR](#vr)).
 `editVr` (since v0.9.1) switches VR edit: in VR the mobiGlas and the terminal keep the cursor hidden, so the overlay
 stays locked; with VR edit on it unlocks while the cursor is over it and locks again when the cursor leaves. Bind the
-same key as your mobiGlas (F1): opening it unlocks the overlay, closing it locks again; close the mobiGlas with the key
-that opened it, or VR edit stays on. Without a VR connection the key only says so (D132).
+same key as your mobiGlas (F1): opening it unlocks the overlay, closing it locks again; Esc, which closes the mobiGlas
+too, ends VR edit as well. Without a VR connection the key only says so (D132).
 Unlike the other hotkeys, the four VR hotkeys are **only written once set**, and clearing one removes it from the file,
 so a file without them stays readable for v0.8.0. **Going back** from v0.9.1 with `editVr` set: v0.9.0 and older
 can't read the file (an unknown key in a known section), start with the default settings and say so; once that version

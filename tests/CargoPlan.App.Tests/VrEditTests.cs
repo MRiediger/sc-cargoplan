@@ -245,6 +245,40 @@ public class VrEditTests
     }
 
     [Fact]
+    public void Esc_ends_vr_edit_so_the_shared_key_stays_in_step()
+    {
+        // Gate 2: F1 on, Esc closed the mobiGlas, the next F1 opened it and switched VR edit off. Esc now ends it.
+        var viewModel = Connected();
+        viewModel.IsAutoLocked = true;
+        viewModel.IsCursorOverOverlay = true;
+        var started = 0;
+        viewModel.VrEditStarted += () => started++;
+
+        viewModel.ToggleVrEditCommand.Execute(null); // F1: mobiGlas open
+        viewModel.EndVrEdit(); // Esc: mobiGlas closed
+        viewModel.IsVrEditing.Should().BeFalse();
+        viewModel.IsLocked.Should().BeTrue();
+
+        viewModel.ToggleVrEditCommand.Execute(null); // F1: mobiGlas open again
+        viewModel.IsVrEditing.Should().BeTrue();
+        viewModel.IsLocked.Should().BeFalse();
+        started.Should().Be(2, "ending puts the cursor nowhere");
+    }
+
+    [Fact]
+    public void Ending_vr_edit_that_is_off_changes_nothing()
+    {
+        var viewModel = Connected();
+        List<string?> changed = [];
+        viewModel.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        viewModel.EndVrEdit();
+
+        viewModel.IsVrEditing.Should().BeFalse();
+        changed.Should().BeEmpty();
+    }
+
+    [Fact]
     public void Tool_windows_stay_hidden_while_vr_edit_unlocks_the_overlay()
     {
         // They are not mirrored to the headset, and topmost they would catch the next click in flight (D19).
