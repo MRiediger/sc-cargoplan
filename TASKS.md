@@ -119,6 +119,44 @@ v0.9.0 → v0.9.1 auf `cargotest` und VR-Edit-Smoke, (4) Wiki-Merge, Nachlauf.
   3 × Mole, 2 × Valkyrie, 2 × Mustang Alpha). „Gleicher `modelKey` = Umbenennung“ (Pipeline) bzw. „neuere gewinnt“
   (Loader) würde Varianten löschen. Vorschlag in der Backlog-Zeile: `modelKey` plus Name ohne Diakritika.
 
+**Halt 1 abgenommen (Martin, 03.12.2026)** mit:
+- **H1** Rückweg auf v0.9.0 als vierte Known-issue-Zeile der Notes, mit „Clear editVr first“ (gemessen am Download).
+- **H2** Kriterium für eine doppelte Schiffsdatei: `modelKey` plus normalisierter Name (Diakritika weg, Groß/Klein,
+  Leerzeichen); Termin 17.12. Auflagen für die Shipdata-Session: zuerst prüfen, ob der Motherlode-Export neben dem Slug
+  eine stabile Id führt (dann ist sie der Schlüssel, der Namensvergleich nur Rückfall); eine erkannte Umbenennung meldet
+  und stoppt die Pipeline, statt still zu löschen (Muster „override obsolete“, T12.6b).
+- **H3** Hyun nicht ins README; die Troubleshooting-Zeile im Wiki fällt nach dem Datenfix, Termin an der Shipdata-Session.
+- **H4** Die entfernte F1-Zeile war eine Annahme aus T14.5, die neue Aussage ist die 0b-Messung.
+- **H5** „Cyan frame while you fly → Esc“ wird im VR-Smoke der Stufe 3 gefahren: VR-Edit an, mobiGlas zu, fliegen,
+  ESC → Rahmen weg. Fällt es durch, ändert sich der Satz, nicht der Code.
+
+**Befund Stufe 2 (CC, 03.12.2026):**
+- Lokaler Pack auf `release/v0.9.1` (`publish.ps1 -Version 0.9.1 -DeltaBase github`): `Delta base:
+  CargoPlan-0.9.0-full.nupkg`, 16 Dateien gepatcht, 380 gleich, 0 neu; Delta 709 768 B (**0,71 MB**); Layout-Check
+  passed (394 Dateien in `current\`, 110 Schiffsdateien `ships-2026.11.2`, 5 PDBs, Version 0.9.1). ZIP 104 805 142 B
+  (99,9 MiB) gegen v0.9.0 104 794 406 B: **+10 736 B**.
+- **Blocker Linux-Tarball:** `tar.exe: Error reading archive …\cli.mtree: Can't parse line 2`, Tarball 29 B. Ursache:
+  heute (03.12.) vier Windows-Updates (KB5132688, KB5132061, KB5121794, KB5127694); das lokale `tar.exe` ist bsdtar /
+  libarchive 3.8.1 und lehnt CRLF in der mtree-Liste ab. `publish.ps1` schreibt sie mit `WriteAllLines` (CRLF unter
+  Windows). Gegenprobe im Scratch: dieselbe Liste mit LF Exit 0, mit CRLF Exit 1; mit und ohne `time` gleich. Die CI
+  (`windows-latest`) packt heute noch fehlerfrei (Run 47152725762, „Tarball check … passed“), bricht aber, sobald
+  ihre Runner das Update bekommen.
+- Notes `docs/release-notes/v0.9.1.md`, Aufbau v0.9.0: Headline · Updating · New: VR edit · Changed (Werkzeugfenster) ·
+  Files · Size · Known issues (vier neue, dann die gültigen aus v0.9.0; Cursor-Zeile ohne die T14.5-Annahme zu F1) · Fuß
+  unverändert. Link-Check: 6 externe URLs 200, 4 Wiki-Anker gegen den Branch `v0.9.1`.
+
+**Vollständigkeit `git log --no-merges v0.9.0..main` (11 Commits) → Abschnitt der Notes:**
+
+| Commits | Inhalt | In den Notes |
+|---|---|---|
+| `548ef40`, `35dd8b5`, `4386f85` | T14.6: Nachlauf v0.9.0 | nein (betrifft v0.9.0) |
+| `49353a1` | K14: Werkzeugfenster merken ihre Lage (`toolWindows`) | Changed; Files; Known issue Rückweg (Satz „no problem“) |
+| `b03fc3f` | K14: Abnahme | nein |
+| `d4e832b`, `7fc63fc` | K15: `--log-lock` (Entwickler-Schalter, Schritt 0/0b) | nein (Dev-Schalter) |
+| `95b0360`, `dbc9960` | K15: Befunde Schritt 0/0b | nein; Known issues Terminal, Spielfenster stützen sich darauf |
+| `bb73a12`, `453fde5`, `fc53928` | K15: `editVr`, Versetzen + Rahmen, ESC (D132) | New: VR edit; Files; Known issues |
+| `84cb1ab`, `7075ff3` | K15: Gate 3, Abnahme | nein |
+
 ---
 
 ## Lehren
@@ -164,10 +202,11 @@ Kein Plan, sondern Reaktion: wird erst zum Task, wenn der Anlass eintritt.
 - Doppelte Schiffsdatei im Loader (Release v0.9.1, E1): heute lädt er zwei Dateien desselben Schiffs unter
   verschiedenen IDs, die Schiffsliste zeigt es doppelt. **`modelKey` allein taugt nicht als Kriterium:** den teilen im
   Pin `ships-2026.11.2` legitime Varianten (4 × `anvl-carrack`, 3 × `argo-mole`, 2 × `anvl-valkyrie`,
-  2 × `cnou-mustang-alpha`). Vorschlag: gleicher `modelKey` **und** gleicher Name nach Unicode-Zerlegung ohne Diakritika
-  (NFD, Zeichen der Klasse Mn weg: „Hyūn“ = „Hyun“) → Duplikat; die neuere Datei (`source`-Zeitstempel) gewinnt, eine
-  Notice nennt die verworfene. Gegen: rettet nur Umbenennungen per Diakritikum, keine echte Namensänderung. Dieselbe
-  Grenze gilt für die Pipeline-Regel der Shipdata-Session. **Auslöser eingetreten (03.12.2026):** `ships-2026.12`
+  2 × `cnou-mustang-alpha`). Kriterium (Martin, Halt 1 v0.9.1): gleicher `modelKey` **und** gleicher normalisierter
+  Name (Diakritika weg per NFD ohne Klasse Mn, Groß/Klein, Leerzeichen: „GAMA Hyūn“ = „GAMA Hyun“) → Duplikat; die neuere
+  Datei (`source`-Zeitstempel) gewinnt, eine Notice nennt die verworfene. Führt die Shipdata-Session eine stabile Id
+  ein, ist sie der Schlüssel und der Name nur Rückfall. Gegen: rettet nur Umbenennungen per Schreibweise, keine echte
+  Namensänderung. **Auslöser eingetreten (03.12.2026):** `ships-2026.12`
   liefert `hyun.json` und `hy_n.json`. Nicht in v0.9.1; bis **17.12.2026** einplanen, damit die Zeile nicht liegen
   bleibt.
 
