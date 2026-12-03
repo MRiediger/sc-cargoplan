@@ -28,6 +28,9 @@ public sealed class HotkeyService
     // Actions that act while held: their release runs a command of its own (T14.3b, K1: placeVr).
     private readonly Dictionary<HotkeyAction, ICommand> _releaseCommands;
     private readonly HotkeyPoller<HotkeyAction> _poller = new(NativeMethods.IsKeyDown);
+
+    // Esc ends VR edit (K15, D132): read like a hotkey, but no setting.
+    private readonly VrEditEscape _vrEditEscape = new(NativeMethods.IsKeyDown);
     private readonly DispatcherTimer _timer = new() { Interval = PollInterval };
 
     // The hotkeys set, for the log line, and the settings.json entries that were invalid, for the notice line.
@@ -67,6 +70,7 @@ public sealed class HotkeyService
             [HotkeyAction.ToggleVr] = viewModel.ToggleVrCommand,
             [HotkeyAction.RecenterVr] = viewModel.RecenterVrCommand,
             [HotkeyAction.PlaceVr] = viewModel.BeginPlaceVrCommand,
+            [HotkeyAction.EditVr] = viewModel.ToggleVrEditCommand,
         };
         _releaseCommands = new() { [HotkeyAction.PlaceVr] = viewModel.EndPlaceVrCommand };
 
@@ -84,6 +88,7 @@ public sealed class HotkeyService
             (HotkeyAction.ToggleVr, settings.ToggleVr),
             (HotkeyAction.RecenterVr, settings.RecenterVr),
             (HotkeyAction.PlaceVr, settings.PlaceVr),
+            (HotkeyAction.EditVr, settings.EditVr),
         ];
         foreach (var (action, text) in texts)
         {
@@ -186,6 +191,13 @@ public sealed class HotkeyService
             AppLog.Write("Hotkey", $"{_hotkeys[action]} released → {Name(action)}");
             _releaseCommands[action].Execute(null);
         }
+
+        // After the hotkeys: an Esc in the same tick as editVr's key ends what that key began, as in the game.
+        if (_vrEditEscape.Poll(_lastProcessName, _ownProcessInFront, _viewModel.IsVrEditing))
+        {
+            AppLog.Write("Hotkey", "Esc → VR edit off");
+            _viewModel.EndVrEdit();
+        }
     }
 
     private void OnClosed(object? sender, EventArgs e)
@@ -209,6 +221,7 @@ public sealed class HotkeyService
         HotkeyAction.ToggleVr => "toggleVr",
         HotkeyAction.RecenterVr => "recenterVr",
         HotkeyAction.PlaceVr => "placeVr",
+        HotkeyAction.EditVr => "editVr",
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
     };
 }

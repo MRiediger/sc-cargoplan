@@ -111,19 +111,28 @@ internal static partial class NativeMethods
         return GetWindowThreadProcessId(hwnd, out var processId) == 0 ? null : (int)processId;
     }
 
+    /// <summary>GetCursorInfo's flags as they are and its cursor handle (0 = no cursor).</summary>
+    public readonly record struct CursorState(uint Flags, nint Handle)
+    {
+        /// <summary>
+        /// Whether the system draws the cursor. Star Citizen hides it with ShowCursor in flight and first person
+        /// (flags = 0, spike in D11 addendum T3.3).
+        /// </summary>
+        public bool IsShowing => (Flags & CURSOR_SHOWING) != 0;
+    }
+
     /// <summary>
-    /// Whether the system draws the cursor. Star Citizen hides it with ShowCursor in flight and first person
-    /// (flags = 0, spike in D11 addendum T3.3).
-    /// The secure desktop (Win+L, UAC, Ctrl+Alt+Del) denies access; the game gets no input there,
-    /// so that counts as showing: no auto-lock. Any other failure is a bug (e.g. wrong cbSize) and throws.
+    /// The cursor's state now. The secure desktop (Win+L, UAC, Ctrl+Alt+Del) denies access: null, and the caller counts
+    /// that as showing, because the game gets no input there (no auto-lock). Any other failure is a bug (e.g. wrong
+    /// cbSize) and throws.
     /// </summary>
     /// <exception cref="Win32Exception">The call failed for another reason than the secure desktop.</exception>
-    public static bool IsCursorShowing()
+    public static CursorState? ReadCursor()
     {
         CURSORINFO info = new() { cbSize = (uint)Marshal.SizeOf<CURSORINFO>() };
         if (GetCursorInfo(ref info))
         {
-            return (info.flags & CURSOR_SHOWING) != 0;
+            return new CursorState(info.flags, info.hCursor);
         }
 
         var error = Marshal.GetLastPInvokeError();
@@ -132,7 +141,7 @@ internal static partial class NativeMethods
             throw new Win32Exception(error);
         }
 
-        return true;
+        return null;
     }
 
     /// <summary>
@@ -142,8 +151,16 @@ internal static partial class NativeMethods
     public static Point? GetCursorPosition() => GetCursorPos(out var point) ? new Point(point.x, point.y) : null;
 
     /// <summary>
-    /// Moves the cursor to <paramref name="screen"/> (screen pixels). For the drag measurement only (T8.4, M3): it drives
-    /// the drag through the cursor poll as in the game (D45), inside its own window's view.
+    /// The rectangle the cursor is confined to, in screen pixels: the whole screen unless a program clipped it with
+    /// ClipCursor (K15 step 0b: does Star Citizen pin the hidden cursor?). Reads only. null if the call failed.
+    /// </summary>
+    public static Int32Rect? GetCursorClip() =>
+        GetClipCursor(out var rect) ? new Int32Rect(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top) : null;
+
+    /// <summary>
+    /// Moves the cursor to <paramref name="screen"/> (screen pixels). For the drag measurement (T8.4, M3): it drives the drag
+    /// through the cursor poll as in the game (D45), inside its own window's view. And for VR edit (K15, D132): once, when
+    /// it goes on, into the overlay's middle; a game's clip rectangle still holds the cursor in.
     /// </summary>
     /// <exception cref="Win32Exception">The call failed (e.g. the input desktop isn't ours).</exception>
     public static void MoveCursor(Point screen)
@@ -207,6 +224,11 @@ internal static partial class NativeMethods
     [LibraryImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetCursorInfo(ref CURSORINFO pci);
+
+    // Source: https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getclipcursor
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetClipCursor(out RECT lpRect);
 
     // Source: https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getcursorpos
     [LibraryImport("user32.dll")]

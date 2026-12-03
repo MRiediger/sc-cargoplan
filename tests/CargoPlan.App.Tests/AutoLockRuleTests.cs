@@ -35,4 +35,27 @@ public class AutoLockRuleTests
     {
         AutoLockRule.ShouldLock(processName, cursorShowing: false).Should().BeTrue();
     }
+
+    // K15, D132: over the overlay in VR the monitor may read our own cursor, which Windows shows over an unlocked overlay
+    // and can still show a tick after it locked again (the visibility follows the window under the cursor only on the next
+    // move). There the reading may lock, but not unlock.
+
+    [Theory]
+    // current, cursor showing → next
+    [InlineData(true, true, true)] // our own cursor over the unlocked overlay: stays locked
+    [InlineData(true, false, true)]
+    [InlineData(false, false, true)] // the game hid the cursor: locks
+    [InlineData(false, true, false)]
+    public void Over_the_overlay_in_vr_the_reading_locks_but_does_not_unlock(bool current, bool showing, bool next)
+    {
+        AutoLockRule.Next(current, AutoLockRule.GameProcessName, showing, overOverlayInVr: true).Should().Be(next);
+    }
+
+    [Theory]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, true)]
+    public void Elsewhere_the_reading_decides_as_before(bool current, bool showing, bool next)
+    {
+        AutoLockRule.Next(current, AutoLockRule.GameProcessName, showing, overOverlayInVr: false).Should().Be(next);
+    }
 }

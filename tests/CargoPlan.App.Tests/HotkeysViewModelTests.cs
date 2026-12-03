@@ -14,6 +14,7 @@ public sealed class HotkeysViewModelTests
     private const uint VK_NUMPAD0 = 0x60;
     private const uint VK_NUMPAD5 = 0x65;
     private const uint VK_F5 = 0x74;
+    private const uint VK_F1 = 0x70;
     private const HotkeyModifiers CtrlAlt = HotkeyModifiers.Control | HotkeyModifiers.Alt;
 
     private readonly List<string> _calls = [];
@@ -253,9 +254,11 @@ public sealed class HotkeysViewModelTests
         viewModel.RecenterVr.Label.Should().Be("Recenter in VR");
         viewModel.PlaceVr.Action.Should().Be(HotkeyAction.PlaceVr);
         viewModel.PlaceVr.Label.Should().Be("Place in VR (hold)");
+        viewModel.EditVr.Action.Should().Be(HotkeyAction.EditVr);
+        viewModel.EditVr.Label.Should().Be("Edit in VR on / off");
         viewModel.All.Should().Equal(
             viewModel.Lock, viewModel.Overlay, viewModel.Scan, viewModel.Replan, viewModel.Discard, viewModel.Undo, viewModel.Redo, viewModel.ResetView,
-            viewModel.ToggleVr, viewModel.RecenterVr, viewModel.PlaceVr);
+            viewModel.ToggleVr, viewModel.RecenterVr, viewModel.PlaceVr, viewModel.EditVr);
     }
 
     [Fact]
@@ -371,19 +374,42 @@ public sealed class HotkeysViewModelTests
         Create().ToggleVr.Hotkey.Should().BeNull();
         Create().RecenterVr.Hotkey.Should().BeNull();
         Create().PlaceVr.Hotkey.Should().BeNull();
+        Create().EditVr.Hotkey.Should().BeNull("F1 is the suggestion, not the default (D104, D132)");
 
-        var viewModel = Create(new HotkeySettings(ToggleVr: "Ctrl+Alt+V", RecenterVr: "Num5", PlaceVr: "Num0"));
+        var viewModel = Create(new HotkeySettings(ToggleVr: "Ctrl+Alt+V", RecenterVr: "Num5", PlaceVr: "Num0", EditVr: "F1"));
 
         viewModel.ToggleVr.Display.Should().Be("Ctrl+Alt+V");
         viewModel.RecenterVr.Display.Should().Be("Num5");
         viewModel.PlaceVr.Display.Should().Be("Num0");
+        viewModel.EditVr.Display.Should().Be("F1");
         _calls.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Vr_edit_takes_the_mobiglas_key_without_a_modifier()
+    {
+        // K15, D132 (E4): the same key as the mobiGlas, so opening it unlocks the overlay and closing it locks again.
+        var viewModel = Create();
+
+        viewModel.EditVr.RecordCommand.Execute(null);
+        viewModel.EditVr.Capture(HotkeyModifiers.None, VK_F1);
+
+        viewModel.EditVr.Problem.Should().BeNull();
+        _set.Should().Equal((HotkeyAction.EditVr, Key("F1")));
+    }
+
+    [Fact]
+    public void The_vr_edit_hint_names_the_mobiglas_key()
+    {
+        HotkeysViewModel.EditVrHint.Should().Be(
+            "Bind the same key as your mobiGlas (F1): opening it unlocks the overlay, closing it locks again.");
     }
 
     [Theory]
     [InlineData(HotkeyAction.ToggleVr)]
     [InlineData(HotkeyAction.RecenterVr)]
     [InlineData(HotkeyAction.PlaceVr)]
+    [InlineData(HotkeyAction.EditVr)]
     public void Numpad_5_without_a_modifier_is_taken_with_numlock_on_and_off(HotkeyAction action)
     {
         var viewModel = Create();

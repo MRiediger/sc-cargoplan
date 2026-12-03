@@ -1409,23 +1409,24 @@ public sealed class SettingsStoreTests : IDisposable
         values[key]!.GetValue<double>().Should().Be(used);
     }
 
-    // T14.3b: the three VR hotkeys, written only once set, so a file without them stays readable for v0.8.0 (like vr).
+    // T14.3b: the VR hotkeys (since K15 four, with editVr), written only once set, so a file without them stays readable
+    // for v0.8.0 and v0.9.0 (like vr).
 
     [Fact]
     public void The_vr_hotkeys_are_read()
     {
-        WriteFile("""{ "schemaVersion": 3, "hotkeys": { "toggleVr": "Ctrl+Alt+V", "recenterVr": "Num5", "placeVr": "Num0" } }""");
+        WriteFile("""{ "schemaVersion": 3, "hotkeys": { "toggleVr": "Ctrl+Alt+V", "recenterVr": "Num5", "placeVr": "Num0", "editVr": "F1" } }""");
 
         var (loaded, problem) = SettingsStore.Load(SettingsPath);
 
         problem.Should().BeNull();
-        loaded.Hotkeys.Should().Be(new HotkeySettings(ToggleVr: "Ctrl+Alt+V", RecenterVr: "Num5", PlaceVr: "Num0"));
+        loaded.Hotkeys.Should().Be(new HotkeySettings(ToggleVr: "Ctrl+Alt+V", RecenterVr: "Num5", PlaceVr: "Num0", EditVr: "F1"));
         loaded.Hotkeys.ScanContracts.Should().Be("F3", "missing is still the scan's default");
     }
 
     [Theory]
     [InlineData("""{ "schemaVersion": 3, "hotkeys": { "toggleLock": "Ctrl+Alt+L" } }""")]
-    [InlineData("""{ "schemaVersion": 3, "hotkeys": { "toggleLock": "Ctrl+Alt+L", "toggleVr": null, "recenterVr": null, "placeVr": null } }""")]
+    [InlineData("""{ "schemaVersion": 3, "hotkeys": { "toggleLock": "Ctrl+Alt+L", "toggleVr": null, "recenterVr": null, "placeVr": null, "editVr": null } }""")]
     public void Vr_hotkeys_missing_or_null_are_not_written(string content)
     {
         WriteFile(content);
@@ -1441,7 +1442,7 @@ public sealed class SettingsStoreTests : IDisposable
     [Fact]
     public void Set_vr_hotkeys_are_written_and_read_back()
     {
-        var settings = AppSettings.Default with { Hotkeys = new HotkeySettings(ToggleVr: "Ctrl+Alt+V", PlaceVr: "Num0") };
+        var settings = AppSettings.Default with { Hotkeys = new HotkeySettings(ToggleVr: "Ctrl+Alt+V", PlaceVr: "Num0", EditVr: "F1") };
 
         SettingsStore.Save(SettingsPath, settings);
         var (loaded, problem) = SettingsStore.Load(SettingsPath);
@@ -1451,6 +1452,7 @@ public sealed class SettingsStoreTests : IDisposable
         var hotkeys = SavedFile()["hotkeys"]!.AsObject();
         hotkeys["toggleVr"]!.GetValue<string>().Should().Be("Ctrl+Alt+V");
         hotkeys["placeVr"]!.GetValue<string>().Should().Be("Num0");
+        hotkeys["editVr"]!.GetValue<string>().Should().Be("F1", "K15, D132: the key the wiki suggests, the mobiGlas's own");
         hotkeys.ContainsKey("recenterVr").Should().BeFalse();
     }
 

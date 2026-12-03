@@ -96,6 +96,7 @@ public sealed class SettingsSession
                 HotkeyAction.ToggleVr => hotkeys with { ToggleVr = text },
                 HotkeyAction.RecenterVr => hotkeys with { RecenterVr = text },
                 HotkeyAction.PlaceVr => hotkeys with { PlaceVr = text },
+                HotkeyAction.EditVr => hotkeys with { EditVr = text },
                 _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
             },
         };

@@ -123,7 +123,7 @@ zurück (−6 999,85 statt −7 000), Assert mit 1 DIP Toleranz.
 - [x] Frische settings.json ohne `toolWindows` → wie v0.9.0, kein `toolWindows` in der Datei.
 - [x] Tests zuerst rot, dann grün; `dotnet build` 0 Warnungen, `dotnet test` 430 + 34 + 2536 + 2543 bestanden.
 
-### [ ] K15 VR-Edit: Overlay in VR ohne ESC bedienen
+### [x] K15 VR-Edit: Overlay in VR ohne ESC bedienen
 
 **Warum:** In VR (OpenXR → SteamVR → VRto3D) bleibt das Overlay im mobiGlas gesperrt: SC hält dort den OS-Cursor
 versteckt, der Auto-Lock (D11) greift; im ESC-Menü ist es bedienbar. Am Desktop zeigen mobiGlas und ESC den Cursor
@@ -153,6 +153,213 @@ Desktop-Verhalten gegen `main` unverändert. Offene Punkte: Schritt-0-Tabelle; e
 das Overlay zuverlässig (zählen); reicht das WPF-Cursor-Element bei 100 ms WGC-Intervall (Martins Urteil).
 
 Branch `feat/k15-vr-edit` ab `main` nach dem K14-Merge.
+
+**Plan Schritt 0 (03.12.2026, Branch `feat/k15-vr-edit` ab `2da4dd0`, Freigabe mit E1, E2):**
+
+1. `NativeMethods.ReadCursor()` liefert `CursorState(Flags, Handle)`, `null` auf dem gesicherten Desktop; der Monitor liest
+   einmal je Tick für Entscheidung und Log, `null` zählt wie bisher als sichtbar (kein Auto-Lock). `IsCursorShowing`
+   entfällt (einziger Aufrufer war der Monitor). **Präzisierung in der Planphase, ratifiziert durch Freigabe:** `flags`
+   roh in Hex statt nur `CURSOR_SHOWING` (`CURSOR_SUPPRESSED = 0x2` seit Windows 8).
+2. `Diagnostics/LockLog` (rein): `Next(LockSample)` gibt eine Zeile nur bei Änderung von Prozess, `flags`, `hCursor` oder
+   Auto-Lock; Format `process=StarCitizen flags=0x0 hCursor=0x0 autoLock=on`, gesicherter Desktop `flags=denied hCursor=-`.
+3. `--log-lock` in `StartOptions`, Startzeile im Log, Monitor mit `LockLog` nur mit dem Schalter.
+- **E1:** `hCursor` als Handle in Hex, nicht nur ≠ 0: unterscheidet den Cursor des Spiels von Systemcursorn, wo `flags`
+  gleich aussehen.
+- **E2:** Martins Messung läuft **ohne `--data-dir`** gegen die echte settings.json: der Dev-Build (0.0.0-dev) startet
+  bewusst mit `vr.enabled`, Platzierung und VR-Hotkeys aus dem Profil. Nur der eigene Vorab-Lauf läuft im Scratch.
+
+**Stand Schritt 0 (03.12.2026):** Rot: CS0246 (`LockSample` fehlt). Grün: 88/88 (`LockLogTests`, `StartOptionsTests`,
+`AutoLockRule` unverändert). Vorab-Lauf im Scratch (`--log-lock --data-dir`): Startzeile, `process=Code flags=0x1
+hCursor=0x10007`, `process=Notepad flags=0x1 hCursor=0x10005`; ein Cursor-Wechsel ohne Prozesswechsel gibt ebenfalls
+eine Zeile.
+
+**Protokoll Martin (offen):**
+```powershell
+dotnet run --project src/CargoPlan.App -c Release -- --log-lock
+```
+In VR, je einmal: Flug → F1 mobiGlas auf → zu → ESC auf → zu → Terminal benutzen → weg. Dann dasselbe am Desktop.
+Danach die `Lock:`-Zeilen aus `%LocalAppData%\SC-CargoPlan\cargoplan.log` mit der Uhrzeit je Schritt. Befund als
+Tabelle (Zustand · Vordergrund · flags · hCursor · autoLock) hier und im D11-Addendum, rohe Zeilen auf
+`spike/k15-lock-log` (nie gemergt).
+
+**Befund Schritt 0 (03.12.2026, Martin, Hull B; Log in UTC, Martin MEZ = UTC+1; Rohzeilen `spike/k15-lock-log`,
+`d659901`, `1ae4a1c`):**
+
+| Zustand | Zeit (UTC) | Vordergrund | flags | hCursor | autoLock |
+|---|---|---|---|---|---|
+| VR: Flug | ab 11:26:34.9 | StarCitizen | 0x0 | 0x0 | on |
+| VR: mobiGlas (12:27 MEZ) | 11:26:34.9–11:28:04.9 ohne Änderung | StarCitizen | **0x0** | **0x0** | **on** |
+| VR: Terminal (12:29 MEZ) | 11:28:28.5–11:30:00 ohne Änderung | StarCitizen | **0x0** | **0x0** | **on** |
+| VR: ESC-Menü (12:31 MEZ) | ab 11:31:49.8, wechselnd bis 11:32:20 | StarCitizen | 0x1 | 0x1180CE5 (SC), kurz 0x10005 | off |
+| Desktop: Flug | z. B. 11:41:12–11:41:32 | StarCitizen | 0x0 | 0x0 | on |
+| Desktop: mobiGlas und ESC (12:41 MEZ, kurz hintereinander) | 11:41:32.9–11:41:37.1, 11:41:40.5–11:41:43.2 | StarCitizen | 0x1 | 0x450905 / 0x8F0AE1 (SC) | off |
+
+- **Lesart bestätigt:** im VR-mobiGlas hält SC den OS-Cursor versteckt (`flags 0`, kein Handle), Vordergrund ist SC. Kein
+  Fall „`flags 1` mit fremdem Prozess“, der Bugfix-Pfad entfällt; D132 bleibt nötig.
+- **Neu:** auch das Terminal in VR läuft mit verstecktem Cursor. D11 („the game alone shows the cursor at terminals“) gilt
+  am Desktop, nicht in VR; `editVr` hilft also auch am Terminal.
+- Zeigt SC einen Cursor, ist es ein eigener (Handle außerhalb der Systemcursor `0x1000x`); die Handles wechseln je
+  SC-Sitzung (VR-Sitzung 0x1180CE5/0x16E00A7, Desktop-Sitzung 0x450905/0x8F0AE1), taugen also nicht als feste Kennung.
+  Welcher der zwei Desktop-Handles zu mobiGlas und welcher zu ESC gehört, gibt die Zeitangabe nicht her.
+- Nebenbefund: 11:26:34 viermal `placeVr` in 0,5 s (userYaw 32,9° → 42,5°); der Desktop-Start um 11:34:32 lief
+  `elevated: yes`.
+
+**Plan 0b → D132 (03.12.2026, Freigabe mit E1–E3):** 0b vor jedem D132-Code: bewegt sich der OS-Cursor im VR-mobiGlas
+mit der Maus, oder hält SC ihn fest (`ClipCursor` auf einen Punkt, Rücksetzen je Frame)? Davon hängt der ganze Entwurf
+ab: steht `GetCursorPos` still, rührt sich ein gezeichneter Cursor nicht, und jeder Klick landet an derselben Stelle.
+`--log-lock` schreibt dafür `clip=(l,t,r,b)` (`GetClipCursor`) in die `Lock:`-Zeile und `pos=(x,y)` höchstens einmal je
+Sekunde nach einer Bewegung. D132 danach wie im Plan der Antwort vom 03.12. (eigene `NoticeSource.VrEdit`,
+`IsVrConnected` aus `VrReport.Connected`, `editVr` nur geschrieben wenn gesetzt, Cursor-Ebene im Overlay, 33-ms-Timer,
+`MoveCursor` in die Mitte, kein `SetForegroundWindow`).
+- **E1:** Fällt 0b negativ aus (`pos` steht still oder `clip` auf einen Punkt), **hier stoppen, nicht umbauen.** Der
+  Ausweg wäre ein virtueller Cursor aus Raw-Input-Deltas (`RIDEV_INPUTSINK`, der K3.2-Fallback) plus `SetCursorPos`-Warp
+  vor jedem Klick: ein anderer Entwurf mit eigenen Gegenargumenten (der Klick landet, wo der OS-Cursor steht, nicht wo
+  der gezeichnete ist). Dann Befund hierher und Entscheidung neu.
+- **E2:** VR-Edit endet, sobald der Cursor die Fensterfläche verlässt (der 33-ms-Timer hat die Position ohnehin); beim
+  Einschalten warpt `MoveCursor` in die Mitte, man startet also immer innen. Restrisiko ist D11s Ursprungsfall: VR-Edit
+  bleibt versehentlich an, mobiGlas zu, Flug, der versteckte Cursor wandert mit dem Blick, ein Feuer- oder
+  Interaktionsklick landet auf dem Overlay. Gegenargument: ein Überschießen am Rand beim Ziehen beendet den Modus, die
+  Taste holt ihn zurück. Ins Gate (Martins Urteil, ob das stört) und ins D11-Addendum (Restrisiko und Abhilfe).
+- **E3:** Ziehen geht mit verstecktem Cursor ohne Zusatzcode: die Drags in `ShipViewControl` lesen `GetCursorPos` je
+  Frame während der Capture, weil SC fremden Fenstern kaum `WM_MOUSEMOVE` liefert (D45). Im D132-Eintrag als Begründung
+  nennen; im Gate einmal eine Kiste ziehen, nicht nur abhaken.
+
+**Stand 0b (03.12.2026):** Rot: CS0117/CS1061/CS1744 (`Clip`, `Position` fehlen). Grün: 93/93. Vorab-Lauf im Scratch:
+`clip=(0,0,3440,1440)` (nichts klemmt), je Sprung von `SetCursorPos` eine `pos`-Zeile, ein Anfahren derselben Stelle
+keine.
+
+**Protokoll Martin 0b:** wie Schritt 0, ohne `--data-dir`. In VR, je mit Uhrzeit: Flug, Maus 5 s bewegen →
+F1 mobiGlas auf, Maus 5 s im Kreis bewegen, zu → Terminal benutzen, dabei Maus bewegen → ESC auf, Maus bewegen, zu.
+Zwei Läufe: 13:56–13:58 MEZ (Phasen im Log nicht sauber trennbar, Klick landete auf `vrmonitor`) und 16:09 mobiGlas,
+16:11 ESC (Mirror „One Eye Left“); ausgewertet wird der zweite. Rohzeilen auf `spike/k15-lock-log`.
+
+**Befund 0b (03.12.2026): positiv, E1 greift nicht.** Log in UTC (MEZ − 1 h). Overlay in Pixeln ≈ x 2505–3002,
+y 348–1012 (110 % DPI).
+
+| Phase | UTC | flags / hCursor | clip | autoLock | pos |
+|---|---|---|---|---|---|
+| Flug (1. Lauf) | 12:56:37–12:57:10 | 0x0 / 0x0 | (440,0,3000,1440) | on | wandert frei, auch an die Clip-Kanten (y 0, x 2999) |
+| VR-mobiGlas | 15:08:34–15:10:46 (zwei Blitzer mit SC-Cursor je < 1 s) | 0x0 / 0x0 | (440,0,3000,1440) | on | wandert frei, lange auf dem Overlay, z. B. (2636,551), (2881,544) |
+| VR-ESC | ab 15:10:46 | 0x1 / SC 0x49F0C1D, über dem Overlay 0x10005 | meist ganzer Desktop | off | Martin bearbeitet das Overlay am Desktop, Cursor im VR-Spiegel |
+
+- **Kernfrage:** der OS-Cursor bewegt sich mit verstecktem SC-Cursor mit der Maus; kein Klemmen auf einen Punkt, kein
+  Rücksetzen je Frame.
+- **mobiGlas = Flug in allen Messwerten** (flags, hCursor, clip). Automatisch „wie ESC“ ist aus dem Cursorzustand nicht
+  ableitbar; die Taste `editVr` bleibt nötig.
+- **Neu, Clip:** solange SC den Cursor versteckt, klemmt es ihn aufs SC-Fenster (hier 2560 × 1440 bei x 440). VR-Edit
+  wirkt nur, wenn das Desktop-Fenster des Overlays darin liegt; sonst drückt der Clip `SetCursorPos` an den Rand.
+- **Neu, Mitte:** beim Wechsel sichtbar ↔ versteckt setzt SC den Cursor auf die Mitte seines Fensters (1. Lauf:
+  (1720,720) viermal). Mit E2 beendet so ein Wechsel VR-Edit.
+- **ESC in VR** gibt den Lock schon heute frei (SC zeigt seinen Cursor), am Desktop bearbeitbar, Cursor im Spiegel:
+  das ist das Zielverhalten für das mobiGlas.
+
+**Plan Schritt 1 → D132 (03.12.2026, Freigabe mit B und der Abhilfe aus Punkt 2, Auflagen K1, K2):** Präzisierungen in
+der Planphase, ratifiziert durch Freigabe:
+- Taste `editVr` (Umschalter, Default null, D104) hebt den Auto-Lock in VR auf: `IsLocked = IsManuallyLocked ||
+  (IsAutoLocked && !(IsVrEditing && Cursor über dem Overlay))`. Ohne VR-Verbindung tut die Taste nichts und setzt eine
+  Notice. Die Cursor-Ebene (Schritt 2) kommt nur, wenn das Gate sie verlangt.
+- **E4:** F1 ist empfohlene Belegung, kein Default. Settings-Zeile und Wiki: „Bind the same key as your mobiGlas (F1):
+  opening it unlocks the overlay, closing it locks again.“ D132 hält fest, warum die T3.3-Ablehnung der Tastenheuristik
+  hier nicht gilt (nur VR, E2 als Netz).
+- **E5 (Hypothese fürs Gate):** Die Sichtbarkeit des Cursors hängt am Thread des Fensters unter dem Cursor. Über dem
+  entsperrten Overlay zeichnet Windows deshalb den Cursor von CargoPlan.
+- **B statt E2-Aus:** Verlässt der Cursor das Overlay, pausiert VR-Edit nur (gesperrt, solange er draußen ist). Es
+  endet durch die Taste, durch eine VR-Trennung, durch `IsVrOn` aus oder durch ein ausgeblendetes Overlay. Damit bleibt
+  eine mit dem mobiGlas geteilte Taste im Takt. Kein `MoveCursor` beim Einschalten.
+- **Abhilfe Punkt 2:** Steht der Cursor über einem eigenen Fenster (`WindowFromPoint` + Prozess-ID, nur lesend), behält
+  der Auto-Lock seinen letzten Wert. Sonst sieht er unseren eigenen sichtbaren Cursor, und das Overlay sperrt sich nach
+  VR-Edit-Aus nicht wieder.
+- **K1:** Der Desync-Fall gehört ins Gate. In VR: mobiGlas per F1 auf, VR-Edit an, mobiGlas per ESC zu, fliegen, den
+  versteckten Cursor übers Overlay führen, klicken. Was dabei passiert, kommt als gemessener Satz ins D11-Addendum, dazu
+  in die Wiki: „close the mobiGlas with the same key you opened it with“.
+- **K2:** Das Terminal ist der Hauptfall. Gate zuerst am Terminal (Hull B, echte Lieferung abhaken, Kiste ziehen), dann
+  am mobiGlas. Stört F1 am Terminal (es öffnet das mobiGlas darüber), empfiehlt die Wiki zusätzlich eine eigene Taste
+  (Numpad).
+- **Umsetzung der Abhilfe (Präzisierung in der Planphase, ratifiziert durch Freigabe):** „über dem Overlay“ prüft das
+  Fensterrechteck (`GetWindowBounds` + `GetCursorPos`), nicht `WindowFromPoint`. Wie dieses ein durchklickbares
+  Layered-Fenster behandelt, ist nicht dokumentiert (A3). Über dem Overlay in VR darf der Auto-Lock nur einrasten, nicht
+  lösen (`AutoLockRule.Next`: `current || reading`). Grund: Nach VR-Edit-Aus kann `GetCursorInfo` bis zur nächsten
+  Mausbewegung noch unseren Cursor melden, und das Overlay bliebe entsperrt. Am Desktop gilt die Regel nicht (sie
+  braucht eine VR-Verbindung). Dazu kommt die Notice „VR edit: move the overlay into the game window …“, solange VR-Edit
+  an ist und der Clip das Overlay verfehlt (Neu 1 aus 0b).
+
+**Stand Schritt 1 (03.12.2026):** Rot: CS0117 (`HotkeyAction.EditVr` fehlt). Grün: 442/442 in den betroffenen Klassen
+(`VrEditTests` 21, `AutoLockRuleTests` +6, `CursorStateMonitorTests` 10, Hotkey- und Session-Tests +4, Store- und XAML-Tests erweitert). Voll: App 2589/2589 (vorher 2548), Core 2543, Import 430, Ocr 34; Build 0 Warnungen.
+Logzeile `VR: edit on|off` bei jedem Wechsel.
+
+**Gate Schritt 1 (Martin, in VR, ohne `--data-dir`, mit `--log-lock`):** `editVr` auf F1 legen (Settings → VR).
+1. **Terminal (K2):** Hull B, Frachtaufzug-Terminal offen, F1 → Overlay klickbar? Cursor im Overlay sichtbar (E5)?
+   Echte Lieferung abhaken, **eine Kiste ziehen** (E3). Stört das mobiGlas, das F1 dabei öffnet?
+2. **mobiGlas:** F1 auf → Overlay klickbar, Cursor sichtbar? Aus dem Overlay heraus und zurück (B: sperrt und gibt
+   wieder frei)? F1 zu → sofort gesperrt?
+3. **Desync (K1):** F1 mobiGlas auf, mit ESC schließen, fliegen, den versteckten Cursor übers Overlay führen, klicken.
+   Was passiert? (Satz fürs D11-Addendum)
+4. Löst ein Klick im Overlay auch eine Aktion im Spiel aus (Raw Input)? Stört es, dass SC den Cursor beim Wechsel
+   sichtbar/versteckt in die Mitte setzt?
+5. Ohne VR: F1 → Notice „VR edit needs VR on.“, am Desktop sonst alles wie v0.9.0.
+
+**Gate 1 (03.12.2026, 17:04–17:06 MEZ): nicht bestanden.** F1 schaltet VR-Edit im Takt mit dem mobiGlas
+(`Hotkey: F1 → editVr`, `VR: edit on/off`), aber beim Öffnen passierte nichts: Der Cursor stand während VR-Edit bei
+y 1255–1439, das Overlay liegt bei y 348–1012. Er kam nie hinein. Meine Begründung für „kein `MoveCursor`“ in B („im
+mobiGlas steht der Cursor, wo du hinschaust“) war falsch: In VR hat der Desktop-Cursor nichts mit dem Blick zu tun,
+und er ist versteckt. Das kurze Entsperren beim Schließen ist SC selbst: Beim Schließen zeigt es etwa 1 s seinen Cursor
+(`flags=0x1 hCursor=0x19D0DC7`), wie schon in 0b um 15:09:13. Das kommt nicht von D132.
+
+**Plan nach Gate 1 (Freigabe 03.12.2026: Versetzen beim Einschalten plus Markierung):** Präzisierung in der Planphase,
+ratifiziert durch Freigabe.
+- VR-Edit an → `SetCursorPos` einmal auf die Mitte des Overlays (`OverlayViewModel.VrEditStarted`,
+  `CursorStateMonitor.Middle`, Logzeile `VR: edit: cursor to (x,y)`). Nicht beim Aus, nicht bei Ablehnung, nicht bei
+  einem Ende von selbst.
+- Cyaner Rahmen `VrEditFrame` (`VrEditBrush` in App.xaml) über dem ganzen Overlay, solange VR-Edit an ist (auch
+  pausiert), ohne Hit-Test. Gegenargument: Bei verlorenem Takt legt das Versetzen den versteckten Cursor im Flug genau
+  aufs Overlay; der Rahmen zeigt den Zustand.
+- Offen fürs Gate: Ob man nach dem Verlassen blind zurückfindet. Wenn nicht, ist der gezeichnete Cursor mit Randpfeil
+  Schritt 2.
+
+**Gate 2 (03.12.2026, 17:16–17:20 MEZ):** F1 → unlock → F1 → lock geht. Nach jedem `VR: edit on` folgt `edit: cursor to
+(2773,672)`, danach liest der Monitor `flags=0x1 hCursor=0x10005` bei `autoLock=on`: Windows zeichnet unseren Pfeil, E5
+stimmt. Kisten ziehen geht (E3). **Fehler:** F1 → unlock → ESC → unlock → F1 → lock (16:16:01 an, 16:16:38 ESC schließt
+das mobiGlas, VR-Edit bleibt an, 16:16:41 F1 öffnet und schaltet aus): der Desync aus K1, gemessen. ESC schließt im
+VR-mobiGlas immer das ganze mobiGlas, wie F1 (Martin). **Terminal:** Lauf 2 hat kein `F1 → editVr`, weil am Terminal
+nur F benutzt wird, nie F1. Mein Gate-Schritt war falsch. **Das Terminal bleibt vorerst draußen (Martin)**, Backlog.
+
+**Plan nach Gate 2 (Martin: „Erstmal das andere funktionierend bauen“):** Präzisierung in der Planphase, ratifiziert
+durch Freigabe. `VrEditEscape` liest ESC wie einen Hotkey (Flanken des `HotkeyPoller`, keine Einstellung), nur mit SC
+vorne und VR-Edit an, und ruft `EndVrEdit` (nur aus: kein Versetzen, keine Notice). Der Wiki-Satz „close the mobiGlas
+with the key that opened it“ entfällt. Restrisiko: F1 mit CargoPlan vorne.
+
+**Gate 3 (03.12.2026, ab 17:30 MEZ): bestanden (Martin: „alles erfolgreich“).** Log ab 16:31:32 UTC:
+- F1 → unlock → F1 → lock, zweimal (16:31:41/44, 16:31:47/49): `edit on`, `cursor to (2773,672)`, `flags=0x1
+  hCursor=0x10005 autoLock=on`, `edit off`.
+- F1 → unlock → ESC → lock → F1 → unlock: `Hotkey: Esc → VR edit off` um 16:31:59 und 16:32:06, das nächste F1 schaltet
+  wieder ein (16:32:03).
+- Blind aus dem Overlay heraus und wieder hinein: geht. Ein Klick im Overlay löst nichts im Spiel aus (Martin).
+- Nebenbefund: Beim Schließen des mobiGlas zeigt SC kurz seinen Cursor (`0x19D0DC7`, `0x49F0C1D`). Liegt der Cursor dabei
+  auf dem Overlay, bleibt der Auto-Lock an (16:31:44.9, 16:31:49.9): Die Regel „über dem Overlay nur einrasten“ schließt
+  das 1-s-Fenster aus Gate 1 dort mit.
+- Nebenbefund: Mit VR verbunden und dem Cursor auf dem Overlay bleibt der Auto-Lock auch nach dem Wechsel zu einem
+  anderen Programm an, bis der Cursor das Overlay verlässt (16:32:12 `process=Code … autoLock=on`, 16:32:16 aus). Am
+  Desktop ohne VR gilt die Regel nicht.
+
+**Abnahme K15 (Martin, 03.12.2026):** „Abnahme – du merge, ICH push“.
+
+**Akzeptanz K15 (Abgleich mit Aufgabe und Plan):**
+- [x] Schritt 0 und 0b gemessen, Befund mit Tabelle (Stopp nach Schritt 0, E1 aus 0b griff nicht).
+- [x] D132: `editVr` (Default null, empfohlen F1 statt Numpad, E4), nur mit VR-Verbindung, sonst Notice; Ende per
+  Taste, ESC, Trennung, VR aus, Ausblenden; kein `SetForegroundWindow`, Werkzeugfenster bleiben verborgen.
+  Präzisierungen in der Planphase, ratifiziert durch Freigabe: Pause statt Aus beim Verlassen (B), kein eigener Cursor
+  (E5 bestätigt), Versetzen einmal beim Einschalten, cyaner Rahmen, über dem Overlay in VR nur einrasten, ESC beendet.
+- [x] Tests zuerst: Wahrheitstabelle Manual × Auto × VrEditing × über dem Overlay (`VrEditTests`), Trennung beendet,
+  Hotkey ohne Verbindung setzt nur die Notice, ex-Style auf echtem HWND mit VR-Edit (`OverlayInputStylesTests`, drei
+  Fälle), ESC (`VrEditEscapeTests`).
+- [x] Gate in VR: mobiGlas auf → F1 → Cursor in der Brille → bedienen, Kiste ziehen (Gate 2) → F1 → zu, mehrfach;
+  Desync gemessen (Gate 2) und mit ESC behoben (Gate 3); Klick löst nichts im Spiel aus.
+- [x] Am Desktop ohne VR: F1 zeigt nur „VR edit needs VR on.“, sonst wie `main`. Nicht ausdrücklich geprüft, mit der
+  Abnahme in Kauf genommen (Tests: `VrEditTests`, Regel nur mit VR-Verbindung).
+- [x] Reiter wechseln in VR (Cargo | Plan). Nicht ausdrücklich geprüft, mit der Abnahme in Kauf genommen.
+- Terminal: aus dem Umfang genommen (Martin), Backlog-Zeile.
+- Doku: D132 mit Addendum, D11-, D97-Addenda, settings-format.md, CLAUDE.md. Die Wiki „VR mode“ folgt im
+  Release-Textabgleich v0.9.1.
 
 ### [ ] Release v0.9.1
 
@@ -355,6 +562,7 @@ Kein Plan, sondern Reaktion: wird erst zum Task, wenn der Anlass eintritt.
 - Startordner der Look-Dialoge (Export/Import, K4.3): ohne `InitialDirectory` nimmt Windows den zuletzt benutzten Ordner der App, bei Martin `AppData\Roaming\VoiceAccess\UserPhrases\de-DE`. „Dokumente“ als Start beim ersten Export, falls Hauler ihre Datei nicht wiederfinden. Auslöser: Meldung.
 - `MissionFrame` (weiß, D68) ist dieselbe Farbe wie Okabe-Weiß (ΔE 0), obwohl der Kommentar „white is in no stop colour“ sagt: ein ausgewählter Missionsrahmen um eine weiße Kiste trägt nichts. Befund aus K4.2, kein Task; Auslöser: Look-Gate oder Hauler-Meldung.
 - Starbreaker (Fleetyards-Extractor, Rust) als Quelle für die Gitter von Frachtmodulen. Auslöser: zweites Schiff mit Frachtmodul.
+- VR-Edit am Terminal (K15, Gate 2): Das Terminal wird mit F bedient, nicht mit F1, also schaltet dort nichts VR-Edit. Optionen: eine zweite Taste für denselben Schalter (`editVr2`, Numpad) oder eine Taste für beides ohne mobiGlas-Takt; dazu, wie man das Terminal verlässt (ESC, F, Weggehen).
 - Sync Ships in der App (Fleetyards-API), falls sich Frachtgitter häufiger ändern als Releases erscheinen oder Hauler zwischen Releases fehlende Schiffe melden. Voraussetzungen: D-Eintrag Netzwerkzugriff des Overlays, Lizenzfrage für Laufzeitabrufe, Merge-Logik aus import-fleetyards.ps1 nach C# (T7.1b; das Skript liegt seit 4c nur noch in der Git-Historie, `a3430b9^`, D94). Seit D92/D94 wäre die Quelle Motherlode, nicht Fleetyards.
 - `CrateLayout.InOrder` beschleunigen (`StartingAt` ohne LINQ, Pruning), Auslöser: ein echter Plan mit der Notiz „too many crates to rearrange“ (D54). Erwartet bei Racks ab ~80 Zellen mit vielen 1-SCU-Kisten (T7.1c: 9×3×3, 32 + 40 × 1).
 - Optionale Spieler-Reihenfolge (Legende per Drag sortieren) → Stapelhinweise relativ zur Spieler-Reihenfolge („Shubin liegt auf Riker, Riker kommt zuerst“). Auslöser: Hauler wollen wieder wissen, welche Kiste zuerst runter muss (D64).

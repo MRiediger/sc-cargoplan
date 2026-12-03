@@ -575,7 +575,9 @@
                                 <ContentControl Content="{Binding ToggleVr, Mode=OneTime}" />
                                 <ContentControl Content="{Binding RecenterVr, Mode=OneTime}" />
                                 <ContentControl Content="{Binding PlaceVr, Mode=OneTime}" />
+                                <ContentControl Content="{Binding EditVr, Mode=OneTime}" />
                                 <TextBlock Text="{x:Static vm:HotkeysViewModel.VrHint}" TextWrapping="Wrap" Margin="0,0,0,4" />
+                                <TextBlock Text="{x:Static vm:HotkeysViewModel.EditVrHint}" TextWrapping="Wrap" Margin="0,0,0,4" />
                             </StackPanel>
                             <Button Command="{Binding ResetCommand, Mode=OneTime}" Style="{StaticResource ResetButtonStyle}"
                                     ToolTip="{x:Static vm:VrSettingsViewModel.ResetHint}" />

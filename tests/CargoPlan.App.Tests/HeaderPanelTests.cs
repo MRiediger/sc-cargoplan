@@ -245,7 +245,8 @@ public class HeaderPanelTests(ITestOutputHelper output)
         // more may still trim a name (D110). The second line holds every tool, undo and redo included.
         var overlay = OverlayXaml();
         var minWidth = Number(overlay.Attribute("MinWidth"));
-        var frame = overlay.Elements().Single(e => e.Name.LocalName == "Border");
+        // The window's frame, first in the Grid that also holds VR edit's mark on top (K15, D132).
+        var frame = overlay.Elements().Single(e => e.Name.LocalName == "Grid").Elements().First(e => e.Name.LocalName == "Border");
         var padding = 2 * Number(frame.Attribute("Padding"));
         var header = frame.Descendants().Single(e => e.Name.LocalName == "HeaderPanel");
         var lockMargin = Number(header.Attribute("Margin"), part: 2);

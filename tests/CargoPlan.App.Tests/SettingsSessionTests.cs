@@ -1139,6 +1139,7 @@ public sealed class SettingsSessionTests : IDisposable
     [InlineData(HotkeyAction.ToggleVr, "toggleVr")]
     [InlineData(HotkeyAction.RecenterVr, "recenterVr")]
     [InlineData(HotkeyAction.PlaceVr, "placeVr")]
+    [InlineData(HotkeyAction.EditVr, "editVr")]
     public void ChangeHotkey_sets_a_vr_hotkey_and_clearing_removes_it(HotkeyAction action, string key)
     {
         var session = Create();

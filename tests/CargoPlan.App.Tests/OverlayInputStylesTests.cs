@@ -41,6 +41,39 @@ public class OverlayInputStylesTests
     });
 
     [Theory]
+    [InlineData(false, false, true)] // VR edit off: the auto-lock holds, click-through
+    [InlineData(true, false, true)] // paused, the cursor is outside (B)
+    [InlineData(true, true, false)] // over the overlay: clickable, as unlocked
+    public void Vr_edit_sets_the_styles_through_the_lock(bool editing, bool overOverlay, bool transparent) => Sta.Run(() =>
+    {
+        // K15, D132: VR edit has no style of its own; it reaches the HWND only through IsLocked, auto-locked in the game.
+        var viewModel = new OverlayViewModel(CargoPlan.Core.Tests.FrozenShips.Load("hull_a")) { IsAutoLocked = true, IsCursorOverOverlay = overOverlay };
+        viewModel.ToggleVrCommand.Execute(null);
+        viewModel.ApplyVrReport(new CargoPlan.App.Vr.VrReport(true, null));
+        if (editing)
+        {
+            viewModel.ToggleVrEditCommand.Execute(null);
+        }
+
+        var window = new Window { AllowsTransparency = true, WindowStyle = WindowStyle.None, ShowInTaskbar = true };
+        var hwnd = new WindowInteropHelper(window).EnsureHandle();
+        NativeMethods.PreventActivation(hwnd, showInTaskbar: true);
+        try
+        {
+            NativeMethods.SetOverlayInput(hwnd, !viewModel.IsLocked, planTab: false);
+            NativeMethods.SetOverlayInput(hwnd, viewModel.IsLocked, planTab: false);
+
+            var style = NativeMethods.GetExStyle(hwnd);
+            ((style & NativeMethods.WS_EX_TRANSPARENT) != 0).Should().Be(transparent);
+            ((style & NativeMethods.WS_EX_NOACTIVATE) != 0).Should().BeTrue("VR edit takes no focus: the game stays in front");
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Theory]
     [InlineData(nameof(OverlayViewModel.IsLocked), true)]
     [InlineData(nameof(OverlayViewModel.IsPlanTabActive), true)]
     [InlineData(nameof(OverlayViewModel.IsRoutesTabSelected), false)] // K13: the choice of a hidden tab sets nothing; IsPlanTabActive follows it
