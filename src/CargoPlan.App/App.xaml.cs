@@ -1067,7 +1067,31 @@ public partial class App : Application
 
         var overlayHandle = new WindowInteropHelper(overlay).Handle;
         _cursorMonitor = new CursorStateMonitor(viewModel, () => overlayHandle, options.LogLock ? new LockLog() : null);
+        viewModel.VrEditStarted += () => PutCursorOnOverlay(overlayHandle);
         _cursorMonitor.Start();
+    }
+
+    /// <summary>
+    /// VR edit went on (K15, D132): the cursor into the overlay's middle, once. No focus taken: the game stays in front.
+    /// A failure (the input desktop isn't ours) costs only the warp, so it is logged, not thrown.
+    /// </summary>
+    private static void PutCursorOnOverlay(nint overlay)
+    {
+        if (NativeMethods.GetWindowBounds(overlay) is not { } bounds)
+        {
+            return;
+        }
+
+        var middle = CursorStateMonitor.Middle(bounds);
+        try
+        {
+            NativeMethods.MoveCursor(middle);
+            AppLog.Write(Vr.OpenVrSession.LogContext, string.Create(CultureInfo.InvariantCulture, $"edit: cursor to ({middle.X},{middle.Y})"));
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            AppLog.Write(Vr.OpenVrSession.LogContext, $"edit: cursor not moved: {ex.Message}");
+        }
     }
 
     protected override void OnExit(ExitEventArgs e)

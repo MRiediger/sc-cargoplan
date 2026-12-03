@@ -84,6 +84,10 @@ public sealed class CursorStateMonitor
     internal static bool IsOver(Point? cursor, (int X, int Y, int Width, int Height)? window) =>
         cursor is { } p && window is { } w && p.X >= w.X && p.X < w.X + w.Width && p.Y >= w.Y && p.Y < w.Y + w.Height;
 
+    /// <summary>Where VR edit puts the cursor when it goes on (K15, D132): the window's middle, in whole pixels.</summary>
+    internal static Point Middle((int X, int Y, int Width, int Height) window) =>
+        new(window.X + (window.Width / 2), window.Y + (window.Height / 2));
+
     /// <summary>
     /// The clipped cursor can't get onto the overlay at all (K15 0b: Star Citizen clips the hidden cursor to its window).
     /// Partly in reach counts as in reach; nothing known is no reason to tell.

@@ -448,6 +448,7 @@
             </DockPanel>
         </DataTemplate>
     </Window.Resources>
+    <Grid>
     <Border Background="{DynamicResource WindowBackgroundBrush}"
             BorderBrush="{DynamicResource WindowBorderBrush}"
             BorderThickness="{DynamicResource WindowBorderThickness}"
@@ -1457,4 +1458,11 @@
             </Grid>
         </DockPanel>
     </Border>
+    <!-- VR edit (K15, D132): on top of everything while the editVr key has it on, paused or not, so a key out of step with
+         the mobiGlas shows in flight. No hit test: clicks go to the overlay below as before. The Grid round both is only
+         for this layer; the Border above keeps its indent so the diff stays readable. -->
+    <Border x:Name="VrEditFrame" BorderBrush="{StaticResource VrEditBrush}" BorderThickness="3" CornerRadius="4"
+            IsHitTestVisible="False"
+            Visibility="{Binding IsVrEditing, Converter={StaticResource BooleanToVisibilityConverter}}" />
+    </Grid>
 </Window>

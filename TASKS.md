@@ -298,6 +298,24 @@ Logzeile `VR: edit on|off` bei jedem Wechsel.
    sichtbar/versteckt in die Mitte setzt?
 5. Ohne VR: F1 → Notice „VR edit needs VR on.“, am Desktop sonst alles wie v0.9.0.
 
+**Gate 1 (03.12.2026, 17:04–17:06 MEZ): nicht bestanden.** F1 schaltet VR-Edit im Takt mit dem mobiGlas
+(`Hotkey: F1 → editVr`, `VR: edit on/off`), aber beim Öffnen passierte nichts: Der Cursor stand während VR-Edit bei
+y 1255–1439, das Overlay liegt bei y 348–1012. Er kam nie hinein. Meine Begründung für „kein `MoveCursor`“ in B („im
+mobiGlas steht der Cursor, wo du hinschaust“) war falsch: In VR hat der Desktop-Cursor nichts mit dem Blick zu tun,
+und er ist versteckt. Das kurze Entsperren beim Schließen ist SC selbst: Beim Schließen zeigt es etwa 1 s seinen Cursor
+(`flags=0x1 hCursor=0x19D0DC7`), wie schon in 0b um 15:09:13. Das kommt nicht von D132.
+
+**Plan nach Gate 1 (Freigabe 03.12.2026: Versetzen beim Einschalten plus Markierung):** Präzisierung in der Planphase,
+ratifiziert durch Freigabe.
+- VR-Edit an → `SetCursorPos` einmal auf die Mitte des Overlays (`OverlayViewModel.VrEditStarted`,
+  `CursorStateMonitor.Middle`, Logzeile `VR: edit: cursor to (x,y)`). Nicht beim Aus, nicht bei Ablehnung, nicht bei
+  einem Ende von selbst.
+- Cyaner Rahmen `VrEditFrame` (`VrEditBrush` in App.xaml) über dem ganzen Overlay, solange VR-Edit an ist (auch
+  pausiert), ohne Hit-Test. Gegenargument: Bei verlorenem Takt legt das Versetzen den versteckten Cursor im Flug genau
+  aufs Overlay; der Rahmen zeigt den Zustand.
+- Offen fürs Gate: Ob man nach dem Verlassen blind zurückfindet. Wenn nicht, ist der gezeichnete Cursor mit Randpfeil
+  Schritt 2.
+
 ### [ ] Release v0.9.1
 
 Muster [release-v0.9.0.md](docs/tasks-archive/release-v0.9.0.md), Branch `release/v0.9.1`: Textabgleich (README, Wiki

@@ -16,6 +16,9 @@
              from every rank colour of every stop palette (ΔE ≥ 20, also for deuteranopia and protanopia, RouteToneTests); the
              notice amber was ΔE 9 from Okabe-Ito's orange. On a violation change this colour, never the threshold. -->
         <SolidColorBrush x:Key="MapRouteBrush" Color="#FFE040FB" />
+        <!-- VR edit (K15, D132): the frame round the overlay while the editVr key has it on. Cyan, apart from the amber of
+             "locked" and notices and from the route's violet: it says "unlocked by VR edit", not "look here". -->
+        <SolidColorBrush x:Key="VrEditBrush" Color="#FF00E5FF" />
         <!-- Map (gate finding 7a/7b): the halo round a plan's dots and the numbers in its pills, the window's dark. -->
         <SolidColorBrush x:Key="MapHaloBrush" Color="#FF141414" />
         <!-- Legend line of a delivered stop: dimmed, but lighter than the delivered cell grey, which is unreadable as text. -->

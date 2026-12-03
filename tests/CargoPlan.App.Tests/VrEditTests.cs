@@ -222,6 +222,29 @@ public class VrEditTests
     }
 
     [Fact]
+    public void Turning_vr_edit_on_asks_for_the_cursor_on_the_overlay_and_nothing_else_does()
+    {
+        // Gate 03.12.2026: in VR the desktop cursor has nothing to do with the view, it stayed below the overlay. So the
+        // app puts it there when VR edit goes on, and only then: not on a refusal, not on off, not on an end by itself.
+        var viewModel = Connected();
+        var started = 0;
+        viewModel.VrEditStarted += () => started++;
+
+        viewModel.ToggleVrEditCommand.Execute(null);
+        started.Should().Be(1);
+
+        viewModel.ToggleVrEditCommand.Execute(null);
+        viewModel.ToggleVrCommand.Execute(null);
+        viewModel.ToggleVrEditCommand.Execute(null);
+        viewModel.ToggleVrCommand.Execute(null);
+        viewModel.ApplyVrReport(new VrReport(true, null));
+        viewModel.ToggleVrEditCommand.Execute(null);
+        viewModel.ApplyVrReport(new VrReport(false, OpenVrSession.ClosedText));
+
+        started.Should().Be(2);
+    }
+
+    [Fact]
     public void Tool_windows_stay_hidden_while_vr_edit_unlocks_the_overlay()
     {
         // They are not mirrored to the headset, and topmost they would catch the next click in flight (D19).

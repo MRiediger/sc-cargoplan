@@ -33,6 +33,13 @@ public class CursorStateMonitorTests
     }
 
     [Fact]
+    public void Vr_edit_puts_the_cursor_in_the_overlays_middle()
+    {
+        CursorStateMonitor.Middle(Overlay).Should().Be(new Point(2753, 680));
+        CursorStateMonitor.IsOver(CursorStateMonitor.Middle(Overlay), Overlay).Should().BeTrue();
+    }
+
+    [Fact]
     public void An_overlay_inside_the_game_window_is_in_reach_even_if_it_sticks_out_a_little()
     {
         // 0b: the overlay ends at 3002, the clip at 3000; the cursor still gets onto most of it.

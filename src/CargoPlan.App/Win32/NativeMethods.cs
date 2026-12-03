@@ -158,8 +158,9 @@ internal static partial class NativeMethods
         GetClipCursor(out var rect) ? new Int32Rect(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top) : null;
 
     /// <summary>
-    /// Moves the cursor to <paramref name="screen"/> (screen pixels). For the drag measurement only (T8.4, M3): it drives
-    /// the drag through the cursor poll as in the game (D45), inside its own window's view.
+    /// Moves the cursor to <paramref name="screen"/> (screen pixels). For the drag measurement (T8.4, M3): it drives the drag
+    /// through the cursor poll as in the game (D45), inside its own window's view. And for VR edit (K15, D132): once, when
+    /// it goes on, into the overlay's middle; a game's clip rectangle still holds the cursor in.
     /// </summary>
     /// <exception cref="Win32Exception">The call failed (e.g. the input desktop isn't ours).</exception>
     public static void MoveCursor(Point screen)

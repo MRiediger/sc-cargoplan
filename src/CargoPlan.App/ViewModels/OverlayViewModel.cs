@@ -481,6 +481,12 @@ public sealed partial class OverlayViewModel(Ship ship, ShipCatalog? ships = nul
         }
     }
 
+    /// <summary>
+    /// VR edit went on by the key (K15, D132): the app puts the cursor in the overlay's middle. In VR the desktop cursor has
+    /// nothing to do with the view, and hidden by the game it can't be found (gate 3 Dec 2026). Not on an end or a refusal.
+    /// </summary>
+    public event Action? VrEditStarted;
+
     /// <summary>Run by the editVr hotkey (K15, D132). Without a VR connection it only says why (A13: the one writer).</summary>
     [RelayCommand]
     private void ToggleVrEdit()
@@ -495,6 +501,10 @@ public sealed partial class OverlayViewModel(Ship ship, ShipCatalog? ships = nul
         _vrEditRefused = false;
         IsVrEditing = !IsVrEditing;
         ShowVrEditNotice();
+        if (IsVrEditing)
+        {
+            VrEditStarted?.Invoke();
+        }
     }
 
     /// <summary>The one writer of <see cref="NoticeSource.VrEdit"/> (A13).</summary>
