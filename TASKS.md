@@ -204,6 +204,33 @@ Tabelle (Zustand · Vordergrund · flags · hCursor · autoLock) hier und im D11
 - Nebenbefund: 11:26:34 viermal `placeVr` in 0,5 s (userYaw 32,9° → 42,5°); der Desktop-Start um 11:34:32 lief
   `elevated: yes`.
 
+**Plan 0b → D132 (03.12.2026, Freigabe mit E1–E3):** 0b vor jedem D132-Code: bewegt sich der OS-Cursor im VR-mobiGlas
+mit der Maus, oder hält SC ihn fest (`ClipCursor` auf einen Punkt, Rücksetzen je Frame)? Davon hängt der ganze Entwurf
+ab: steht `GetCursorPos` still, rührt sich ein gezeichneter Cursor nicht, und jeder Klick landet an derselben Stelle.
+`--log-lock` schreibt dafür `clip=(l,t,r,b)` (`GetClipCursor`) in die `Lock:`-Zeile und `pos=(x,y)` höchstens einmal je
+Sekunde nach einer Bewegung. D132 danach wie im Plan der Antwort vom 03.12. (eigene `NoticeSource.VrEdit`,
+`IsVrConnected` aus `VrReport.Connected`, `editVr` nur geschrieben wenn gesetzt, Cursor-Ebene im Overlay, 33-ms-Timer,
+`MoveCursor` in die Mitte, kein `SetForegroundWindow`).
+- **E1:** Fällt 0b negativ aus (`pos` steht still oder `clip` auf einen Punkt), **hier stoppen, nicht umbauen.** Der
+  Ausweg wäre ein virtueller Cursor aus Raw-Input-Deltas (`RIDEV_INPUTSINK`, der K3.2-Fallback) plus `SetCursorPos`-Warp
+  vor jedem Klick: ein anderer Entwurf mit eigenen Gegenargumenten (der Klick landet, wo der OS-Cursor steht, nicht wo
+  der gezeichnete ist). Dann Befund hierher und Entscheidung neu.
+- **E2:** VR-Edit endet, sobald der Cursor die Fensterfläche verlässt (der 33-ms-Timer hat die Position ohnehin); beim
+  Einschalten warpt `MoveCursor` in die Mitte, man startet also immer innen. Restrisiko ist D11s Ursprungsfall: VR-Edit
+  bleibt versehentlich an, mobiGlas zu, Flug, der versteckte Cursor wandert mit dem Blick, ein Feuer- oder
+  Interaktionsklick landet auf dem Overlay. Gegenargument: ein Überschießen am Rand beim Ziehen beendet den Modus, die
+  Taste holt ihn zurück. Ins Gate (Martins Urteil, ob das stört) und ins D11-Addendum (Restrisiko und Abhilfe).
+- **E3:** Ziehen geht mit verstecktem Cursor ohne Zusatzcode: die Drags in `ShipViewControl` lesen `GetCursorPos` je
+  Frame während der Capture, weil SC fremden Fenstern kaum `WM_MOUSEMOVE` liefert (D45). Im D132-Eintrag als Begründung
+  nennen; im Gate einmal eine Kiste ziehen, nicht nur abhaken.
+
+**Stand 0b (03.12.2026):** Rot: CS0117/CS1061/CS1744 (`Clip`, `Position` fehlen). Grün: 93/93. Vorab-Lauf im Scratch:
+`clip=(0,0,3440,1440)` (nichts klemmt), je Sprung von `SetCursorPos` eine `pos`-Zeile, ein Anfahren derselben Stelle
+keine.
+
+**Protokoll Martin 0b (offen):** wie Schritt 0, ohne `--data-dir`. In VR, je mit Uhrzeit: Flug, Maus 5 s bewegen →
+F1 mobiGlas auf, Maus 5 s im Kreis bewegen, zu → Terminal benutzen, dabei Maus bewegen → ESC auf, Maus bewegen, zu.
+
 ### [ ] Release v0.9.1
 
 Muster [release-v0.9.0.md](docs/tasks-archive/release-v0.9.0.md), Branch `release/v0.9.1`: Textabgleich (README, Wiki

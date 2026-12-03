@@ -19,6 +19,9 @@ public sealed class CursorStateMonitor
 
     private readonly OverlayViewModel _viewModel;
     private readonly LockLog? _log;
+
+    // The position lines' clock (K15 step 0b); monotonic, unlike DateTime.Now.
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly DispatcherTimer _timer = new() { Interval = Interval };
 
     // GetForegroundWindow is cheap, resolving the process name is not: only on a window change.
@@ -52,9 +55,27 @@ public sealed class CursorStateMonitor
         // Unchanged values raise no PropertyChanged, so setting it every tick is free.
         _viewModel.IsAutoLocked = AutoLockRule.ShouldLock(_lastProcessName, cursor?.IsShowing ?? true);
 
-        if (_log?.Next(new LockSample(_lastProcessName, cursor?.Flags, cursor?.Handle ?? 0, _viewModel.IsAutoLocked)) is { } line)
+        if (_log is not null)
+        {
+            WriteLog(_log, cursor);
+        }
+    }
+
+    /// <summary>
+    /// <c>--log-lock</c> (K15 step 0, 0b): the readings behind the decision, the clip rectangle and, at most once a second
+    /// after a move, the position. Reads only; nothing here feeds back into the lock.
+    /// </summary>
+    private void WriteLog(LockLog log, NativeMethods.CursorState? cursor)
+    {
+        var sample = new LockSample(_lastProcessName, cursor?.Flags, cursor?.Handle ?? 0, NativeMethods.GetCursorClip(), _viewModel.IsAutoLocked);
+        if (log.Next(sample) is { } line)
         {
             AppLog.Write("Lock", line);
+        }
+
+        if (log.Position(NativeMethods.GetCursorPosition(), _clock.Elapsed) is { } position)
+        {
+            AppLog.Write("Lock", position);
         }
     }
 

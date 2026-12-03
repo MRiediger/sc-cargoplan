@@ -151,6 +151,13 @@ internal static partial class NativeMethods
     public static Point? GetCursorPosition() => GetCursorPos(out var point) ? new Point(point.x, point.y) : null;
 
     /// <summary>
+    /// The rectangle the cursor is confined to, in screen pixels: the whole screen unless a program clipped it with
+    /// ClipCursor (K15 step 0b: does Star Citizen pin the hidden cursor?). Reads only. null if the call failed.
+    /// </summary>
+    public static Int32Rect? GetCursorClip() =>
+        GetClipCursor(out var rect) ? new Int32Rect(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top) : null;
+
+    /// <summary>
     /// Moves the cursor to <paramref name="screen"/> (screen pixels). For the drag measurement only (T8.4, M3): it drives
     /// the drag through the cursor poll as in the game (D45), inside its own window's view.
     /// </summary>
@@ -216,6 +223,11 @@ internal static partial class NativeMethods
     [LibraryImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetCursorInfo(ref CURSORINFO pci);
+
+    // Source: https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getclipcursor
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetClipCursor(out RECT lpRect);
 
     // Source: https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getcursorpos
     [LibraryImport("user32.dll")]
