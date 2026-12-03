@@ -71,7 +71,7 @@ auf F1; der Auto-Lock wird **nur** in VR und **nur** per Taste übergangen, am D
 Pflicht (Luma als zweites Display); Entwurfs-Autosave bleibt im Backlog; Zahlen nur bei Core/Planer/Daten/Laufzeit, K14
 und K15 sind UI (Messung nur in K15 Schritt 0).
 
-### [ ] K14 Settings- und Editor-Fenster merken ihre Lage (03.12.2026)
+### [x] K14 Settings- und Editor-Fenster merken ihre Lage (03.12.2026)
 
 **Warum:** `SettingsWindowPlacement.NextTo` sagte es selbst („Not saved … backlog“); Martin stellt das Settings-Fenster bei
 jedem Öffnen neu zurecht. Backlog-Zeile D19 (Editor-Position) wird damit zur Hälfte erledigt.
@@ -115,6 +115,13 @@ v0.9.0.
 in den sechs betroffenen Klassen. Der Saver-Test fand eine Fixture-Lücke: ein `Window` ohne `Content` löst
 `ContentRendered` nie aus (Doku), das Testfenster bekommt einen `Border`. `Left` geht bei skaliertem Monitor über Pixel
 zurück (−6 999,85 statt −7 000), Assert mit 1 DIP Toleranz.
+
+**Abnahme (03.12.2026, Martin, Handprobe mit `--data-dir`):**
+- [x] Settings-Fenster verschieben, schließen, öffnen → steht wo es war (auch nach Neustart).
+- [x] Dasselbe mit dem Editor.
+- [x] Monitor-Anordnung geändert bzw. `left` außerhalb → Fenster sichtbar am Rand.
+- [x] Frische settings.json ohne `toolWindows` → wie v0.9.0, kein `toolWindows` in der Datei.
+- [x] Tests zuerst rot, dann grün; `dotnet build` 0 Warnungen, `dotnet test` 430 + 34 + 2536 + 2543 bestanden.
 
 ### [ ] K15 VR-Edit: Overlay in VR ohne ESC bedienen
 
