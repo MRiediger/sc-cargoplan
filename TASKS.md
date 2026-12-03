@@ -182,6 +182,28 @@ Danach die `Lock:`-Zeilen aus `%LocalAppData%\SC-CargoPlan\cargoplan.log` mit de
 Tabelle (Zustand · Vordergrund · flags · hCursor · autoLock) hier und im D11-Addendum, rohe Zeilen auf
 `spike/k15-lock-log` (nie gemergt).
 
+**Befund Schritt 0 (03.12.2026, Martin, Hull B; Log in UTC, Martin MEZ = UTC+1; Rohzeilen `spike/k15-lock-log`,
+`d659901`, `1ae4a1c`):**
+
+| Zustand | Zeit (UTC) | Vordergrund | flags | hCursor | autoLock |
+|---|---|---|---|---|---|
+| VR: Flug | ab 11:26:34.9 | StarCitizen | 0x0 | 0x0 | on |
+| VR: mobiGlas (12:27 MEZ) | 11:26:34.9–11:28:04.9 ohne Änderung | StarCitizen | **0x0** | **0x0** | **on** |
+| VR: Terminal (12:29 MEZ) | 11:28:28.5–11:30:00 ohne Änderung | StarCitizen | **0x0** | **0x0** | **on** |
+| VR: ESC-Menü (12:31 MEZ) | ab 11:31:49.8, wechselnd bis 11:32:20 | StarCitizen | 0x1 | 0x1180CE5 (SC), kurz 0x10005 | off |
+| Desktop: Flug | z. B. 11:41:12–11:41:32 | StarCitizen | 0x0 | 0x0 | on |
+| Desktop: mobiGlas und ESC (12:41 MEZ, kurz hintereinander) | 11:41:32.9–11:41:37.1, 11:41:40.5–11:41:43.2 | StarCitizen | 0x1 | 0x450905 / 0x8F0AE1 (SC) | off |
+
+- **Lesart bestätigt:** im VR-mobiGlas hält SC den OS-Cursor versteckt (`flags 0`, kein Handle), Vordergrund ist SC. Kein
+  Fall „`flags 1` mit fremdem Prozess“, der Bugfix-Pfad entfällt; D132 bleibt nötig.
+- **Neu:** auch das Terminal in VR läuft mit verstecktem Cursor. D11 („the game alone shows the cursor at terminals“) gilt
+  am Desktop, nicht in VR; `editVr` hilft also auch am Terminal.
+- Zeigt SC einen Cursor, ist es ein eigener (Handle außerhalb der Systemcursor `0x1000x`); die Handles wechseln je
+  SC-Sitzung (VR-Sitzung 0x1180CE5/0x16E00A7, Desktop-Sitzung 0x450905/0x8F0AE1), taugen also nicht als feste Kennung.
+  Welcher der zwei Desktop-Handles zu mobiGlas und welcher zu ESC gehört, gibt die Zeitangabe nicht her.
+- Nebenbefund: 11:26:34 viermal `placeVr` in 0,5 s (userYaw 32,9° → 42,5°); der Desktop-Start um 11:34:32 lief
+  `elevated: yes`.
+
 ### [ ] Release v0.9.1
 
 Muster [release-v0.9.0.md](docs/tasks-archive/release-v0.9.0.md), Branch `release/v0.9.1`: Textabgleich (README, Wiki
