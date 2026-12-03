@@ -1,6 +1,6 @@
-# Archiv: Backlog III – v0.9.1 (K14, K15)
+# Archiv: Backlog III – v0.9.1 (K14, K15, Release v0.9.1, B20)
 
-Wortgleich aus [`TASKS.md`](../../TASKS.md) verschoben am 03.12.2026 (Release v0.9.1, Stand `6af7d43`); Index und offene Tasks stehen dort. Der Release-Abschnitt folgt mit seinem Abschluss.
+Wortgleich aus [`TASKS.md`](../../TASKS.md) verschoben am 03.12.2026 (Release v0.9.1, Stand `6af7d43`); Index und offene Tasks stehen dort. Der Release-Abschnitt und Bugfix B20 folgten mit dem Abschluss des Release, wortgleich am 03.12.2026.
 
 ## Backlog III – v0.9.1 (03.12.2026)
 
@@ -304,3 +304,201 @@ with the key that opened it“ entfällt. Restrisiko: F1 mit CargoPlan vorne.
 - Terminal: aus dem Umfang genommen (Martin), Backlog-Zeile.
 - Doku: D132 mit Addendum, D11-, D97-Addenda, settings-format.md, CLAUDE.md. Die Wiki „VR mode“ folgt im
   Release-Textabgleich v0.9.1.
+
+## Release v0.9.1 (Abschluss Backlog III, Branch `release/v0.9.1`)
+
+Backlog III (K14, K15, D132) steht im [Archiv](docs/tasks-archive/backlog-iii.md); hier bleibt der Release bis zu seinem Abschluss.
+
+### [x] Release v0.9.1
+
+Muster [release-v0.9.0.md](docs/tasks-archive/release-v0.9.0.md), Branch `release/v0.9.1`: Textabgleich (README, Wiki
+„VR mode“, „Settings“) → Release-Notes mit Freigabe durch Claude.ai (K14, K15, D132; Known issue Raw-Input-Klick, falls
+das Gate ihn zeigt) → Tag → ZIP nachmessen (`check-portable.ps1`, Delta zu v0.9.0 plausibel) → Auto-Update v0.9.0 →
+v0.9.1 auf `cargotest` → Wiki-Push. Archivierung K14/K15/Release nach `backlog-iii.md`.
+
+**Befund vor dem Plan (03.12.2026):**
+- `git log v0.9.0..main`: 11 Commits ohne Merges (K14, K15, 3 × T14.6-Nachlauf), 2 Merges (`2da4dd0` K14, `6af7d43`
+  K15). `main` = `origin/main`, CI grün (Run 47152725762).
+- Pin `ships-2026.11.2`, Latest im Shipdata-Repo `ships-2026.12` (01.12., 23:07 UTC). Inhaltlich neu nur `hy_n.json`
+  „GAMA Hyūn“; `hyun.json` „GAMA Hyun“ (alter `source`-Zeitstempel) bleibt drin, gleicher `modelKey`, gleiche Racks.
+  Alle anderen Dateien unterscheiden sich nur im `source`-Zeitstempel. Der Loader verwirft keinen doppelten `modelKey`
+  (die IDs sind verschieden), die Schiffsliste zeigt den Hyun zweimal; v0.9.0 bekommt das schon über das Datenupdate.
+- Dependabot-PR #37 (coverlet 10.1.0 → 10.1.1, nur Testprojekte) offen.
+- Wiki-Klon `..\sc-cargoplan.wiki` fehlte, neu geklont (`master` = `6ab0cf8`).
+- Raw-Input-Klick: Gate 3 K15 „Ein Klick im Overlay löst nichts im Spiel aus“ → kein Known issue.
+
+**Präzisierung in der Planphase, ratifiziert durch Freigabe (03.12.2026, „Freigabe, mit diesen Entscheidungen“):**
+Stufen wie T14.6: (1) Textabgleich und Archiv → Halt 1, (2) Notes mit lokalem Pack → Halt 2 (Claude.ai), (3) Draft-PR
+nur für CI, Merge `--no-ff` lokal, Martin pusht und taggt, Release-Prüfung gegen die Downloads, Gates Auto-Update
+v0.9.0 → v0.9.1 auf `cargotest` und VR-Edit-Smoke, (4) Wiki-Merge, Nachlauf.
+- **E1** Kein Pin-Bump: Release = K14 + K15. Der Bump ist für das Duplikat irrelevant, `ships-2026.12.1` erreicht v0.9.0
+  und v0.9.1 gleich über den Datenupdate-Check. Folgen außerhalb dieses Tasks: Shipdata-Session direkt nach dem Release
+  (Ursache: Motherlode benennt den Slug um, Hyun → Hyūn, die Pipeline kennt kein „gleicher `modelKey`, neuer Dateiname =
+  Umbenennung“; dann `ships-2026.12.1`); App-Backlog-Zeile mit Datum (Loader und doppelter `modelKey`).
+- **E2** PR #37 nach dem Release; Release-Diff = genau zwei Sessions.
+- **E3** Known issues: Terminal (mit dem, was stattdessen geht: ESC-Menü), Overlay im Spielfenster, „GAMA Hyun appears
+  twice after the ships-2026.12 data update; the next data release removes the duplicate“. Raw-Input-Klick raus.
+- **K1** Wiki-Text aus D132 und dem K15-Abschnitt, wie gebaut, nicht aus der Planhistorie; jedes Verhalten aus dem Code
+  belegbar.
+
+**Befund Stufe 1 (CC, 03.12.2026):**
+- K1, Belege im Code: ESC = `VrEditEscape.Poll` (scharf nur mit VR-Edit an und `StarCitizen` vorne, nicht mit eigenem
+  Fenster vorne) → `OverlayViewModel.EndVrEdit` (nur aus); `ToggleVrEdit` (ohne Verbindung nur Notice „VR edit needs VR
+  on.“, an → `VrEditStarted` → Cursor in die Mitte); Ende auch bei `IsVrOn` aus, `IsOverlayHidden`, Trennung
+  (`ApplyVrReport`); `IsLocked` (Manual gewinnt); Notice `VrEditOutOfReachText`; Label „Edit in VR on / off“, Hinweis
+  `EditVrHint`; Rahmen `VrEditFrame`.
+- **Rückweg auf v0.9.0, am Download von v0.9.0 gemessen** (leerer `--data-dir`): `hotkeys.editVr` gesetzt →
+  `Settings not loaded, using defaults (The JSON property 'editVr' could not be mapped to any .NET member contained in
+  type 'CargoPlan.App.Settings.HotkeySettings'.)`; `toolWindows` → `kept unknown section(s) "toolWindows" as they are`,
+  keine Notice (= K14 E2). Deckt sich mit `settings-format.md`, das deshalb unverändert bleibt.
+- Wiki-Branch `v0.9.1` (`6b8d204`, lokal): `VR-mode` (Einleitung, Hotkey-Zeile `editVr`, „Using it“ ohne die überholte
+  F1-Zeile aus T14.5 G2, neuer Abschnitt „Edit in the mobiGlas (VR edit)“, Known issues Terminal, Spielfenster, Rückweg
+  v0.9.0), `Preferences` (Lage der Werkzeugfenster, vier VR-Hotkeys), `Overlay-basics` (Hotkey-Zeile, Auto-Lock in VR,
+  geteilte Tasten), `Troubleshooting` (Hyun, Block v0.9.1 mit Rückweg samt Fehlermeldung, Terminal, Spielfenster;
+  Cursor-Zeile), `Installation-and-first-start` („Coming from v0.9.0“, Rückweg, Dateitabelle), `FAQ`, `Home`, `_Footer`
+  (0.9.1). Link-Check 189 interne Links, 0 kaputt (Gegenprobe: 1 von 1 gemeldet).
+- README: VR-Zeile mit VR-Edit, Known issues „VR edit is new in v0.9.1“ (Terminal, Spielfenster, Rückweg). Nexus:
+  dieselben Zeilen, dazu Hyun; `$version` und Versionsbeispiel 0.9.1.
+- Archiv (K11): Kopf von Backlog III, K14 und K15 nach `docs/tasks-archive/backlog-iii.md`, zeichengleich gegen
+  `6af7d43` geprüft (302 Zeilen); Index-Zeile. Backlog-Zeile „doppelte Schiffsdatei“ mit Datum.
+- **Zu E1, offen für Halt 1:** `modelKey` ist nicht eindeutig; im Pin teilen ihn legitime Varianten (4 × Carrack,
+  3 × Mole, 2 × Valkyrie, 2 × Mustang Alpha). „Gleicher `modelKey` = Umbenennung“ (Pipeline) bzw. „neuere gewinnt“
+  (Loader) würde Varianten löschen. Vorschlag in der Backlog-Zeile: `modelKey` plus Name ohne Diakritika.
+
+**Halt 1 abgenommen (Martin, 03.12.2026)** mit:
+- **H1** Rückweg auf v0.9.0 als vierte Known-issue-Zeile der Notes, mit „Clear editVr first“ (gemessen am Download).
+- **H2** Kriterium für eine doppelte Schiffsdatei: `modelKey` plus normalisierter Name (Diakritika weg, Groß/Klein,
+  Leerzeichen); Termin 17.12. Auflagen für die Shipdata-Session: zuerst prüfen, ob der Motherlode-Export neben dem Slug
+  eine stabile Id führt (dann ist sie der Schlüssel, der Namensvergleich nur Rückfall); eine erkannte Umbenennung meldet
+  und stoppt die Pipeline, statt still zu löschen (Muster „override obsolete“, T12.6b).
+- **H3** Hyun nicht ins README; die Troubleshooting-Zeile im Wiki fällt nach dem Datenfix, Termin an der Shipdata-Session.
+- **H4** Die entfernte F1-Zeile war eine Annahme aus T14.5, die neue Aussage ist die 0b-Messung.
+- **H5** „Cyan frame while you fly → Esc“ wird im VR-Smoke der Stufe 3 gefahren: VR-Edit an, mobiGlas zu, fliegen,
+  ESC → Rahmen weg. Fällt es durch, ändert sich der Satz, nicht der Code.
+
+**Befund Stufe 2 (CC, 03.12.2026):**
+- Lokaler Pack auf `release/v0.9.1` (`publish.ps1 -Version 0.9.1 -DeltaBase github`): `Delta base:
+  CargoPlan-0.9.0-full.nupkg`, 16 Dateien gepatcht, 380 gleich, 0 neu; Delta 709 768 B (**0,71 MB**); Layout-Check
+  passed (394 Dateien in `current\`, 110 Schiffsdateien `ships-2026.11.2`, 5 PDBs, Version 0.9.1). ZIP 104 805 142 B
+  (99,9 MiB) gegen v0.9.0 104 794 406 B: **+10 736 B**.
+- **Blocker Linux-Tarball:** `tar.exe: Error reading archive …\cli.mtree: Can't parse line 2`, Tarball 29 B. Ursache:
+  heute (03.12.) vier Windows-Updates (KB5132688, KB5132061, KB5121794, KB5127694); das lokale `tar.exe` ist bsdtar /
+  libarchive 3.8.1 und lehnt CRLF in der mtree-Liste ab. `publish.ps1` schreibt sie mit `WriteAllLines` (CRLF unter
+  Windows). Gegenprobe im Scratch: dieselbe Liste mit LF Exit 0, mit CRLF Exit 1; mit und ohne `time` gleich. Die CI
+  (`windows-latest`) packt heute noch fehlerfrei (Run 47152725762, „Tarball check … passed“), bricht aber, sobald
+  ihre Runner das Update bekommen.
+- Notes `docs/release-notes/v0.9.1.md`, Aufbau v0.9.0: Headline · Updating · New: VR edit · Changed (Werkzeugfenster) ·
+  Files · Size · Known issues (vier neue, dann die gültigen aus v0.9.0; Cursor-Zeile ohne die T14.5-Annahme zu F1) · Fuß
+  unverändert. Link-Check: 6 externe URLs 200, 4 Wiki-Anker gegen den Branch `v0.9.1`.
+
+**Notes freigegeben (Halt 2, 03.12.2026, Claude.ai) mit K1–K3, sprachlich Z. 2 und Z. 23 übernommen:**
+- **K1** Rückweg-Zeile: Claude.ai nahm eine Notice „section toolWindows is unknown … did you mean …?“ an. **Gegenbefund
+  (CC):** v0.9.0 zeigt keine Notice, nur die Logzeile `kept unknown section(s) "toolWindows" as they are` (K14 E2, Test
+  `A_kept_section_named_like_none_gets_no_line("toolWindows")`: Abstand zu `toolWindowTheme` 5 > `MisspeltDistance` 2;
+  heute am v0.9.0-Download gemessen). Satz deshalb: „v0.9.0 keeps it untouched, with one line in its log and no notice,
+  and opens them as before“, nicht der vorgeschlagene. Martin bestätigt oder verwirft an Halt 3.
+- **K2** Terminal-Zeile: F1 am Terminal war **nicht** im Gate (K15 Gate 2: am Terminal nur F). Neuer Smoke-Schritt
+  in Stufe 3, bevor der Satz steht: am Frachtaufzug-Terminal F1 drücken: öffnet sich das mobiGlas, schaltet VR-Edit,
+  ist das Overlay klickbar? Der Satz folgt dem Ergebnis.
+- **K3** ESC-Satz („Esc closes the mobiGlas too, and ends VR edit with it“) und Wiki „Cyan frame while you fly“ unter
+  Vorbehalt bis zum Smoke (H5); fällt er durch, wird die Zeile gestrichen, nicht der Code geändert.
+- **Blocker:** B20 vor dem Tag (Martin): Fix `fix/b20-mtree-lf` ab `main`, Wächter gegen `\r` unabhängig von der
+  tar-Version, Lehre in TASKS.md; publish.ps1 ist Build, nicht App, E2 bleibt.
+
+**Nach B20 (CC, 03.12.2026):** B20 abgenommen und `--no-ff` nach `main` (`43602ae`), `main` in `release/v0.9.1`
+(`7aaecb8`). Pack neu mit `-DeltaBase github`: 16 gepatcht, 380 gleich; Delta 709 580 B (0,71 MB), ZIP 104 805 151 B,
+Full 104 849 162 B; Layout-Check passed; Tarball-Check passed (328 Dateien, 66 679 296 B). Notes unverändert richtig
+(≈ 0,7 MB, ≈ 100 MB). CLAUDE.md (Distribution): v0.9.1 99,9 MiB (+10 KB), Delta von v0.9.0 0,71 MB, Stand v0.9.1.
+
+**Vollständigkeit `git log --no-merges v0.9.0..main` (11 Commits) → Abschnitt der Notes:**
+
+| Commits | Inhalt | In den Notes |
+|---|---|---|
+| `548ef40`, `35dd8b5`, `4386f85` | T14.6: Nachlauf v0.9.0 | nein (betrifft v0.9.0) |
+| `49353a1` | K14: Werkzeugfenster merken ihre Lage (`toolWindows`) | Changed; Files; Known issue Rückweg (Satz „no problem“) |
+| `b03fc3f` | K14: Abnahme | nein |
+| `d4e832b`, `7fc63fc` | K15: `--log-lock` (Entwickler-Schalter, Schritt 0/0b) | nein (Dev-Schalter) |
+| `95b0360`, `dbc9960` | K15: Befunde Schritt 0/0b | nein; Known issues Terminal, Spielfenster stützen sich darauf |
+| `bb73a12`, `453fde5`, `fc53928` | K15: `editVr`, Versetzen + Rahmen, ESC (D132) | New: VR edit; Files; Known issues |
+| `84cb1ab`, `7075ff3` | K15: Gate 3, Abnahme | nein |
+
+**Stufe 3 (CC, 03.12.2026):** Draft-PR #39 nur für CI (Run 47162497343 success, alle drei Jobs); DoD im sauberen
+Worktree `..\sc-cargoplan-rel091` auf `fb57761`: Build `0 Warnung(en)`, `dotnet format --verify-no-changes` Exit 0,
+Tests 5609/5609 (Import 430, Ocr 34, App 2602, Core 2543). Merge `--no-ff` nach `main` (`8813121`), Pack auf dem Merge
+grün (Delta 709 731 B, ZIP 104 805 220 B). Martin hat `main` gepusht und `v0.9.1` getaggt; PR #39 steht auf „merged“.
+
+**Release-Prüfung (CC, 03.12.2026)**, alle Assets frisch in einen leeren Ordner geladen:
+
+| Prüfung | Soll | Ist |
+|---|---|---|
+| CI auf `main` (Merge-Push) | grün | Run 47166407987 success |
+| Workflow „Release“ | grün | Run 47167945879 success auf `8813121` |
+| Tag | auf dem Merge | `v0.9.1` annotiert („v0.9.1 - VR edit“), zeigt auf `8813121` = `origin/main` |
+| Release | Latest, kein Pre-Release, kein Draft | `isPrerelease false`, `isDraft false`, `releases/latest` = `v0.9.1`, 17:59:54 UTC |
+| Body | = `docs/release-notes/v0.9.1.md` | zeichengleich nach CRLF→LF (8 071 Zeichen) |
+| Assets | 7 | ZIP 104 805 136, `.sha256` 98, Full 104 849 147, Delta 704 711, Feed 734, Tarball 66 680 724, `.sha256` 107 |
+| SHA256 ZIP / Tarball | = `.sha256` | beide gleich |
+| `releases.win.json` | 0.9.1 voll + Delta, Size/SHA1/SHA256 = Asset | alle gleich; dazu `Full 0.9.0` 104 838 417 = Asset von v0.9.0 |
+| `check-portable.ps1` gegen den Download | passed | `passed (394 files in current\, 110 ship files of ships-2026.11.2, 5 PDBs, version 0.9.1)` |
+| `check-cli-tarball.ps1` gegen den Download | passed | `passed (328 files in SC-CargoPlan-Cli/, 110 ship files of ships-2026.11.2, CargoPlan.Cli executable, version 0.9.1)`; der Tarball der CI ist mit B20 gebaut |
+| ZIP-Wurzel | `SC-CargoPlan.exe`, `Update.exe`, `.portable`, `current\` | genau diese |
+| Runtime (B7) | = lokales Pack | 10.0.15 (App und Cli), `coreclr.dll` 10.0.1526.53008 beide |
+| Cli-Version | `0.9.1+8813121…` | `0.9.1+88131216f7970d7285f86a86434ef6c51e4d9592`; `ships --version` mit leerem Datenordner `ships-2026.11.2 (baseline)` |
+| OpenVR im ZIP | byte-gleich mit v0.9.0 | `openvr_api.dll` SHA256 `BAB8AC6E…` = v0.9.0; `openvr\LICENSE.txt`, `Microsoft.Windows.SDK.NET.dll`, `WinRT.Runtime.dll` da |
+| Erster Frame gegen v0.9.0 | unverändert, keiner über 1 s | abwechselnd, je leerer `--data-dir`, aus den Downloads, 5 Paare: v0.9.0 768/751/743/744/742 → **744 ms**, v0.9.1 914/742/751/734/740 → **742 ms**; kein Lauf über 1 s (Backlog-Auslöser nicht erreicht) |
+| Größe | ≈ v0.9.0, Delta ≈ 0,7 MB | ZIP +10 730 B gegen v0.9.0; Delta 0,70 MB (Notes „≈ 0.7 MB“, „about 100 MB“ stimmen) |
+| Wiki | live nach Push | `master` `0b3b82d` lokal (`--no-ff` aus `v0.9.1`), Link-Check 189 interne Links, 0 kaputt; Push Martin |
+
+**Offen für Halt 3 (Martin):** Gates Auto-Update v0.9.0 → v0.9.1 auf `cargotest`, VR-Smoke ESC im Flug (H5, K3) und
+F1 am Frachtaufzug-Terminal (K2); K1-Gegenbefund (keine Notice bei `toolWindows`) bestätigen oder verwerfen.
+
+**Halt 3 (Martin, 03.12.2026):** „gepusht, Wiki auch – Gates alle grün, du den rest“. `main` mit `6102cde` und Wiki
+`master` mit `0b3b82d` live.
+
+| Gate | Ergebnis |
+|---|---|
+| Auto-Update v0.9.0 → v0.9.1 auf `cargotest` | **bestanden** (Martin) |
+| VR-Smoke: VR-Edit an, mobiGlas zu, fliegen, ESC → Rahmen weg (H5, K3) | **bestanden** (Martin); Notes-Zeile „Esc closes the mobiGlas too, and ends VR edit with it“ und Wiki „Cyan frame while you fly“ bleiben |
+| F1 am Frachtaufzug-Terminal (K2) | **bestanden** (Martin), gelesen als: die Terminal-Zeile stimmt wie veröffentlicht (README, Notes, Wiki, Nexus unverändert) |
+| K1-Gegenbefund (keine Notice bei `toolWindows`) | ohne Einwand; der gemessene Satz bleibt |
+
+**Nachlauf (CC, 03.12.2026):** DoD-Worktree `..\sc-cargoplan-rel091` entfernt; gemergte Branches `release/v0.9.1` und
+`fix/b20-mtree-lf` lokal und remote gelöscht, Wiki-Branch `v0.9.1` gelöscht; `spike/k15-lock-log` bleibt (Beleg).
+Release-Abschnitt und B20 wortgleich nach `backlog-iii.md`, Index-Zeile erweitert. Folgen außerhalb: Shipdata-Session
+(`ships-2026.12.1`, Auflagen H2), danach die Wiki-Zeile „GAMA Hyun“ entfernen (H3); PR #37 (coverlet) nach dem Release
+(E2); Backlog-Zeile Loader-Duplikat bis 17.12.2026.
+
+**Akzeptanz (Task-Text):**
+- [x] Textabgleich README, Wiki „VR mode“, „Preferences“ (die Seite „Settings“ heißt im Wiki so) und weitere Seiten
+  (Befund Stufe 1), Wiki live (`0b3b82d`)
+- [x] Release-Notes freigegeben durch Claude.ai (Halt 2, K1–K3); Raw-Input-Klick kein Known issue (Gate 3 K15)
+- [x] Tag `v0.9.1` auf dem Merge, ZIP nachgemessen (`check-portable.ps1` passed, Delta 0,70 MB zu v0.9.0 plausibel)
+- [x] Auto-Update v0.9.0 → v0.9.1 auf `cargotest` (Martin)
+- [x] Archivierung K14/K15 (Stufe 1) und Release mit B20 (Nachlauf) nach `backlog-iii.md`
+
+## Bugfix B20 – mtree-Liste mit LF (03.12.2026, Branch `fix/b20-mtree-lf` ab `main`)
+
+### [x] B20 Linux-Tarball scheitert mit libarchive 3.8.1
+
+**Warum:** Der lokale Pack für v0.9.1 brach ab: `tar.exe: Error reading archive …\cli.mtree: Can't parse line 2`,
+Tarball 29 B. Seit den Windows-Updates vom 03.12.2026 ist `tar.exe` bsdtar / libarchive 3.8.1 und lehnt CRLF in der
+mtree-Liste ab; `publish.ps1` schrieb sie mit `WriteAllLines`. Die CI-Runner packen noch, ein gepatchter Runner
+würde den Tag-Lauf mit leerem Tarball beenden (Befund Release v0.9.1, Stufe 2). Blocker vor dem Tag (Martin).
+- Liste mit LF schreiben; danach Wächter: enthält die Datei ein `\r`, bricht `publish.ps1` mit Meldung ab (Auflage
+  Martin: schlägt auf jeder tar-Version an).
+- A2-Sweep über `build/`, `tools/`, Workflows: nur diese Stelle nutzt das Plattform-Zeilenende; `.sha256` und
+  `.ship-data/current` schreiben schon `` `n ``, `>> $env:GITHUB_ENV` liest GitHub selbst.
+
+**Akzeptanz:** lokaler Pack mit „Tarball check … passed“ (vorher rot), Gegenprobe des Wächters (CRLF wirft, LF still),
+CI grün auf `ubuntu-latest`, `windows-latest` und „Linux CLI from the release tarball“, der lokale Tarball startet unter
+WSL ohne `chmod`; Merge `--no-ff` nach `main` nach Martins Abnahme.
+
+**Abnahme (Martin, 03.12.2026):** „B20 Abnahme, merge nach main“.
+- [x] Lokaler Pack vorher rot (`Can't parse line 2`, 29 B), nachher `Tarball check: … passed (328 files in
+  SC-CargoPlan-Cli/, 110 ship files of ships-2026.11.2, CargoPlan.Cli executable, version 0.9.1)`, 66 679 332 B.
+- [x] Wächter: CRLF-Liste wirft, LF-Liste still (Scratch).
+- [x] CI Run 47161020365 (Draft-PR #38): `windows-latest`, `ubuntu-latest`, „Linux CLI from the release tarball“
+  success.
+- [ ] WSL-Start: **nicht gefahren**, WSL ist auf dieser Maschine nicht installiert. Ersatz: `check-cli-tarball.ps1`
+  prüft den Modus 0755 von `CargoPlan.Cli`, und der CI-Job „Linux CLI from the release tarball“ entpackt und startet
+  den Tarball auf `ubuntu-latest` (success). Mit der Abnahme in Kauf genommen.
