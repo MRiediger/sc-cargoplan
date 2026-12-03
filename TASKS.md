@@ -228,8 +228,30 @@ Sekunde nach einer Bewegung. D132 danach wie im Plan der Antwort vom 03.12. (eig
 `clip=(0,0,3440,1440)` (nichts klemmt), je Sprung von `SetCursorPos` eine `pos`-Zeile, ein Anfahren derselben Stelle
 keine.
 
-**Protokoll Martin 0b (offen):** wie Schritt 0, ohne `--data-dir`. In VR, je mit Uhrzeit: Flug, Maus 5 s bewegen →
+**Protokoll Martin 0b:** wie Schritt 0, ohne `--data-dir`. In VR, je mit Uhrzeit: Flug, Maus 5 s bewegen →
 F1 mobiGlas auf, Maus 5 s im Kreis bewegen, zu → Terminal benutzen, dabei Maus bewegen → ESC auf, Maus bewegen, zu.
+Zwei Läufe: 13:56–13:58 MEZ (Phasen im Log nicht sauber trennbar, Klick landete auf `vrmonitor`) und 16:09 mobiGlas,
+16:11 ESC (Mirror „One Eye Left“); ausgewertet wird der zweite. Rohzeilen auf `spike/k15-lock-log`.
+
+**Befund 0b (03.12.2026): positiv, E1 greift nicht.** Log in UTC (MEZ − 1 h). Overlay in Pixeln ≈ x 2505–3002,
+y 348–1012 (110 % DPI).
+
+| Phase | UTC | flags / hCursor | clip | autoLock | pos |
+|---|---|---|---|---|---|
+| Flug (1. Lauf) | 12:56:37–12:57:10 | 0x0 / 0x0 | (440,0,3000,1440) | on | wandert frei, auch an die Clip-Kanten (y 0, x 2999) |
+| VR-mobiGlas | 15:08:34–15:10:46 (zwei Blitzer mit SC-Cursor je < 1 s) | 0x0 / 0x0 | (440,0,3000,1440) | on | wandert frei, lange auf dem Overlay, z. B. (2636,551), (2881,544) |
+| VR-ESC | ab 15:10:46 | 0x1 / SC 0x49F0C1D, über dem Overlay 0x10005 | meist ganzer Desktop | off | Martin bearbeitet das Overlay am Desktop, Cursor im VR-Spiegel |
+
+- **Kernfrage:** der OS-Cursor bewegt sich mit verstecktem SC-Cursor mit der Maus; kein Klemmen auf einen Punkt, kein
+  Rücksetzen je Frame.
+- **mobiGlas = Flug in allen Messwerten** (flags, hCursor, clip). Automatisch „wie ESC“ ist aus dem Cursorzustand nicht
+  ableitbar; die Taste `editVr` bleibt nötig.
+- **Neu, Clip:** solange SC den Cursor versteckt, klemmt es ihn aufs SC-Fenster (hier 2560 × 1440 bei x 440). VR-Edit
+  wirkt nur, wenn das Desktop-Fenster des Overlays darin liegt; sonst drückt der Clip `SetCursorPos` an den Rand.
+- **Neu, Mitte:** beim Wechsel sichtbar ↔ versteckt setzt SC den Cursor auf die Mitte seines Fensters (1. Lauf:
+  (1720,720) viermal). Mit E2 beendet so ein Wechsel VR-Edit.
+- **ESC in VR** gibt den Lock schon heute frei (SC zeigt seinen Cursor), am Desktop bearbeitbar, Cursor im Spiegel:
+  das ist das Zielverhalten für das mobiGlas.
 
 ### [ ] Release v0.9.1
 
