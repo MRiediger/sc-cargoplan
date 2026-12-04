@@ -100,6 +100,113 @@ Regeln aus Fehlern, die durchgerutscht sind. Gelten für jeden Task.
 
 ---
 
+## Backlog IV – v0.9.2 (04.12.2026)
+
+Drei Sessions in dieser Reihenfolge (Startprompt Martin, 04.12.2026): **K16 → K17 → Release v0.9.2**. Ein Task pro
+Session, A7-Stopp ab drei Dateien, Merge `--no-ff` erst nach Abnahme. **Kein Schema-Bump:** der Platzhalter lebt in
+`routes.json` (Schema 3), `seen` kommt additiv wie `custom` und `acceptAt` (D125-Addendum); settings.json bleibt
+Schema 3 (D105-Muster). Deshalb v0.9.2 (Patch). Nächste freie D-Nummer: **D133** (K17). Die Abschluss-Session
+archiviert den Abschnitt nach `docs/tasks-archive/backlog-iv.md` (K11).
+
+Anlass (Martin, 04.12.2026): erster Umlauf des Port-Tressler-Rings mit dem Plan-Reiter, Hull B, ~2 h. (1) Die Kisten
+kosten die Zeit, nicht die Route – das Ranking braucht eine Sicht pro Kiste; (2) am Terminal musste Martin ständig
+zwischen Overlay und Vertragsliste vergleichen, welcher Rezept-Vertrag schon gefunden und welcher schon angenommen ist –
+der Platzhalter muss das selbst zeigen.
+
+Festlegungen (Präzisierungen, ratifiziert durch den Startprompt): Type-Wörter `ring | direct | system`, keine Filterung
+danach; Offer-Scans füllen die Kisten im Holo **nur bei laufendem Plan nicht**, ohne Plan bleibt der Offer-Scan
+unverändert; drei Platzhalter-Zustände open → seen → filled, `seen` überlebt den Neustart (routes.json); konfigurierbar
+sind die Textfarben der Vertragszeilen in Stationsleiste und Plan-Sektion, die Warnfarbe von „accept at …“ bleibt die
+Notice-Farbe; Plan-Block-Default (expanded/collapsed) konfigurierbar (Ausgestaltung P1 im Plan-Mode von K17); kein
+Schema-Bump, Release als Patch v0.9.2 (Martins Wort „Schema hoch“ galt plan.json; der Platzhalter liegt in routes.json).
+
+### [ ] K16 Loops: Sort ~aUEC/crate und Type-Tag (F13, F14)
+
+**Warum:** Beim Hull-B-Ring ist etwa die Hälfte der Umlaufzeit Traktor-Vorgänge. `LoopCandidate.Crates` steht in jeder
+Zeile, aber kein Sort nutzt es; der Typ einer Zeile (Ring, Direct, LEO) steckt heute nur im Titeltext.
+- `LoopSort.PerCrate` in Core; `Loops.Value`: `Reward / Crates` (Crates > 0, sonst null wie ohne Reward).
+  Settings-Wort `"crate"` neben `hour | loop | landing`; Sort-Button viertes Element `Sort: aUEC/crate`.
+- Zeilen-Zahlen: `325k/loop · ~672k/h · 162k/landing · 12.0k/crate`, `Plus` (Partial-Marker) auch hier.
+- Type: `LoopRowView.Type` aus `LoopKind` (`LocalRing → ring`, `Direct → direct`, `SystemWide → system`), Tag am Anfang
+  der Titelzeile mit gemeinsamer Breite, damit die Titel bündig bleiben. Kein Filter nach Type (A4).
+
+**Tests (zuerst rot):** `Rank` mit `PerCrate` kippt die Reihenfolge gegenüber `PerLoop` an einem Paar; `Value` null bei
+`Crates = 0`; Settings-Rundweg `loopsSort` für alle vier Wörter plus ein unbekanntes (fällt auf `hour`, Lehre B18);
+Type-Wort je `LoopKind`.
+
+**Akzeptanz:** Sort-Button zyklisch durch vier Werte, Neustart behält `crate`; Port-Tressler-Ring und ein
+Direct-Einzellauf zeigen `/crate` plausibel (Direct höher); jede Zeile trägt ihren Type; Wiki „Plan tab“ nennt den
+vierten Sort.
+
+**Plan (04.12.2026, Branch `feat/k16-loops-crate-type` ab `fe14f09`, Freigabe mit zwei Anmerkungen):**
+
+1. Befund A1 (offener Punkt 1): die Loops-Liste ist eine **Textzeile** – je Zeile ein `Button` mit drei gestapelten
+   `TextBlock`s (`OverlayWindow.xaml`, Template `LoopRowView`), kein Spaltenraster. Type wird ein Tag am Anfang der
+   Titelzeile; gemeinsame Breite per `SharedSizeGroup` statt festem `Width` (Extremwerte der Legendenschrift).
+2. Core: `LoopSort.PerCrate`, `LoopCandidate.PerCrate` (wie `PerLanding`), `Loops.Value`.
+3. App: `RoutesSettings.SortByCrate`, `Sort`, `Word`; Prüfung in `SettingsStore` („hour, loop, landing or crate“);
+   `RoutesViewModel.Sorts`, `Row`, `Fine`, `TypeOf`, `LoopRowView.Type`; XAML-Template.
+4. Doku: D124-Addendum K16, `docs/settings-format.md`, Wiki „Plan tab“ (lokaler Wiki-Branch `v0.9.2`, Push mit dem
+   Release), CLAUDE.md.
+
+Präzisierungen in der Planphase, ratifiziert durch Freigabe:
+- **/crate-Format:** `Short` schneidet ab (12 046 → „12k“), pro Kiste liegen die Werte meist bei 5k–20k. Deshalb
+  `Fine`: unter 1k wie `Short` ganzzahlig („850/crate“, nicht „0.9k“), 1k–100k eine Nachkommastelle abgeschnitten
+  („12.0k“), ab 100k wie `Short`; /loop, /h, /landing bleiben. Test über alle drei Zweige.
+- **`TypeOf(Custom)` = `"custom"`:** gleiche Haltung wie `Title(Custom)`, das für die eigene Route der Karte erreichbar
+  ist; beide bilden `LoopKind` vollständig ab, kein Wurf an einer inneren Stelle (A6).
+- **`Fine` neben `Short`** in `RoutesViewModel`, solange nur die Loops-Zeile es nutzt; braucht K17 die Zahl pro Kiste auch
+  in Rezept oder Plan-Sektion, wandern beide zusammen an einen gemeinsamen Ort (A4).
+
+**Stand (04.12.2026):** Rot: Core 7 Compile-Fehler (CS0117/CS1061 an `PerCrate`), App 5 (`Fine`, `TypeOf`, `Type`); mit
+den Typen und leerem `Fine` 16 Asserts rot (8 Format-Fälle, Sort-Zyklus, Rundweg `crate`, Fehlerzeile, XAML, Zeilen-Zahlen
+in vier Tests). Grün: `LoopsTests` 21/21, App-Klassen 248/248. Mutation je Randzweig von `Fine` (Martin, Planphase):
+ohne den Zweig unter 1k rot bei 850 und 999, ohne den Zweig ab 100k rot bei 100 000 und 150 000. Die vier bestehenden
+`Figures`-Erwartungen der Measured-Tests enden jetzt auf `· 12.0k/crate` (gleiche Loop, /crate hängt nicht an der Zeit).
+Wiki „Plan tab“ auf dem lokalen Branch `v0.9.2` (`26ae006`): Sort-Tabelle, Zeilenbeschreibung mit Tag, ein Absatz zu
+aUEC/crate. Offen: Bild-Gate (Martin).
+
+### [ ] K17 Platzhalter-Zustände, Offer-Scan unter laufendem Plan, Plan-Block-Default (F15, F16, F17)
+
+**Warum:** Am Terminal zeigt das Overlay nicht, welcher Rezept-Vertrag schon gesehen und welcher schon angenommen ist.
+Befund (Code): bei laufendem Plan im Cargo-Reiter geht ein Offer-Scan als Schätzung in die Ladung (D102) und bekommt
+nur den Notice-Anhang ` · plan: bulk` (`RouteNote.Open`); der Platzhalter ändert sich nicht. Soll: solange ein Plan
+läuft, füllt nur ein Accepted-Scan die Ladung, ein Offer-Scan markiert den Platzhalter als „gesehen“.
+- **Zustände (D133):** open (Start plan) → seen (Offer-Scan, dessen Match `Route.OpenFor` diesen offenen Platzhalter
+  nennt) → filled (Accepted-Scan, `Route.Fill`, Wahrheit `plan.json`, D125). `Placeholder.Seen` → routes.json
+  `"seen": true`, optional, nur geschrieben wenn wahr; nie automatisch zurückgenommen (Undo → wieder seen). Ein
+  Offer ohne Match ändert die Route nicht. `PlaceholderRowView.Filled` wird `State` (open | seen | filled), jede
+  Aufrufstelle ansehen.
+- **Offer-Scan bei laufendem Plan (F16):** in `OverlayViewModel.ApplyScan` vor dem Einfügen: Route läuft und Scan ist
+  Schätzung → nichts in die Ladung, `ActiveRouteViewModel.See(scanned)`; Notice `Offer seen: … – cargo unchanged` bzw.
+  `Offer not in plan – cargo unchanged`; Beobachtung läuft weiter. Ohne Route alles wie heute. A13: alle Schreiber der
+  Scan-Notice greppen, `RouteNote.Open` ablösen, nicht beide behalten.
+- **Farben (F15):** Appearance-Block `plan` (`PlanAppearance(OpenForeground, SeenForeground, FilledForeground)`) in
+  `Look` (D77), Defaults open `#99E6E6E6`, filled `#FFE6E6E6`, seen Vorschlag im Plan, Bild-Gate entscheidet; die
+  0,45-Deckkraft der Back-Zeilen entfällt; Warnfarbe ` · accept at …` bleibt. Drei Farbwähler im Abschnitt „Plan tab“.
+- **Plan-Block (F17):** `routes.planBlock` `auto` (heute, Default) | `open` | `closed` – P1, Martins Wort im Plan-Mode.
+
+**Tests (zuerst rot):** `Route.See`; `Fill` auf seen; `State` über seen × filled; ApplyScan-Verzweigung mit und ohne
+Route (Golden-Test gegen `main`); routes.json-Rundweg mit `seen` wahr/fehlend/mit `filledBy`; Settings-Rundweg
+`planBlock` und `appearance.plan`; Look-Gleichheit.
+
+**Akzeptanz (Gate am Aufzug, Martin, Hull B, Port Tressler):** Start plan → F3 aufs Offer → Zeile in Stationsleiste und
+Plan-Sektion `seen`, Holo unverändert, Notice „cargo unchanged“ → annehmen, F3 Accepted → `filled`, Kisten → Undo →
+`seen`, Kisten weg → F3 auf fremdes Offer → „not in plan“ → End plan → F3 aufs Offer wie v0.9.1. Plan-Block in jedem
+Modus über Start plan → Abfahrt → Neustart. Farben mit hellstem und dunkelstem Overlay-Hintergrund.
+
+Branch `feat/k17-placeholder-states` ab `main` nach dem K16-Merge.
+
+### [ ] Release v0.9.2
+
+Muster [release-v0.9.1](docs/tasks-archive/backlog-iii.md), Branch `release/v0.9.2`: Textabgleich (README, Wiki „Plan
+tab“, „Preferences“) → Release-Notes mit Freigabe durch Claude.ai (K16, K17, D133) → Tag → ZIP nachmessen
+(`check-portable.ps1`, Delta zu v0.9.1 plausibel) → Auto-Update v0.9.1 → v0.9.2 auf `cargotest` → Wiki-Push.
+Screenshot `plan-loops.png` (P3) zeigt die Zeilen ohne `/crate` und Tag: Neuaufnahme prüfen. Archivierung
+K16/K17/Release nach `backlog-iv.md`.
+
+---
+
 ## Backlog (nur bei Bedarf)
 
 Kein Plan, sondern Reaktion: wird erst zum Task, wenn der Anlass eintritt.

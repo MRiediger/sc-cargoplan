@@ -341,9 +341,9 @@ public static class SettingsStore
         }
 
         routes = routes with { Times = times };
-        if (routes.LoopsSort is not (RoutesSettings.SortByHour or RoutesSettings.SortByLoop or RoutesSettings.SortByLanding))
+        if (routes.LoopsSort is not (RoutesSettings.SortByHour or RoutesSettings.SortByLoop or RoutesSettings.SortByLanding or RoutesSettings.SortByCrate))
         {
-            problems.Add($"routes.loopsSort \"{routes.LoopsSort}\" is not hour, loop or landing, using hour.");
+            problems.Add($"routes.loopsSort \"{routes.LoopsSort}\" is not hour, loop, landing or crate, using hour.");
             routes = routes with { LoopsSort = RoutesSettings.SortByHour };
         }
 

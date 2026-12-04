@@ -25,9 +25,10 @@ public sealed record PortCellView(string Text, string ToolTip);
 /// contracts in the tool tip. Grey when it needs scans before it has figures.
 /// </summary>
 /// <param name="Hub">The Stanton hub whose recipe a click shows; null where there is none (system-wide, Pyro).</param>
-/// <param name="Figures">"957k/loop · ~578k/h · 160k/landing"; null without contracts.</param>
+/// <param name="Type">"ring", "direct" or "system" (K16, <see cref="RoutesViewModel.TypeOf"/>), a tag before the title.</param>
+/// <param name="Figures">"957k/loop · ~578k/h · 160k/landing · 13.7k/crate"; null without contracts.</param>
 /// <param name="Chosen">The row clicked last: "Start plan" starts it (K4 of T13.6).</param>
-public sealed record LoopRowView(LoopCandidate Loop, string Title, string? Figures, string Details, string ToolTip, bool Grey, string? Hub, bool Chosen = false)
+public sealed record LoopRowView(LoopCandidate Loop, string Type, string Title, string? Figures, string Details, string ToolTip, bool Grey, string? Hub, bool Chosen = false)
 {
     public bool CanOpen => Hub is not null;
 }
@@ -88,7 +89,7 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
     private const int MapView = 3;
 
     private static readonly (string Label, LoopSort Value)[] Sorts =
-        [("Sort: ~aUEC/h", LoopSort.PerHour), ("Sort: aUEC/loop", LoopSort.PerLoop), ("Sort: aUEC/landing", LoopSort.PerLanding)];
+        [("Sort: ~aUEC/h", LoopSort.PerHour), ("Sort: aUEC/loop", LoopSort.PerLoop), ("Sort: aUEC/landing", LoopSort.PerLanding), ("Sort: aUEC/crate", LoopSort.PerCrate)];
 
     // The four Stanton hubs in board order (Stanton1–4): the recipe's start (routes.hub).
     private static readonly (string AreaKey, string Name)[] Hubs = [.. BoardHubs.ByArea.OrderBy(h => h.Key, StringComparer.Ordinal).Select(h => (h.Key, h.Value))];
@@ -523,6 +524,25 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
         < 1_000 => reward.ToString(CultureInfo.InvariantCulture),
         < 1_000_000 => Invariant($"{reward / 1_000}k"),
         _ => Invariant($"{reward / 1_000_000.0:0.#}M"),
+    };
+
+    /// <summary>
+    /// aUEC per crate (K16): mostly 5k–20k, where <see cref="Short"/>'s whole thousands hide the order, so one decimal
+    /// between 1k and 100k, cut like Short ("12.0k", never "100.0k"); below and above as Short ("850", "150k").
+    /// </summary>
+    public static string Fine(double value) => value switch
+    {
+        < 1_000 or >= 100_000 => Short((long)value),
+        _ => Invariant($"{Math.Floor(value / 100) / 10:0.0}k"),
+    };
+
+    /// <summary>The tag before a loop's title (K16): "ring", "direct", "system"; "custom" as <see cref="Title"/> knows it.</summary>
+    public static string TypeOf(LoopKind kind) => kind switch
+    {
+        LoopKind.LocalRing => "ring",
+        LoopKind.Direct => "direct",
+        LoopKind.Custom => "custom",
+        _ => "system",
     };
 
     [RelayCommand]
@@ -1039,7 +1059,7 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
         _ => $"LEO ring from {loop.Start}",
     };
 
-    // "Everus Harbor ring" / "957k/loop · ~578k/h · 160k/landing" / "6 landings · 70 crates · 6 jumps (4 long) · travel – · templates".
+    // "Everus Harbor ring" / "957k/loop · ~578k/h · 160k/landing · 13.7k/crate" / "6 landings · 70 crates · 6 jumps (4 long) · travel – · templates".
     // With 3 runs or more and the switch on (T13.6c): "957k/loop · 718k/h · …" / "… · measured 3× · 1 h 20 min", no "~".
     private static LoopRowView Row(LoopCandidate loop, LoopTimes times, MeasuredTimes measured, bool useMeasured)
     {
@@ -1070,6 +1090,7 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
             var perHour = Loops.PerHour(loop, times, used is null ? null : measured);
             figures = loop.Reward is { } reward
                 ? Invariant($"{Short(reward)}{Plus(loop)}/loop · {(used is null ? "~" : "")}{Short((long)perHour!.Value)}{Plus(loop)}/h · {Short((long)loop.PerLanding!.Value)}{Plus(loop)}/landing")
+                    + (loop.PerCrate is { } perCrate ? Invariant($" · {Fine(perCrate)}{Plus(loop)}/crate") : "")
                 : "– aUEC: no reward in the game data, a scan shows it";
             details = Invariant($"{loop.Landings} landings · {loop.Crates} crates · {loop.Legs} jumps ({loop.LongJumps} long) · {travel} · {status}");
         }
@@ -1092,7 +1113,7 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
         });
 
         var hub = loop.Kind != LoopKind.SystemWide && loop.System == StarSystem.Stanton ? loop.Start : null;
-        return new(loop, title, figures, details, tip.ToString(), !loop.HasNumbers, hub);
+        return new(loop, TypeOf(loop.Kind), title, figures, details, tip.ToString(), !loop.HasNumbers, hub);
     }
 
     private static string Plus(LoopCandidate loop) => loop.RewardPartial ? "+" : "";

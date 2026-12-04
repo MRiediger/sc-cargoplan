@@ -1063,12 +1063,33 @@ public sealed class SettingsStoreTests : IDisposable
         loaded.Routes.Sort.Should().Be(LoopSort.PerLanding);
     }
 
+    // K16 (lesson B18): every word the sort button can reach, read, written and read again.
+    [Theory]
+    [InlineData("hour", LoopSort.PerHour)]
+    [InlineData("loop", LoopSort.PerLoop)]
+    [InlineData("landing", LoopSort.PerLanding)]
+    [InlineData("crate", LoopSort.PerCrate)]
+    public void Every_loops_sort_word_round_trips(string word, LoopSort sort)
+    {
+        WriteFile($$"""{ "schemaVersion": 3, "routes": { "loopsSort": "{{word}}" } }""");
+
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+        SettingsStore.Save(SettingsPath, loaded);
+        var (again, _) = SettingsStore.Load(SettingsPath);
+
+        problem.Should().BeNull();
+        loaded.Routes.Sort.Should().Be(sort);
+        RoutesSettings.Word(sort).Should().Be(word);
+        JsonNode.Parse(File.ReadAllText(SettingsPath))!["routes"]!["loopsSort"]!.GetValue<string>().Should().Be(word);
+        again.Should().Be(loaded);
+    }
+
     [Theory]
     [InlineData("times", """{ "station": 0 }""", "routes.times.station 0 is not 1–60 minutes, using 10.")]
     [InlineData("times", """{ "crate": 121 }""", "routes.times.crate 121 is not 5–120 seconds, using 20.")]
     [InlineData("times", """{ "jump": 31 }""", "routes.times.jump 31 is not 1–30 minutes, using 4.")]
     [InlineData("times", "null", null)]
-    [InlineData("loopsSort", "\"aUEC\"", "routes.loopsSort \"aUEC\" is not hour, loop or landing, using hour.")]
+    [InlineData("loopsSort", "\"aUEC\"", "routes.loopsSort \"aUEC\" is not hour, loop, landing or crate, using hour.")]
     [InlineData("planBlock", "\"folded\"", "routes.planBlock \"folded\" is not open or closed, using open.")]
     public void A_loop_setting_out_of_range_falls_back_with_a_line(string key, string json, string? line)
     {

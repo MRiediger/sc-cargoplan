@@ -148,7 +148,7 @@ public sealed record AppSettings(
 /// system-wide ring there (T13.4); a loop's row shows its own hub's recipe without changing this (D124).
 /// </param>
 /// <param name="Times">The loops' times (T13.4, design §4.7): missing or null = the defaults.</param>
-/// <param name="LoopsSort">What the loop list is sorted by: "hour" (~aUEC/h), "loop" or "landing" (T13.4).</param>
+/// <param name="LoopsSort">What the loop list is sorted by: "hour" (~aUEC/h), "loop", "landing" (T13.4) or "crate" (K16).</param>
 /// <param name="PlanBlock">The Cargo tab's block "Plan" (T13.6, gate 6b): "open" or "closed"; Start plan opens it, the first
 /// departure closes it, a click on its head toggles it.</param>
 /// <param name="UseMeasured">A loop flown 3 times or more with the ship ranks per hour by the median of the player's runs
@@ -193,6 +193,8 @@ public sealed record RoutesSettings(
 
     public const string SortByLanding = "landing";
 
+    public const string SortByCrate = "crate";
+
     public const string CargoTab = "cargo";
 
     public const string PlanTab = "plan";
@@ -216,6 +218,7 @@ public sealed record RoutesSettings(
     {
         SortByLoop => LoopSort.PerLoop,
         SortByLanding => LoopSort.PerLanding,
+        SortByCrate => LoopSort.PerCrate,
         _ => LoopSort.PerHour,
     };
 
@@ -224,6 +227,7 @@ public sealed record RoutesSettings(
     {
         LoopSort.PerLoop => SortByLoop,
         LoopSort.PerLanding => SortByLanding,
+        LoopSort.PerCrate => SortByCrate,
         _ => SortByHour,
     };
 

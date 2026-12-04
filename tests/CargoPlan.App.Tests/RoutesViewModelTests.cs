@@ -89,6 +89,25 @@ public sealed class RoutesViewModelTests
     [InlineData(1_234_567L, "1.2M")]
     public void Rewards_are_short(long reward, string text) => RoutesViewModel.Short(reward).Should().Be(text);
 
+    // K16: per crate one decimal between 1k and 100k, cut like Short; below and above as Short.
+    [Theory]
+    [InlineData(850.0, "850")]
+    [InlineData(999.9, "999")]
+    [InlineData(1_000.0, "1.0k")]
+    [InlineData(12_046.3, "12.0k")]
+    [InlineData(13_799.0, "13.7k")]
+    [InlineData(99_999.0, "99.9k")]
+    [InlineData(100_000.0, "100k")]
+    [InlineData(150_000.0, "150k")]
+    public void Per_crate_figures_keep_one_decimal_in_the_thousands(double value, string text) => RoutesViewModel.Fine(value).Should().Be(text);
+
+    [Theory]
+    [InlineData(LoopKind.LocalRing, "ring")]
+    [InlineData(LoopKind.Direct, "direct")]
+    [InlineData(LoopKind.SystemWide, "system")]
+    [InlineData(LoopKind.Custom, "custom")]
+    public void Every_loop_kind_has_a_type_word(LoopKind kind, string word) => RoutesViewModel.TypeOf(kind).Should().Be(word);
+
     [Fact]
     public void The_tool_tip_lists_the_templates_and_marks_the_boards_hub()
     {
@@ -497,13 +516,27 @@ public sealed class RoutesViewModelTests
         Compute(model);
 
         var everus = model.LoopRows.Single(r => r.Title == "Everus Harbor ring");
-        everus.Figures.Should().Be("325k/loop · ~672k/h · 162k/landing", "325,250 aUEC in 2 landings × 10 min + 27 crates × 20 s = 29 min");
+        everus.Figures.Should().Be("325k/loop · ~672k/h · 162k/landing · 12.0k/crate", "325,250 aUEC in 2 landings × 10 min + 27 crates × 20 s = 29 min");
         everus.Details.Should().Be("2 landings · 27 crates · 2 jumps (0 long) · travel – · templates");
+        everus.Type.Should().Be("ring");
         everus.ToolTip.Should().StartWith("Everus Harbor → HUR-L1 → Everus Harbor\nBulk · Senior Rank - Medium Cargo Haul · 325,250 aUEC · 432 SCU");
         (everus.CanOpen, everus.Grey).Should().Be((true, false));
         model.LoopRows.Single(r => r.Title == "Baijini Point ring").Details.Should().Contain("travel 22.9 Gm");
         var leo = model.LoopRows.Single(r => r.Title.StartsWith("LEO", StringComparison.Ordinal));
         (leo.Figures, leo.Details, leo.Grey, leo.CanOpen).Should().Be(((string?)null, "needs scans at Everus Harbor", true, false));
+        leo.Type.Should().Be("system");
+    }
+
+    [Fact]
+    public void A_direct_row_carries_its_type()
+    {
+        var model = Loops(null, EverusBulk, EverusDirect);
+        model.ShowShip(HullB);
+        Compute(model);
+
+        var direct = model.LoopRows.Single(r => r.Loop.Kind == LoopKind.Direct);
+        direct.Type.Should().Be("direct");
+        direct.Figures.Should().EndWith("/crate");
     }
 
     [Fact]
@@ -529,6 +562,24 @@ public sealed class RoutesViewModelTests
         model.TimesText.Should().Be("10 min · 20 s · 1 min");
         model.LoopRows.Select(r => r.Title).Take(2).Should().Equal("Everus Harbor ring", "Baijini Point ring");
         asked.Should().Be(0, "times and sort only rank");
+    }
+
+    [Fact]
+    public void The_sort_cycles_through_four_and_a_restart_keeps_crate()
+    {
+        var model = Loops();
+        model.ShowShip(HullB);
+        Compute(model);
+
+        string[] labels = [.. Enumerable.Range(0, 4).Select(_ =>
+        {
+            model.NextCommand.Execute("sort");
+            return model.SortLabel;
+        })];
+
+        labels.Should().Equal("Sort: aUEC/loop", "Sort: aUEC/landing", "Sort: aUEC/crate", "Sort: ~aUEC/h");
+        _saved.TakeLast(4).Select(s => s.LoopsSort).Should().Equal("loop", "landing", "crate", "hour");
+        Loops(RoutesSettings.Default with { LoopsSort = "crate" }).SortLabel.Should().Be("Sort: aUEC/crate");
     }
 
     // --- Measured loop times (T13.6c, D127) ---
@@ -591,7 +642,7 @@ public sealed class RoutesViewModelTests
         model.ShowRuns(EverusRuns(model, 70, 80, 150));
 
         var everus = Row(model, "Everus Harbor ring");
-        everus.Figures.Should().Be("325k/loop · 243k/h · 162k/landing", "325,250 aUEC in a median 80 min, the slow 150 aside");
+        everus.Figures.Should().Be("325k/loop · 243k/h · 162k/landing · 12.0k/crate", "325,250 aUEC in a median 80 min, the slow 150 aside");
         everus.Details.Should().Be("2 landings · 27 crates · 2 jumps (0 long) · travel – · measured 3× · 1 h 20 min");
         everus.ToolTip.Should().EndWith("\nmeasured 3×, median 1 h 20 min: 2 h 30 min (27 Nov) · 1 h 20 min (25 Nov) · 1 h 10 min (23 Nov)");
         Row(model, "Baijini Point ring").Figures.Should().Contain("~", "a loop not flown stays on the model");
@@ -607,14 +658,14 @@ public sealed class RoutesViewModelTests
         model.LoopInputsChanged += (_, _) => asked++;
 
         var everus = Row(model, "Everus Harbor ring");
-        everus.Figures.Should().Be("325k/loop · ~672k/h · 162k/landing", "T13.4's figures");
+        everus.Figures.Should().Be("325k/loop · ~672k/h · 162k/landing · 12.0k/crate", "T13.4's figures");
         everus.Details.Should().Be("2 landings · 27 crates · 2 jumps (0 long) · travel – · templates");
         everus.ToolTip.Should().EndWith("\nmeasured 3× · 1 h 20 min – not used");
         model.LoopRows.Select(r => r.Title).Take(2).Should().Equal("Everus Harbor ring", "Baijini Point ring");
 
         model.Follow(RoutesSettings.Default);
 
-        Row(model, "Everus Harbor ring").Figures.Should().Be("325k/loop · 243k/h · 162k/landing", "on again at once");
+        Row(model, "Everus Harbor ring").Figures.Should().Be("325k/loop · 243k/h · 162k/landing · 12.0k/crate", "on again at once");
         model.LoopRows.Select(r => r.Title).Take(2).Should().Equal("Baijini Point ring", "Everus Harbor ring");
         asked.Should().Be(0, "the switch only ranks");
     }
@@ -624,7 +675,7 @@ public sealed class RoutesViewModelTests
     {
         var everus = Row(MeasuredEverus(null, 70, 80), "Everus Harbor ring");
 
-        everus.Figures.Should().Be("325k/loop · ~672k/h · 162k/landing");
+        everus.Figures.Should().Be("325k/loop · ~672k/h · 162k/landing · 12.0k/crate");
         everus.Details.Should().EndWith("· templates");
         everus.ToolTip.Should().EndWith("\nmeasured 2× – 3 needed");
     }
