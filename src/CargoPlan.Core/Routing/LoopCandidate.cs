@@ -16,12 +16,13 @@ public enum LoopKind
     Custom,
 }
 
-/// <summary>What the loop list is sorted by: aUEC per hour, per loop or per landing.</summary>
+/// <summary>What the loop list is sorted by: aUEC per hour, per loop, per landing or per crate (K16).</summary>
 public enum LoopSort
 {
     PerHour,
     PerLoop,
     PerLanding,
+    PerCrate,
 }
 
 /// <summary>
@@ -81,6 +82,9 @@ public sealed record LoopCandidate(
     public bool HasNumbers => Contracts.Count > 0;
 
     public double? PerLanding => Reward is { } reward ? (double)reward / Landings : null;
+
+    /// <summary>aUEC per crate (K16): where the crates, not the route, cost the time; null without a reward or crates.</summary>
+    public double? PerCrate => Reward is { } reward && Crates > 0 ? (double)reward / Crates : null;
 
     /// <summary>The loop's time under <paramref name="times"/>: landings, crates and long jumps (design §4.7).</summary>
     public double Hours(LoopTimes times) =>

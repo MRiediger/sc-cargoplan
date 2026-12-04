@@ -125,6 +125,13 @@ public class OverlayTabStripXamlTests
         row.Attribute("Command")!.Value.Should().Contain("OpenLoopCommand");
         row.Attribute("CommandParameter")!.Value.Should().Be("{Binding}");
 
+        // K16: the type as a tag before the title, one width for all rows so the titles line up at any font size.
+        rows.Attribute("Grid.IsSharedSizeScope")!.Value.Should().Be("True");
+        var type = row.Descendants().Single(e => (string?)e.Attribute("Text") == "{Binding Type}");
+        type.Parent!.Name.LocalName.Should().Be("Grid");
+        type.Parent.Descendants().Single(e => e.Name.LocalName == "ColumnDefinition" && e.Attribute("SharedSizeGroup") is not null)
+            .Attribute("SharedSizeGroup")!.Value.Should().Be("LoopType");
+
         var sort = plan.Descendants().Single(e => e.Name.LocalName == "Button" && (string?)e.Attribute("CommandParameter") == "sort");
         sort.Attribute("Visibility")!.Value.Should().Contain("{Binding IsLoops");
         plan.Descendants().Single(e => (string?)e.Attribute("Text") == "{Binding TimesText}").Attribute("Visibility")!.Value.Should().Contain("{Binding IsLoops");

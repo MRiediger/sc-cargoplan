@@ -275,6 +275,32 @@ public class LoopsTests
     }
 
     [Fact]
+    public void Sorting_by_crate_tips_the_order_against_by_loop()
+    {
+        // K16: big pays more per loop, small more per crate (15k against 14.3k).
+        var big = Made(LoopKind.LocalRing, 1_000_000, stations: 5, crates: 70);
+        var small = Made(LoopKind.LocalRing, 600_000, stations: 2, crates: 40);
+
+        Loops.Rank([small, big], LoopSort.PerLoop, LoopTimes.Default).Should().Equal(big, small);
+        Loops.Rank([big, small], LoopSort.PerCrate, LoopTimes.Default).Should().Equal(small, big);
+        Loops.Value(small, LoopSort.PerCrate, LoopTimes.Default).Should().Be(15_000);
+        big.PerCrate.Should().BeApproximately(1_000_000 / 70.0, 1e-9);
+    }
+
+    [Fact]
+    public void Per_crate_is_null_without_crates_or_reward_and_ranks_after_the_rows_with_one()
+    {
+        var known = Made(LoopKind.LocalRing, 100_000, stations: 1, crates: 50);
+        var noCrates = Made(LoopKind.Direct, 900_000, stations: 1, crates: 0);
+        var noReward = Made(LoopKind.LocalRing, null, stations: 1, crates: 10);
+
+        noCrates.PerCrate.Should().BeNull();
+        Loops.Value(noCrates, LoopSort.PerCrate, LoopTimes.Default).Should().BeNull();
+        Loops.Value(noReward, LoopSort.PerCrate, LoopTimes.Default).Should().BeNull();
+        Loops.Rank([noCrates, noReward, known], LoopSort.PerCrate, LoopTimes.Default)[0].Should().Be(known);
+    }
+
+    [Fact]
     public void A_measured_row_overtakes_a_model_row_by_the_hour_and_leaves_loop_and_landing_alone()
     {
         // By the model the direct pays more per hour (375k against 360k, above); the ring flown in a median 50 min pays 456k.

@@ -84,12 +84,13 @@ public static class Loops
             .ThenBy(l => string.Join("|", l.Stations), StringComparer.Ordinal),
     ];
 
-    /// <summary>The figure <paramref name="sort"/> ranks by; null without a reward.</summary>
+    /// <summary>The figure <paramref name="sort"/> ranks by; null without a reward (per crate also without crates).</summary>
     public static double? Value(LoopCandidate loop, LoopSort sort, LoopTimes times, MeasuredTimes? measured = null) => sort switch
     {
         LoopSort.PerHour => PerHour(loop, times, measured),
         LoopSort.PerLoop => loop.Reward,
         LoopSort.PerLanding => loop.PerLanding,
+        LoopSort.PerCrate => loop.PerCrate,
         _ => throw new ArgumentOutOfRangeException(nameof(sort), sort, null),
     };
 
