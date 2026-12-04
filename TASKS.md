@@ -120,7 +120,7 @@ sind die Textfarben der Vertragszeilen in Stationsleiste und Plan-Sektion, die W
 Notice-Farbe; Plan-Block-Default (expanded/collapsed) konfigurierbar (Ausgestaltung P1 im Plan-Mode von K17); kein
 Schema-Bump, Release als Patch v0.9.2 (Martins Wort „Schema hoch“ galt plan.json; der Platzhalter liegt in routes.json).
 
-### [ ] K16 Loops: Sort ~aUEC/crate und Type-Tag (F13, F14)
+### [x] K16 Loops: Sort ~aUEC/crate und Type-Tag (F13, F14) (04.12.2026)
 
 **Warum:** Beim Hull-B-Ring ist etwa die Hälfte der Umlaufzeit Traktor-Vorgänge. `LoopCandidate.Crates` steht in jeder
 Zeile, aber kein Sort nutzt es; der Typ einer Zeile (Ring, Direct, LEO) steckt heute nur im Titeltext.
@@ -164,7 +164,11 @@ in vier Tests). Grün: `LoopsTests` 21/21, App-Klassen 248/248. Mutation je Rand
 ohne den Zweig unter 1k rot bei 850 und 999, ohne den Zweig ab 100k rot bei 100 000 und 150 000. Die vier bestehenden
 `Figures`-Erwartungen der Measured-Tests enden jetzt auf `· 12.0k/crate` (gleiche Loop, /crate hängt nicht an der Zeit).
 Wiki „Plan tab“ auf dem lokalen Branch `v0.9.2` (`26ae006`): Sort-Tabelle, Zeilenbeschreibung mit Tag, ein Absatz zu
-aUEC/crate. Offen: Bild-Gate (Martin).
+aUEC/crate. Voll-Lauf: Build 0 Warnungen, Tests Import 430/430, Ocr 34/34, Core 2545/2545, App 2620/2620.
+
+**Bild-Gate bestanden (Martin, 04.12.2026):** Sort zyklisch durch vier Werte, Neustart behält `crate`; Port-Tressler-Ring
+und Direct-Lauf mit plausiblem `/crate`; Tags bündig, jede Zeile trägt ihren Type; Wiki „Plan tab“ nennt den vierten
+Sort (lokal, Push mit dem Release). Merge `--no-ff` nach `main`.
 
 ### [ ] K17 Platzhalter-Zustände, Offer-Scan unter laufendem Plan, Plan-Block-Default (F15, F16, F17)
 
