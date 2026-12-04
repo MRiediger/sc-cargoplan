@@ -191,7 +191,6 @@ public sealed class ScanNoticesTests
     [InlineData(ScanReportKind.AlreadyInPlan, "filled", "Already in cargo (#3) · plan: bulk ✓ 2/10")]
     [InlineData(ScanReportKind.AlreadyInPlan, "already", "Already in cargo (#3) · plan ✓")]
     [InlineData(ScanReportKind.Added, "extra", "Scanned #3 · not in plan (extra)")]
-    [InlineData(ScanReportKind.Added, "offer", "Scanned #3 · plan: bulk")]
     public void A_scan_with_a_route_says_what_it_did_to_the_plan_last(ScanReportKind kind, string note, string expected)
     {
         // T13.6, U4: the route is "plan", the loading plan "cargo"; the route's part comes last.
@@ -200,7 +199,7 @@ public sealed class ScanNoticesTests
             "filled" => new RouteNote.Filled(RecipeKind.Bulk, 2, 10),
             "already" => new RouteNote.AlreadyFilled(),
             "extra" => new RouteNote.Extra(),
-            _ => new RouteNote.Open(RecipeKind.Bulk),
+            _ => throw new ArgumentOutOfRangeException(nameof(note), note, null),
         };
 
         ScanNotices.Text(new ScanReport(kind, 3, Route: route), null).Should().Be(expected);
@@ -214,12 +213,39 @@ public sealed class ScanNoticesTests
             .Should().Be("Scanned #3 · plan: back ✓ 2/10 (planned at HUR-L1)");
     }
 
+    // K17 (D133): an offer while a plan runs never goes into the cargo; the line says what it did to the plan.
+    [Theory]
+    [InlineData("seen", "Offer seen: Covalex Junior Small · 50,250 aUEC · plan: small – cargo unchanged")]
+    [InlineData("filled", "Offer seen: Covalex Junior Small · 50,250 aUEC · plan ✓ – cargo unchanged")]
+    [InlineData("none", "Offer not in plan: Covalex Junior Small · 50,250 aUEC – cargo unchanged")]
+    public void An_offer_under_a_running_plan_says_what_it_did_to_the_plan(string note, string expected)
+    {
+        var key = new ObservationKey(HaulContractor.Covalex, HaulRank.Junior, HaulSize.Small, false, 50_250, ["Stims"]);
+        RouteNote? route = note switch
+        {
+            "seen" => new RouteNote.Seen(RecipeKind.Small),
+            "filled" => new RouteNote.AlreadyFilled(),
+            _ => null,
+        };
+
+        ScanNotices.Text(new ScanReport(ScanReportKind.PlanOffer, Observed: key, Route: route), null).Should().Be(expected);
+    }
+
+    [Fact]
+    public void An_offer_under_a_running_plan_without_a_template_says_why_and_a_view_not_told_apart_says_so()
+    {
+        ScanNotices.Text(new ScanReport(ScanReportKind.PlanOffer, Reason: "title unreadable"), null)
+            .Should().Be("Offer not in plan: title unreadable – cargo unchanged");
+        ScanNotices.Text(new ScanReport(ScanReportKind.ViewUnclear), null)
+            .Should().Be("View unclear (offer or accepted?) – cargo unchanged while a plan runs");
+    }
+
     [Fact]
     public void An_observed_offer_of_an_open_placeholder_says_so_before_the_cargo_stays()
     {
         var key = new ObservationKey(HaulContractor.Covalex, HaulRank.Senior, HaulSize.Medium, false, 325_250, ["Waste"]);
 
-        ScanNotices.Text(new ScanReport(ScanReportKind.Observed, Observed: key, Fit: new RecipeFit.FitsAs(RecipeKind.Bulk), Route: new RouteNote.Open(RecipeKind.Bulk)), null)
+        ScanNotices.Text(new ScanReport(ScanReportKind.Observed, Observed: key, Fit: new RecipeFit.FitsAs(RecipeKind.Bulk), Route: new RouteNote.Seen(RecipeKind.Bulk)), null)
             .Should().Be("Observed (Plan tab): Covalex Senior Medium · 325,250 aUEC · fits as bulk · plan: bulk – cargo unchanged");
     }
 }

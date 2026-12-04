@@ -830,7 +830,7 @@ public sealed class SettingsSessionTests : IDisposable
         // Gate finding T13.6c (E): the window knows an IMeasuredSummary, not the Plan tab; here a fake.
         var session = Create();
         var summary = new FakeSummary("No loop measured yet with MISC Hull B – finish a plan 3 times.");
-        RoutesSettingsViewModel Window(IMeasuredSummary? measured) => new(session.Current.Routes, (_, _, _, _, _, _) => { },
+        RoutesSettingsViewModel Window(IMeasuredSummary? measured) => new(session.Current.Routes, (_, _, _, _, _, _, _) => { },
             handler => session.RoutesChanged += handler, handler => session.RoutesChanged -= handler, measured);
         var window = Window(summary);
         (window.MeasuredText, window.HasMeasuredText).Should().Be((summary.Text, true));
@@ -865,9 +865,72 @@ public sealed class SettingsSessionTests : IDisposable
         other.ShowPlanTab.Should().BeTrue();
     }
 
+    [Fact]
+    public void The_plan_blocks_start_goes_into_the_routes_section_auto_without_the_key()
+    {
+        // K17 (P1): routes.planBlockStart, written only when not auto; another window follows.
+        var session = Create();
+        RoutesSettingsViewModel Window() => new(session.Current.Routes, ChangeRoutes(session),
+            handler => session.RoutesChanged += handler, handler => session.RoutesChanged -= handler);
+        var (window, other) = (Window(), Window());
+        RoutesSettingsViewModel.BlockStartChoices.Select(c => (c.Value, c.Text)).Should().Equal(
+            ("auto", "Auto – open at Start plan, folded at the first departure"), ("open", "Always open"), ("closed", "Always folded"));
+        window.BlockStart.Should().Be("auto");
+
+        window.BlockStart = "closed";
+        session.Current.Routes.Should().Be(RoutesSettings.Default with { PlanBlockStart = "closed" });
+        other.BlockStart.Should().Be("closed");
+
+        window.BlockStart = "auto";
+        session.Current.Routes.Should().Be(RoutesSettings.Default);
+    }
+
+    [Fact]
+    public void Reset_of_the_Plan_tab_writes_every_value_but_the_tabs_switch_once_and_asks_for_the_plan_colours()
+    {
+        // K17 (Martin, D30): rank, faction, times, measured times, map legend, the block's start, and the three plan colours
+        // (SettingsViewModel.ResetPlan through Resetting); "Show the Plan tab" stays.
+        var session = Create();
+        var changed = RoutesSettings.Default with
+        {
+            Rank = "junior",
+            Faction = "hh",
+            Times = new RoutesTimes(5, 30, 8),
+            UseMeasured = false,
+            MapLegendHeight = 0.3,
+            PlanBlockStart = "open",
+            ShowPlanTab = false,
+            Tab = "plan",
+            Hub = "Port Tressler",
+            LoopsSort = "crate",
+            PlanBlock = "closed",
+        };
+        session.ChangeRoutes(changed);
+        var told = new List<RoutesSettings>();
+        session.RoutesChanged += (_, routes) => told.Add(routes);
+        var window = new RoutesSettingsViewModel(session.Current.Routes, ChangeRoutes(session),
+            handler => session.RoutesChanged += handler, handler => session.RoutesChanged -= handler);
+        var resets = 0;
+        window.Resetting += (_, _) => resets++;
+
+        window.ResetCommand.Execute(null);
+
+        session.Current.Routes.Should().Be(RoutesSettings.Default with
+        {
+            ShowPlanTab = false,
+            Tab = "plan",
+            Hub = "Port Tressler",
+            LoopsSort = "crate",
+            PlanBlock = "closed",
+        }, "the tab's own buttons and the block's state are no settings of this section");
+        told.Should().ContainSingle();
+        resets.Should().Be(1);
+        (window.Rank, window.ShowPlanTab, window.BlockStart).Should().Be(("master", false, "auto"));
+    }
+
     /// <summary>The settings window's writer of the routes section, as the app's (App.CreateRoutesSettingsViewModel).</summary>
-    private static Action<string, string?, RoutesTimes, bool, double, bool?> ChangeRoutes(SettingsSession session) =>
-        (rank, faction, times, measured, height, showPlanTab) => session.ChangeRoutes(session.Current.Routes with
+    private static Action<string, string?, RoutesTimes, bool, double, bool?, string?> ChangeRoutes(SettingsSession session) =>
+        (rank, faction, times, measured, height, showPlanTab, blockStart) => session.ChangeRoutes(session.Current.Routes with
         {
             Rank = rank,
             Faction = faction,
@@ -875,6 +938,7 @@ public sealed class SettingsSessionTests : IDisposable
             UseMeasured = measured,
             MapLegendHeight = height,
             ShowPlanTab = showPlanTab,
+            PlanBlockStart = blockStart,
         });
 
     private sealed class FakeSummary(string text) : IMeasuredSummary

@@ -158,6 +158,29 @@ public class OverlayRouteXamlTests
     }
 
     [Fact]
+    public void Placeholder_lines_take_the_plan_colour_of_their_state_and_no_opacity()
+    {
+        // K17, D133: open, seen and filled in the look's colours (appearance.plan), in the bar and the block alike; the
+        // opacity of before (0.6, back 0.45, filled 1) is gone, "accept at" keeps the notice colour.
+        var templates = Root().Descendants()
+            .Where(e => e.Name.LocalName == "DataTemplate" && (string?)e.Attribute("DataType") == "{x:Type rt:PlaceholderRowView}").ToList();
+
+        templates.Should().HaveCount(3);
+        foreach (var template in templates)
+        {
+            var line = template.Elements().First(e => e.Name.LocalName == "TextBlock");
+            line.Attribute("Opacity").Should().BeNull();
+            ((string?)line.Attribute("Foreground")).Should().Be("{DynamicResource PlanOpenBrush}");
+            template.Descendants().Where(e => e.Name.LocalName == "DataTrigger")
+                .Select(t => ((string?)t.Attribute("Binding"), (string?)t.Attribute("Value"), (string?)t.Elements().Single().Attribute("TargetName"),
+                    (string?)t.Elements().Single().Attribute("Property"), (string?)t.Elements().Single().Attribute("Value")))
+                .Should().Equal(
+                    ("{Binding State}", "Seen", "Line", "Foreground", "{DynamicResource PlanSeenBrush}"),
+                    ("{Binding State}", "Filled", "Line", "Foreground", "{DynamicResource PlanFilledBrush}"));
+        }
+    }
+
+    [Fact]
     public void A_line_parts_the_block_from_the_stop_lines()
     {
         // E1 of gate 6a.

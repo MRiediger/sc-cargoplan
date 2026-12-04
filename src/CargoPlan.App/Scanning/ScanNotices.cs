@@ -40,6 +40,11 @@ internal static class ScanNotices
         // E1 of the T13.2 approval: the Routes tab is labelled Plan, so these say "cargo" for the loading plan.
         ScanReportKind.Observed => $"Observed (Plan tab): {(report.Observed is { } key ? Template(key) : "offer")}{FitText(report.Fit)}{RouteText(report.Route)} – cargo unchanged",
         ScanReportKind.NotObserved => $"Not observed (Plan tab): {report.Reason} – cargo unchanged",
+        // K17 (D133): while a plan runs only an accepted contract goes into the cargo.
+        ScanReportKind.PlanOffer when report.Route is RouteNote.Seen or RouteNote.AlreadyFilled =>
+            $"Offer seen: {Offer(report)}{RouteText(report.Route)} – cargo unchanged",
+        ScanReportKind.PlanOffer => $"Offer not in plan: {Offer(report)} – cargo unchanged",
+        ScanReportKind.ViewUnclear => "View unclear (offer or accepted?) – cargo unchanged while a plan runs",
         _ => throw new ArgumentOutOfRangeException(nameof(report), report.Kind, null),
     };
 
@@ -58,9 +63,12 @@ internal static class ScanNotices
             Inv($" · plan: {Word(kind)} ✓ {count}/{total}{(planned is null ? "" : $" (planned at {planned})")}"),
         RouteNote.AlreadyFilled => " · plan ✓",
         RouteNote.Extra => " · not in plan (extra)",
-        RouteNote.Open { Kind: var kind } => $" · plan: {Word(kind)}",
+        RouteNote.Seen { Kind: var kind } => $" · plan: {Word(kind)}",
         _ => "",
     };
+
+    /// <summary>The offer's template, or why it has none ("title unreadable").</summary>
+    private static string Offer(ScanReport report) => report.Observed is { } key ? Template(key) : report.Reason ?? "offer";
 
     private static string Word(RecipeKind kind) => kind == RecipeKind.Return ? "back" : kind.ToString().ToLowerInvariant();
 

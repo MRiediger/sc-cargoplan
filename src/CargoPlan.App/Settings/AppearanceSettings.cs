@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace CargoPlan.App.Settings;
 
 // The overlay's look in settings.json (schema 2, D31). Colours are "#AARRGGBB" text, so the model needs no WPF types:
@@ -17,9 +19,22 @@ public sealed record AppearanceSettings(
     HeaderAppearance? Header = null,
     LegendAppearance? Legend = null,
     CrateAppearance? Crates = null,
-    ButtonAppearance? Buttons = null)
+    ButtonAppearance? Buttons = null,
+    PlanAppearance? Plan = null)
 {
     public static AppearanceSettings Default { get; } = new();
+
+    /// <summary>
+    /// The placeholder lines' colours (K17), null while they are the defaults: v0.9.1 refuses an unknown key in appearance,
+    /// so the file has the section only with colours of one's own. Set to the defaults, it is null too, so a look that
+    /// differs from a preset only in having them written still equals it. Read <see cref="EffectivePlan"/>.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PlanAppearance? Plan { get; init => field = OwnOnly(value); } = OwnOnly(Plan);
+
+    /// <summary>The placeholder lines' colours in force: the file's, or the defaults.</summary>
+    [JsonIgnore]
+    public PlanAppearance EffectivePlan => Plan ?? PlanAppearance.Default;
 
     public WindowAppearance Window { get; init; } = Window ?? WindowAppearance.Default;
 
@@ -30,6 +45,8 @@ public sealed record AppearanceSettings(
     public CrateAppearance Crates { get; init; } = Crates ?? CrateAppearance.Default;
 
     public ButtonAppearance Buttons { get; init; } = Buttons ?? ButtonAppearance.Default;
+
+    private static PlanAppearance? OwnOnly(PlanAppearance? plan) => plan == PlanAppearance.Default ? null : plan;
 }
 
 /// <summary>The overlay's background and frame. "Transparency" is the alpha of <paramref name="Background"/>.</summary>
@@ -119,6 +136,22 @@ public sealed record ButtonAppearance(
     public static ButtonAppearance Default { get; } = new();
 
     public HaloSettings Halo { get; init; } = Halo ?? HaloSettings.Off;
+}
+
+/// <summary>
+/// The lines of the route's placeholders (K17, D133), in the station bar and the block "Plan": one colour per state. The
+/// defaults are the look of before: open in the legend's grey at 60 %, filled in full; seen a pale green, at least ΔE 20 from
+/// every stop colour, the notice amber, open and filled, also for deuteranopia and protanopia (RouteToneTests).
+/// </summary>
+/// <param name="OpenForeground">No offer of its template scanned yet.</param>
+/// <param name="SeenForeground">An offer scanned at the terminal (routes.json seenBy), not accepted yet.</param>
+/// <param name="FilledForeground">Its contract accepted and in the cargo.</param>
+public sealed record PlanAppearance(
+    string OpenForeground = "#99E6E6E6",
+    string SeenForeground = "#FFD0F8C0",
+    string FilledForeground = "#FFE6E6E6")
+{
+    public static PlanAppearance Default { get; } = new();
 }
 
 /// <summary>

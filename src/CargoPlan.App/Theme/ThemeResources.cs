@@ -43,6 +43,9 @@ public static class ThemeResources
         public const string ButtonsBorderThickness = nameof(ButtonsBorderThickness);
         public const string ButtonsCornerRadius = nameof(ButtonsCornerRadius);
         public const string ButtonsHaloEffect = nameof(ButtonsHaloEffect);
+        public const string PlanOpenBrush = nameof(PlanOpenBrush);
+        public const string PlanSeenBrush = nameof(PlanSeenBrush);
+        public const string PlanFilledBrush = nameof(PlanFilledBrush);
 
         public static IReadOnlyList<string> All { get; } =
         [
@@ -52,6 +55,7 @@ public static class ThemeResources
             CratesFillAlpha, CratesEdgeBrush, CratesRackNumberBrush, CratesRackNumberFontSize, CratesHaloBrush, CratesHaloSize,
             CratesSelectionPen, CratesSelectionOutlinePen,
             ButtonsBackgroundBrush, ButtonsBorderBrush, ButtonsBorderThickness, ButtonsCornerRadius, ButtonsHaloEffect,
+            PlanOpenBrush, PlanSeenBrush, PlanFilledBrush,
         ];
     }
 
@@ -107,6 +111,12 @@ public static class ThemeResources
         resources[Keys.ButtonsBorderThickness] = new Thickness(buttons.BorderThickness);
         resources[Keys.ButtonsCornerRadius] = new CornerRadius(buttons.CornerRadius);
         Set(resources, Keys.ButtonsHaloEffect, Glow(buttons.Halo));
+
+        // The placeholder lines per state (K17, D133).
+        var plan = appearance.EffectivePlan;
+        resources[Keys.PlanOpenBrush] = Brush(plan.OpenForeground);
+        resources[Keys.PlanSeenBrush] = Brush(plan.SeenForeground);
+        resources[Keys.PlanFilledBrush] = Brush(plan.FilledForeground);
     }
 
     /// <summary>

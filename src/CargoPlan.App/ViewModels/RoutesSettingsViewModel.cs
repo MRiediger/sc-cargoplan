@@ -4,6 +4,7 @@ using CargoPlan.App.Settings;
 using CargoPlan.Core.Json;
 using CargoPlan.Core.Routing;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace CargoPlan.App.ViewModels;
 
@@ -13,7 +14,8 @@ public sealed record RoutesChoice(string Value, string Text);
 /// <summary>
 /// The settings window's section of the Plan tab (T13.3): whether the tab shows at all (K13, routes.showPlanTab); the player's rank and faction, set once instead of through the
 /// tab's filter buttons, which write the same values (routes.rank, routes.faction); the loops' times (T13.4,
-/// routes.times), which the tab only shows; whether measured loop times count (T13.6c, routes.useMeasured); the height of the custom route's bar under the map (gate finding 7b, routes.mapLegendHeight). Applied at once through the settings
+/// routes.times), which the tab only shows; whether measured loop times count (T13.6c, routes.useMeasured); the height of the custom route's bar under the map (gate finding 7b, routes.mapLegendHeight);
+/// how the block "Plan" starts (K17, routes.planBlockStart). Applied at once through the settings
 /// session (D30); its own DataContext like the Ship data section's, and it follows the session while the window is open,
 /// so a filter button's change shows here too.
 /// </summary>
@@ -22,7 +24,7 @@ public sealed partial class RoutesSettingsViewModel : ObservableObject
     /// <summary>The faction choice for "both sides"; settings.json writes null for it.</summary>
     public const string AnyFaction = "any";
 
-    private readonly Action<string, string?, RoutesTimes, bool, double, bool?> _change;
+    private readonly Action<string, string?, RoutesTimes, bool, double, bool?, string?> _change;
 
     private readonly Action<EventHandler<RoutesSettings>> _unfollow;
 
@@ -39,15 +41,15 @@ public sealed partial class RoutesSettingsViewModel : ObservableObject
     private bool _showPlanTab = true;
 
     /// <param name="change">Writes rank, faction (null = both), the loops' times, the measured times' switch, the map
-    /// legend's height (a share) and routes.showPlanTab as the file keeps it (null = shown, false = hidden) into the
-    /// session's routes section.</param>
+    /// legend's height (a share), routes.showPlanTab as the file keeps it (null = shown, false = hidden) and
+    /// routes.planBlockStart (null = auto) into the session's routes section.</param>
     /// <param name="follow">Subscribes to <see cref="SettingsSession.RoutesChanged"/>.</param>
     /// <param name="unfollow">Unsubscribes, from <see cref="Detach"/> when the window closes.</param>
     /// <param name="measured">How many loops the overlay's ship has measured, for the line under the switch; null hides it.</param>
     /// <param name="route">The overlay's route: while one runs the Plan tab switch is locked (K13); null never locks it.</param>
     public RoutesSettingsViewModel(
         RoutesSettings current,
-        Action<string, string?, RoutesTimes, bool, double, bool?> change,
+        Action<string, string?, RoutesTimes, bool, double, bool?, string?> change,
         Action<EventHandler<RoutesSettings>> follow,
         Action<EventHandler<RoutesSettings>> unfollow,
         IMeasuredSummary? measured = null,
@@ -86,6 +88,23 @@ public sealed partial class RoutesSettingsViewModel : ObservableObject
     public partial string MeasuredText { get; private set; } = "";
 
     public bool HasMeasuredText => MeasuredText.Length > 0;
+
+    /// <summary>How the block "Plan" starts (K17, P1); the settings word, "auto" for null.</summary>
+    public static IReadOnlyList<RoutesChoice> BlockStartChoices { get; } =
+    [
+        new(RoutesSettings.BlockAuto, "Auto – open at Start plan, folded at the first departure"),
+        new(RoutesSettings.BlockOpen, "Always open"),
+        new(RoutesSettings.BlockClosed, "Always folded"),
+    ];
+
+    [ObservableProperty]
+    public partial string BlockStart { get; set; } = RoutesSettings.BlockAuto;
+
+    /// <summary>
+    /// "Reset to defaults" ran (K17, D30): the window resets the section's colours too, which are the look's
+    /// (<see cref="SettingsViewModel.ResetPlan"/>).
+    /// </summary>
+    public event EventHandler? Resetting;
 
     public static IReadOnlyList<RoutesChoice> RankChoices { get; } =
         [.. Enum.GetValues<HaulRank>().Select(r => new RoutesChoice(EnumWords.Word(r), r.ToString()))];
@@ -187,6 +206,26 @@ public sealed partial class RoutesSettingsViewModel : ObservableObject
 
     partial void OnMapLegendHeightPercentChanged(int value) => Write();
 
+    partial void OnBlockStartChanged(string value) => Write();
+
+    /// <summary>
+    /// "Reset to defaults" of the section (K17, D30): every value it sets back in one write, not "Show the Plan tab", which
+    /// is a switch of its own like the hologram download (D63); then <see cref="Resetting"/> for the colours.
+    /// </summary>
+    [RelayCommand]
+    private void Reset()
+    {
+        var defaults = RoutesSettings.Default;
+        _following = true;
+        (Rank, Faction, BlockStart) = (defaults.Rank, AnyFaction, RoutesSettings.BlockAuto);
+        (Station, Crate, Jump) = (defaults.Times.Station, defaults.Times.Crate, defaults.Times.Jump);
+        UseMeasured = defaults.UseMeasured;
+        MapLegendHeightPercent = (int)Math.Round(defaults.MapLegendHeight * 100);
+        _following = false;
+        Write();
+        Resetting?.Invoke(this, EventArgs.Empty);
+    }
+
     partial void OnShowPlanTabChanged(bool value)
     {
         if (!_following)
@@ -220,7 +259,7 @@ public sealed partial class RoutesSettingsViewModel : ObservableObject
         if (!_following)
         {
             _change(Rank, Faction == AnyFaction ? null : Faction, new RoutesTimes((int)Math.Round(Station), (int)Math.Round(Crate), (int)Math.Round(Jump)), UseMeasured, MapLegendHeightPercent / 100.0,
-                _showPlanTab ? null : false);
+                _showPlanTab ? null : false, BlockStart == RoutesSettings.BlockAuto ? null : BlockStart);
         }
     }
 
@@ -234,6 +273,7 @@ public sealed partial class RoutesSettingsViewModel : ObservableObject
         (Station, Crate, Jump) = (settings.Times.Station, settings.Times.Crate, settings.Times.Jump);
         UseMeasured = settings.UseMeasured;
         MapLegendHeightPercent = (int)Math.Round(settings.MapLegendHeight * 100);
+        BlockStart = settings.PlanBlockStart ?? RoutesSettings.BlockAuto;
         _showPlanTab = settings.IsPlanTabShown;
         ShowSwitch();
         _following = false;

@@ -19,6 +19,9 @@ namespace CargoPlan.Core.Routing;
 /// <param name="CollectAt">For a way back with several pickups: where it collects the rest; null for a role that is no way back.</param>
 /// <param name="FilledBy">The scan key (D101) of the contract that filled it. Filled is what the plan says: a key no
 /// mission of the plan has any more (undo, discard) leaves the placeholder open again.</param>
+/// <param name="SeenBy">The scan key of the offer last scanned for it at the terminal (K17, D133); an offer and its
+/// accepted contract share the key, so the accepted scan fills this placeholder first. Never taken back while the route
+/// runs: after an undo the placeholder shows seen again.</param>
 public sealed record Placeholder(
     int Id,
     RecipeKind Kind,
@@ -29,7 +32,8 @@ public sealed record Placeholder(
     IReadOnlyList<string> Destinations,
     string? AcceptAt = null,
     IReadOnlyList<string>? CollectAt = null,
-    string? FilledBy = null)
+    string? FilledBy = null,
+    string? SeenBy = null)
 {
     /// <summary>Every leg at its lower band.</summary>
     public int MinScu => Legs.Sum(l => l.MinScu);
@@ -249,12 +253,14 @@ public sealed record Route(
     public static bool IsFilled(Placeholder placeholder, IReadOnlySet<string> keysInPlan) =>
         placeholder.FilledBy is { } key && keysInPlan.Contains(key);
 
+    /// <summary>Whether an offer of <paramref name="placeholder"/>'s template was scanned at the terminal (K17, D133).</summary>
+    public static bool IsSeen(Placeholder placeholder) => placeholder.SeenBy is not null;
+
     /// <summary>How many placeholders are filled (<see cref="IsFilled"/>).</summary>
     public int FilledCount(IReadOnlySet<string> keysInPlan) => Placeholders.Count(p => IsFilled(p, keysInPlan));
 
-    /// <summary>The first open placeholder of the template <paramref name="match"/> names (one of the candidates if
-    /// ambiguous, U5); null for none or no match. Also the offer scan's hint at the terminal (E(a) of T13.6).</summary>
-    public Placeholder? OpenFor(MatchResult? match, IReadOnlySet<string> keysInPlan)
+    // The open placeholders of the template(s) match names (any of the candidates if ambiguous, U5), in the route's order.
+    private IEnumerable<Placeholder> OpenOf(MatchResult? match, IReadOnlySet<string> keysInPlan)
     {
         IReadOnlyList<string> uuids = match switch
         {
@@ -262,14 +268,47 @@ public sealed record Route(
             MatchResult.Ambiguous a => [.. a.Candidates.Select(t => t.Uuid)],
             _ => [],
         };
-        return Placeholders.FirstOrDefault(p => uuids.Contains(p.TemplateUuid) && !IsFilled(p, keysInPlan));
+        return Placeholders.Where(p => uuids.Contains(p.TemplateUuid) && !IsFilled(p, keysInPlan));
+    }
+
+    /// <summary>
+    /// What an offer scanned at the terminal does to the route while it runs (K17, D133): it marks an open placeholder of
+    /// its template with <paramref name="key"/> – the one it marked already, else the first without a mark, else the first
+    /// (the last scan wins). The cargo stays as it is; only the accepted scan fills (<see cref="Fill"/>).
+    /// </summary>
+    /// <param name="match">The offer's template; null where the scan was no observation (title or reward unread).</param>
+    /// <param name="key">The offer's scan key (D101), the same as its accepted contract's.</param>
+    /// <param name="keysInPlan">The scan keys of the plan's missions.</param>
+    public static (Route Route, SeeOutcome Outcome) See(Route route, MatchResult? match, string key, IReadOnlySet<string> keysInPlan)
+    {
+        if (match is not (MatchResult.Matched or MatchResult.Ambiguous))
+        {
+            return (route, new SeeOutcome.None());
+        }
+
+        var open = route.OpenOf(match, keysInPlan).ToList();
+        if (open.FirstOrDefault(p => p.SeenBy == key) is { } marked)
+        {
+            return (route, new SeeOutcome.Seen(marked));
+        }
+
+        // Every open one marked by another offer: the last scan wins (condition of the K17 approval). It is the offer the
+        // player has in front of him; two marks on one placeholder would have no picture.
+        if ((open.FirstOrDefault(p => p.SeenBy is null) ?? open.FirstOrDefault()) is not { } target)
+        {
+            return (route, new SeeOutcome.AlreadyFilled());
+        }
+
+        var now = target with { SeenBy = key };
+        return (route with { Placeholders = [.. route.Placeholders.Select(p => p.Id == target.Id ? now : p)] }, new SeeOutcome.Seen(now));
     }
 
     /// <summary>
     /// What a scan does to the route (U3, U9.2, D125). Only an accepted contract the plan took fills: an estimate (an
     /// offer, a view not told apart, D102) or a refused update leaves the route as it is. Then, in turn: a placeholder
-    /// filled by this key already is <see cref="FillOutcome.AlreadyFilled"/>; the first open placeholder of the matched
-    /// template takes the key (a key of the extras moves to it); a key among the extras is already there; anything else
+    /// filled by this key already is <see cref="FillOutcome.AlreadyFilled"/>; the open placeholder of the matched template
+    /// its offer marked (<see cref="Placeholder.SeenBy"/>, K17), else the first open one, takes the key (a key of the extras
+    /// moves to it); a key among the extras is already there; anything else
     /// is an extra. <see cref="ScanChange.AlreadyInPlan"/> fills too (K3 of T13.6): the scan key (D101) has no title,
     /// so a contract scanned before the route started can only be placed by scanning it again.
     /// </summary>
@@ -288,7 +327,9 @@ public sealed record Route(
             return (route, new FillOutcome.AlreadyFilled(filled));
         }
 
-        if (route.OpenFor(match, keysInPlan) is { } open)
+        // The placeholder its offer marked first (K17, D133), else the first open one as before.
+        var candidates = route.OpenOf(match, keysInPlan).ToList();
+        if ((candidates.FirstOrDefault(p => p.SeenBy == scan.Key) ?? candidates.FirstOrDefault()) is { } open)
         {
             var now = open with { FilledBy = scan.Key };
             return (route with
@@ -308,6 +349,23 @@ public sealed record Route(
 /// <param name="ScanNo">The mission's scan number (#n).</param>
 /// <param name="PlaceholderId">The placeholder it filled; null for an extra.</param>
 public sealed record Adoption(int ScanNo, int? PlaceholderId);
+
+/// <summary>What an offer did to the route (<see cref="Route.See"/>, K17).</summary>
+public abstract record SeeOutcome
+{
+    private SeeOutcome()
+    {
+    }
+
+    /// <summary>The offer marks <paramref name="Placeholder"/> (newly or again).</summary>
+    public sealed record Seen(Placeholder Placeholder) : SeeOutcome;
+
+    /// <summary>Its template's placeholders are all filled: the offer of a contract the plan holds.</summary>
+    public sealed record AlreadyFilled : SeeOutcome;
+
+    /// <summary>No placeholder of the route has its template, or the offer was no observation.</summary>
+    public sealed record None : SeeOutcome;
+}
 
 /// <summary>What a scan did to the route (<see cref="Route.Fill"/>).</summary>
 public abstract record FillOutcome

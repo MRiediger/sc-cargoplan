@@ -1185,6 +1185,84 @@ public sealed class SettingsStoreTests : IDisposable
         SavedFile()["routes"]!.AsObject().ContainsKey("showPlanTab").Should().BeFalse();
     }
 
+    // K17 (P1): routes.planBlockStart, the block's mode next to its state (planBlock); written only when not auto, since
+    // v0.9.1 refuses an unknown key in routes (like showPlanTab).
+
+    [Theory]
+    [InlineData(null, PlanBlockMode.Auto)]
+    [InlineData("open", PlanBlockMode.Open)]
+    [InlineData("closed", PlanBlockMode.Closed)]
+    public void The_plan_blocks_start_mode_survives_write_read_write_and_auto_writes_no_key(string? word, PlanBlockMode mode)
+    {
+        var settings = AppSettings.Default with { Routes = RoutesSettings.Default with { PlanBlockStart = word } };
+
+        SettingsStore.Save(SettingsPath, settings);
+        var first = File.ReadAllText(SettingsPath);
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+        SettingsStore.Save(SettingsPath, loaded);
+
+        problem.Should().BeNull();
+        loaded.Should().Be(settings);
+        loaded.Routes.BlockMode.Should().Be(mode);
+        File.ReadAllText(SettingsPath).Should().Be(first);
+        SavedFile()["routes"]!.AsObject().ContainsKey("planBlockStart").Should().Be(word is not null);
+    }
+
+    [Theory]
+    [InlineData("\"auto\"", null)]
+    [InlineData("\"folded\"", "routes.planBlockStart \"folded\" is not auto, open or closed, using auto.")]
+    public void A_plan_block_start_of_auto_or_out_of_the_format_reads_as_auto_and_loses_its_key(string json, string? line)
+    {
+        WriteFile($$"""{ "schemaVersion": 3, "routes": { "planBlockStart": {{json}} } }""");
+
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+        SettingsStore.Save(SettingsPath, loaded);
+
+        loaded.Routes.Should().Be(RoutesSettings.Default);
+        problem.Should().Be(line is null ? null : $"settings.json: {line}");
+        SavedFile()["routes"]!.AsObject().ContainsKey("planBlockStart").Should().BeFalse();
+    }
+
+    // K17: appearance.plan, the placeholder lines' colours per state; written only when not the defaults, since v0.9.1
+    // refuses an unknown key in appearance.
+
+    [Fact]
+    public void The_plan_colours_survive_write_read_write_and_the_defaults_write_no_key()
+    {
+        PlanAppearance.Default.Should().Be(new PlanAppearance("#99E6E6E6", "#FFD0F8C0", "#FFE6E6E6"));
+        AppearanceSettings.Default.Plan.Should().BeNull();
+        AppearanceSettings.Default.EffectivePlan.Should().Be(PlanAppearance.Default);
+        (AppearanceSettings.Default with { Plan = PlanAppearance.Default }).Should().Be(AppearanceSettings.Default, "the defaults are no colours of one's own");
+
+        SettingsStore.Save(SettingsPath, AppSettings.Default);
+        SavedFile()["appearance"]!.AsObject().ContainsKey("plan").Should().BeFalse();
+
+        var settings = AppSettings.Default with
+        {
+            Appearance = AppearanceSettings.Default with { Plan = new PlanAppearance("#80FFFFFF", "#FFA0A0FF", "#FFFFFFFF") },
+        };
+        SettingsStore.Save(SettingsPath, settings);
+        var first = File.ReadAllText(SettingsPath);
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+        SettingsStore.Save(SettingsPath, loaded);
+
+        problem.Should().BeNull();
+        loaded.Should().Be(settings);
+        File.ReadAllText(SettingsPath).Should().Be(first);
+        SavedFile()["appearance"]!["plan"]!.AsObject().Select(p => p.Key).Should().Equal("openForeground", "seenForeground", "filledForeground");
+    }
+
+    [Fact]
+    public void A_plan_colour_that_is_none_falls_back_with_a_line_and_the_rest_keep_theirs()
+    {
+        WriteFile("""{ "schemaVersion": 3, "appearance": { "plan": { "seenForeground": "mint", "filledForeground": "#FFFFFFFF" } } }""");
+
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+
+        loaded.Appearance.EffectivePlan.Should().Be(PlanAppearance.Default with { FilledForeground = "#FFFFFFFF" });
+        problem.Should().Be("settings.json: appearance.plan.seenForeground \"mint\" is not a color (#AARRGGBB or #RRGGBB), using #FFD0F8C0.");
+    }
+
     [Fact]
     public void Routes_keep_what_the_file_says()
     {

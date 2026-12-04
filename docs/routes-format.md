@@ -281,11 +281,18 @@ What the recipe's line shows, kept with the route, so a later data release chang
 | `acceptAt` | string | Required for a way back, optional for any other role: the station where it is accepted when not at the hub at the start (a contract the LEO ring or a custom route takes on the way, T13.7b, D125 addendum; additive in schema 3). The station bar lists and simulates it there. |
 | `collectAt` | array of strings | Only for a way back, required there: the next stations it collects at (several pickups); empty for one pickup. |
 | `filledBy` | string | Optional: the scan key (`plan.json`, `scan.key`) of the accepted contract that filled it. |
+| `seenBy` | string | Optional: the scan key of an offer of its template scanned at the terminal while the route ran (K17, D133; additive in schema 3); left out until one was. It stays once filled. |
 
 **Filled is what the plan says.** A placeholder counts as filled while `plan.json` has a mission with its `filledBy` key.
 An undo or Discard cargo takes the mission out, and the placeholder is open again; the next accepted scan of its
 template fills it anew. Only a scan in the **accepted** view fills; an offer never does. A scan whose template has no
-open placeholder is an extra. **Start plan takes the cargo:** every accepted Covalex contract already in `plan.json`
+open placeholder is an extra.
+
+**Seen is what the terminal showed (K17, D133).** While a route runs an offer goes into the cargo no more: it writes its
+scan key as `seenBy` to the first open placeholder of its template without one; the same key again changes nothing, and
+with every open one marked the last offer scanned takes the first. The accepted contract fills the placeholder whose
+`seenBy` is its key first (offer and accepted share the key), else the first open one. A placeholder is shown open,
+seen (`seenBy` set) or filled (filled wins); an undo shows it seen again. **Start plan takes the cargo:** every accepted Covalex contract already in `plan.json`
 that fits exactly one open placeholder's template fills it, every other accepted contract is an extra (a Red Wind one
 too: its card has no reward to tell it by, so its next accepted scan moves it into its placeholder).
 

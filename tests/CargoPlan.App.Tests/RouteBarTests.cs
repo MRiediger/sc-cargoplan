@@ -1,4 +1,5 @@
 using CargoPlan.App.Routing;
+using CargoPlan.App.Settings;
 using CargoPlan.App.ViewModels;
 using CargoPlan.Core.Missions;
 using CargoPlan.Core.Models;
@@ -54,8 +55,47 @@ public sealed class RouteBarTests
 
     private readonly List<bool> _block = [];
 
-    private ActiveRouteViewModel Model(Route? route, bool blockOpen = true) =>
-        new(route, _saved.Add, new HaulingLoad.Loaded(new HaulingData([], Places), []), _runs.Add, () => _now, blockOpen, _block.Add);
+    private ActiveRouteViewModel Model(Route? route, bool blockOpen = true, PlanBlockMode blockStart = PlanBlockMode.Auto) =>
+        new(route, _saved.Add, new HaulingLoad.Loaded(new HaulingData([], Places), []), _runs.Add, () => _now, blockOpen, _block.Add, blockStart);
+
+    [Theory]
+    [InlineData(PlanBlockMode.Open, true)]
+    [InlineData(PlanBlockMode.Closed, false)]
+    public void A_fixed_block_start_holds_at_the_app_start_and_Start_plan_and_never_folds_at_the_departure(PlanBlockMode mode, bool open)
+    {
+        // K17 (P1): routes.planBlockStart open or closed; a click still toggles for the session.
+        var model = Model(null, blockOpen: !open, blockStart: mode);
+        model.IsBlockOpen.Should().Be(open, "the app start takes the mode, not the state kept");
+        model.Show(Cargo(), HullA);
+
+        model.Start(Ring(Out(1, Riker, 50_000))).Should().BeTrue();
+        model.IsBlockOpen.Should().Be(open, "Start plan");
+        model.NextStationCommand.Execute(null);
+        model.IsBlockOpen.Should().Be(open, "no fold at the departure");
+        model.ToggleBlockCommand.Execute(null);
+        model.IsBlockOpen.Should().Be(!open, "a click toggles");
+
+        Model(_saved.Last(), blockOpen: _block.Last(), blockStart: mode).IsBlockOpen.Should().Be(open, "a restart takes the mode again");
+        model.HeaderToolTip.Should().Be(ActiveRouteViewModel.FixedBlockToolTip);
+    }
+
+    [Fact]
+    public void A_mode_set_in_the_settings_window_applies_at_once_and_auto_keeps_the_block_as_it_is()
+    {
+        // K17 (P1), D30: the settings window applies at once; auto leaves the state, open and closed set it.
+        var model = Model(null, blockOpen: true);
+        model.Show(Cargo(), HullA);
+        model.Start(Ring(Out(1, Riker, 50_000))).Should().BeTrue();
+
+        model.BlockMode = PlanBlockMode.Closed;
+        (model.IsBlockOpen, model.HeaderToolTip).Should().Be((false, ActiveRouteViewModel.FixedBlockToolTip));
+        model.BlockMode = PlanBlockMode.Auto;
+        (model.IsBlockOpen, model.HeaderToolTip).Should().Be((false, ActiveRouteViewModel.BlockToolTip));
+        model.BlockMode = PlanBlockMode.Open;
+        model.IsBlockOpen.Should().BeTrue();
+        model.NextStationCommand.Execute(null);
+        model.IsBlockOpen.Should().BeTrue("open never folds at the departure");
+    }
 
     [Fact]
     public void The_block_is_open_from_Start_plan_folds_at_the_first_departure_and_a_click_on_its_head_toggles_it_for_the_next_start()
@@ -88,9 +128,9 @@ public sealed class RouteBarTests
         var model = Model(route);
         model.Show(Cargo(), HullA);
 
-        model.StationRows.Select(r => (r.Text, r.Filled)).Should().Equal(
-            ("✓ #1 · accept: Small · Junior Rank - Small Cargo Haul · 50,000 aUEC · Riker", true),
-            ("accept: Small · Junior Rank - Small Cargo Haul · 40,000 aUEC · Orison", false));
+        model.StationRows.Select(r => (r.Text, r.State)).Should().Equal(
+            ("✓ #1 · accept: Small · Junior Rank - Small Cargo Haul · 50,000 aUEC · Riker", PlaceholderState.Filled),
+            ("accept: Small · Junior Rank - Small Cargo Haul · 40,000 aUEC · Orison", PlaceholderState.Open));
     }
 
     [Fact]

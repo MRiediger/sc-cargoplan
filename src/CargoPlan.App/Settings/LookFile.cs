@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace CargoPlan.App.Settings;
 
@@ -16,7 +17,8 @@ public static class LookFile
 
     /// <summary>
     /// Reads a look file onto <paramref name="current"/>: a look key or an appearance section the file leaves out stays as
-    /// it is; inside a section the file has, a missing value takes its default, as settings.json reads it (D31). Values
+    /// it is; inside a section the file has, a missing value takes its default, as settings.json reads it (D31). Missing
+    /// <c>plan</c> is its defaults (K17): <see cref="Write"/> leaves it out for the defaults, as settings.json does. Values
     /// are checked like settings.json's (<see cref="AppearanceRules.Normalize(Look)"/>).
     /// </summary>
     /// <returns>The look, and one line per corrected value.</returns>
@@ -51,7 +53,8 @@ public static class LookFile
                 appearance?.Header ?? current.Appearance.Header,
                 appearance?.Legend ?? current.Appearance.Legend,
                 appearance?.Crates ?? current.Appearance.Crates,
-                appearance?.Buttons ?? current.Appearance.Buttons),
+                appearance?.Buttons ?? current.Appearance.Buttons,
+                appearance?.Plan),
             content.Legend ?? current.Legend,
             content.ToolWindowTheme ?? current.ToolWindowTheme,
             content.ShipOutline ?? current.ShipOutline,
@@ -62,7 +65,7 @@ public static class LookFile
         return AppearanceRules.Normalize(merged);
     }
 
-    /// <summary>Writes every key of the look, so a file read onto any look gives this one.</summary>
+    /// <summary>Writes every key of the look, so a file read onto any look gives this one; <c>plan</c> only when not the defaults (K17).</summary>
     public static void Write(Stream stream, Look look) =>
         JsonSerializer.Serialize(
             stream,
@@ -75,7 +78,7 @@ public static class LookFile
                 look.HoloEdgeColor,
                 new LookShipView(look.MaxZoomPxPerCell),
                 look.ToolWindowTheme,
-                new LookAppearance(look.Appearance.Window, look.Appearance.Header, look.Appearance.Legend, look.Appearance.Crates, look.Appearance.Buttons)),
+                new LookAppearance(look.Appearance.Window, look.Appearance.Header, look.Appearance.Legend, look.Appearance.Crates, look.Appearance.Buttons, look.Appearance.Plan)),
             SettingsJsonContext.Default.LookFileContent);
 }
 
@@ -100,7 +103,8 @@ internal sealed record LookAppearance(
     HeaderAppearance? Header = null,
     LegendAppearance? Legend = null,
     CrateAppearance? Crates = null,
-    ButtonAppearance? Buttons = null);
+    ButtonAppearance? Buttons = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PlanAppearance? Plan = null);
 
 /// <summary>The look's part of <c>shipView</c>: the max zoom; <c>cameras</c> here is an unknown key.</summary>
 internal sealed record LookShipView(double MaxZoomPxPerCell = AppearanceRules.DefaultMaxZoom);

@@ -178,6 +178,18 @@ public partial class SettingsWindowXamlTests
         bindings.Should().Contain("Slider.Maximum={x:Static vm:RoutesSettingsViewModel.MaxMapLegendHeightPercent}");
         bindings.Should().Contain("Slider.TickFrequency=5");
         bindings.Should().Contain("TextBlock.Text={Binding MapLegendHeightText}");
+
+        // K17 (P1): the block's start; the three plan colours from the window's look (SettingsViewModel), and the section's
+        // reset (D30), which takes them too.
+        bindings.Should().Contain("ComboBox.ItemsSource={x:Static vm:RoutesSettingsViewModel.BlockStartChoices}");
+        bindings.Should().Contain("ComboBox.SelectedValue={Binding BlockStart}");
+        bindings.Should().Contain("StackPanel.DataContext={Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}");
+        bindings.Should().Contain("ContentControl.Content={Binding PlanOpenForeground, Mode=OneTime}");
+        bindings.Should().Contain("ContentControl.Content={Binding PlanSeenForeground, Mode=OneTime}");
+        bindings.Should().Contain("ContentControl.Content={Binding PlanFilledForeground, Mode=OneTime}");
+        var reset = section.Elements().Single().Elements().Last();
+        (reset.Name.LocalName, (string?)reset.Attribute("Command"), (string?)reset.Attribute("Style"))
+            .Should().Be(("Button", "{Binding ResetCommand, Mode=OneTime}", "{StaticResource ResetButtonStyle}"));
     }
 
     [Fact]

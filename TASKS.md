@@ -201,6 +201,64 @@ Modus über Start plan → Abfahrt → Neustart. Farben mit hellstem und dunkels
 
 Branch `feat/k17-placeholder-states` ab `main` nach dem K16-Merge.
 
+**Plan (04.12.2026, Branch `feat/k17-placeholder-states` ab `12457c9`, Freigabe mit einer Auflage):**
+
+1. Core: `Placeholder.SeenBy` + `PlaceholderDto.SeenBy`; `Route.See(route, match, key, keysInPlan)` → `(Route,
+   SeeOutcome)`; `Route.Fill` bevorzugt den offenen Platzhalter mit `SeenBy == scan.Key`; `Route.IsSeen`.
+2. App Scan: `ApplyScan` verzweigt nach dem Plan-Reiter-Zweig – Route läuft und Ansicht nicht Accepted → `See`, kein
+   Schritt, keine Nummer; `ScanReportKind.PlanOffer`, `ViewUnclear`; `RouteNote.Open` umbenannt in `RouteNote.Seen`
+   (A13: nicht beide); `OfferNote` und `Route.OpenFor` entfallen.
+3. Zeilen: `PlaceholderState` (Open | Seen | Filled, filled gewinnt) statt `Filled` an allen vier Bauorten; die drei
+   Templates färben per `DataTrigger` auf `State` mit `PlanOpenBrush`/`PlanSeenBrush`/`PlanFilledBrush`, ohne Opacity.
+4. Farben: `PlanAppearance` in `AppearanceSettings.Plan` (nur geschrieben, wenn nicht Default), Prüfung, Theme-Schlüssel,
+   Look-Datei; drei Farbzeilen im Abschnitt „Plan tab“.
+5. Plan-Block: `routes.planBlockStart` (`PlanBlockMode`), `ActiveRouteViewModel.BlockMode`, ComboBox „Plan block“.
+6. Reset „Plan tab“ (D30), Doku (D133, Addenda D125/D30, routes-format, settings-format, CLAUDE.md, Wiki).
+
+Präzisierungen in der Planphase, ratifiziert durch Freigabe:
+- **P1 – `routes.planBlockStart`** statt dreier Wörter in `planBlock`: `planBlock` speichert den *Zustand* (Abfahrt,
+  Klick); als Modus gelesen würde ein gespeichertes `"closed"` nach dem Update zu „fest zu, ohne Falten“. Neues Feld
+  `auto` (Default) | `open` | `closed`, nur geschrieben, wenn nicht `auto` (v0.9.1 lehnt einen unbekannten Schlüssel in
+  `routes` ab, Muster `showPlanTab`); `"auto"` von Hand gelesen = Default ohne Zeile, unbekanntes Wort → `auto` mit Zeile.
+  Der Modus wirkt sofort (D30): `open`/`closed` setzen den Block, `auto` lässt ihn.
+- **`seenBy` statt `seen: true`:** Offer und Accepted haben denselben Inhaltsschlüssel (D101); `seenBy` hält ihn, damit
+  das Accepted den Platzhalter findet, den sein Offer markiert hat.
+- **Auflage aus der Freigabe – der letzte Scan gewinnt:** sind alle offenen Platzhalter eines Templates schon von einem
+  anderen Offer markiert, überschreibt ein weiteres Offer das `SeenBy` des ersten; Notice wie beim ersten. Gegen: der
+  erste Scan verliert seine Markierung – zwei Markierungen für einen Platzhalter hätten keine Darstellung.
+- **Reset-Knopf „Plan tab“** (Backlog-Auslöser eingetreten): Rang, Fraktion, Zeiten, gemessene Zeiten, Kartenlegende,
+  Blockstart und die drei Farben, nicht „Show the Plan tab“; ein Schreiben, dann `Resetting` → `SettingsViewModel.ResetPlan`.
+- **`appearance.plan` nur geschrieben, wenn nicht Default** (settings.json und Look-Datei), fehlend = Defaults, auch in
+  der Look-Datei (abweichend von „fehlender Abschnitt behält den aktuellen Wert“): v0.9.1 liest Dateien mit
+  Standardfarben weiter, die Preset-Dateien bleiben byte-gleich zum Export.
+- **Ansicht „Unknown“** unter laufendem Plan: nicht in die Ladung, `View unclear (offer or accepted?) – cargo unchanged
+  while a plan runs`, keine Markierung.
+- **Seen-Farbe `#FFD0F8C0`** (blasses Lindgrün) statt Mint `#8CF0A8` aus dem Plan: Mint fiel im ΔE-Test durch
+  (Protanopie 15,4 zu Tol Muteds Sand `#DDCC77`), der Ersatz Periwinkle `#A0A0FF` ebenfalls (Deuteranopie 11,3 zu
+  Okabe-Itos Himmelblau). Gittersuche über helle Farben (L* ≥ 65): nur blasse Gelbgrün-/Cremetöne halten ΔE ≥ 20 zu jeder
+  Stoppfarbe, zur Notice, zu open und filled in allen drei Sehweisen; `#D0F8C0` ist der grünste davon (Minimum 22,6 zu
+  filled bei Deuteranopie, normal 30,1 zu Sand). Gegen: nah an Weiß – das Bild-Gate entscheidet endgültig.
+
+**Stand (04.12.2026):** Rot: Core vor dem Code (`See`, `SeenBy`, Auflage A/B je Fall rot gesehen); App 9 Compile-Fehler
+CS0246/CS0103 an `PlanBlockMode`, dahinter die übrigen neuen Typen und Member. Grün: App-Klassen 569/569. Mutationen:
+ohne K17-Zweig in `ApplyScan` 7 RouteScanTests rot; Falten bei Abfahrt auch mit festem Modus 2 RouteBarTests rot;
+`appearance.plan` auch als Default geschrieben 34 Settings-/Look-Tests rot (u. a. Preset-Dateien ≠ Export); `Fill` ohne
+`SeenBy`-Vorzug fangen die Core-Tests (Auflage B). Doku: D133, Addenda D125 und D30, `routes-format.md` (`seenBy`),
+`settings-format.md` (`appearance.plan`, `routes.planBlockStart`, Downgrade), CLAUDE.md; Wiki „Plan tab“ (Ablauf am
+Terminal) und „Preferences“ auf dem lokalen Branch `v0.9.2`. Voll-Lauf: format sauber, Build 0 Warnungen, Tests Import
+430/430, Ocr 34/34, Core 2552/2552, App 2649/2649. Offen: Gate am Aufzug (Martin).
+
+Nachfolger geänderter Tests (Lehre T8.6):
+
+| Vorher | Nachher |
+|---|---|
+| `RouteScanTests.An_offer_of_an_open_placeholders_template_says_so_and_fills_nothing(false, …)` | `An_offer_under_a_running_plan_marks_its_placeholder_seen_and_leaves_the_cargo` |
+| `RouteScanTests.An_offer_of_an_open_placeholders_template_says_so_and_fills_nothing(true, …)` | `An_offer_in_the_Plan_tab_keeps_its_notice_and_marks_its_placeholder_seen_too` |
+| `ScanNoticesTests` Fall `(Added, "offer", "Scanned #3 · plan: bulk")` | `An_offer_under_a_running_plan_says_what_it_did_to_the_plan` (Offer kommt unter Plan nicht mehr als `Added`) |
+| `RouteTests.Without_a_match_the_contract_is_an_extra_and_an_offer_is_told_its_open_placeholder` | `Without_a_match_the_contract_is_an_extra` + die sechs `See`-Tests (`OpenFor` entfällt) |
+| `LookFileTests.Missing_keys_and_sections_leave_the_current_look…` | dieselbe, `plan` fehlend = Defaults |
+| `PlaceholderRowView.Filled` in `RouteScanTests`, `RouteBarTests` | `State` mit `PlaceholderState` |
+
 ### [ ] Release v0.9.2
 
 Muster [release-v0.9.1](docs/tasks-archive/backlog-iii.md), Branch `release/v0.9.2`: Textabgleich (README, Wiki „Plan
@@ -252,8 +310,8 @@ Kein Plan, sondern Reaktion: wird erst zum Task, wenn der Anlass eintritt.
   App macht ([oneup03/VRto3DLib#4](https://github.com/oneup03/VRto3DLib/issues/4), Martin, 01.12.2026): dann entfallen
   Freeze-Abhilfe, „No profile“-Piepton und `auto_focus`-Recenter beim Connect. Gegen: ältere VRto3D-Versionen brauchen
   den Re-Init weiter. **Auslöser:** ein VRto3D-Release mit dem Fix; dann Gate „schließen ohne Freeze“ ohne Re-Init.
-- Reset-Knopf für den Abschnitt „Plan tab“ (D30: jeder Abschnitt hat „Reset to defaults“; fehlt seit T13.3, gefunden in
-  K13, H1). **Auslöser:** nächster Task, der den Abschnitt anfasst.
+- ~~Reset-Knopf für den Abschnitt „Plan tab“ (D30: jeder Abschnitt hat „Reset to defaults“; fehlt seit T13.3, gefunden in
+  K13, H1). **Auslöser:** nächster Task, der den Abschnitt anfasst.~~ → umgesetzt in K17.
 - ~~VR-Feed: bei reiner Cursor-Bewegung nur den Cursor neu zeichnen statt `PrintWindow` (T14.2, K3)~~ → entfällt mit
   T14.7a: WGC nimmt den Cursor selbst auf, das 100-ms-Tor begrenzt die Frames, G1 über dem Spiel +0,3 pp.
 - Red-Wind-Zwillinge live prüfen (T13.3, offen aus T13.4): Faktions-Zwillinge HH/CFP teilen heute eine mehrdeutige

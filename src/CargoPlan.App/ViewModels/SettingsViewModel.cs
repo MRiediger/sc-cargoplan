@@ -118,6 +118,10 @@ public sealed partial class SettingsViewModel : ObservableObject
         ButtonsBackground = new(appearance.Buttons.Background, AppearanceRules.MinClickableAlpha, OnChanged);
         ButtonsBorderColor = new(appearance.Buttons.BorderColor, minAlpha: 0, OnChanged);
         ButtonsHalo = new(appearance.Buttons.Halo, ButtonsHaloLabel, OnChanged);
+        var plan = appearance.EffectivePlan;
+        PlanOpenForeground = new(plan.OpenForeground, minAlpha: 0, OnChanged);
+        PlanSeenForeground = new(plan.SeenForeground, minAlpha: 0, OnChanged);
+        PlanFilledForeground = new(plan.FilledForeground, minAlpha: 0, OnChanged);
 
         LoadWindow(appearance.Window);
         LoadLegend(appearance.Legend);
@@ -125,6 +129,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         LoadCrates(appearance.Crates);
         LoadHeader(appearance.Header);
         LoadButtons(appearance.Buttons);
+        LoadPlan(plan);
         _loading = false;
         RefreshPreset();
     }
@@ -337,6 +342,17 @@ public sealed partial class SettingsViewModel : ObservableObject
     public partial double ButtonsCornerRadius { get; set; }
 
     public HaloEditor ButtonsHalo { get; }
+
+    // Plan (K17): the placeholder lines' colours per state, shown in the Plan tab section, whose reset takes them too.
+
+    public ColourField PlanOpenForeground { get; }
+
+    public ColourField PlanSeenForeground { get; }
+
+    public ColourField PlanFilledForeground { get; }
+
+    /// <summary>The Plan tab section's "Reset to defaults" (D30) for its colours; the section's other values reset there.</summary>
+    public void ResetPlan() => Batch(() => LoadPlan(PlanAppearance.Default));
 
     // Tool windows (D36): this window and the editor, not the overlay. Set once, so no reset.
 
@@ -593,6 +609,13 @@ public sealed partial class SettingsViewModel : ObservableObject
         ButtonsHalo.Load(buttons.Halo);
     }
 
+    private void LoadPlan(PlanAppearance plan)
+    {
+        PlanOpenForeground.Load(plan.OpenForeground);
+        PlanSeenForeground.Load(plan.SeenForeground);
+        PlanFilledForeground.Load(plan.FilledForeground);
+    }
+
     /// <summary>Runs <paramref name="load"/> as one change: applied once afterwards, or not at all inside the constructor.</summary>
     /// <param name="apply">What applies the change; the look's <see cref="OnChanged"/> unless a setting of its own.</param>
     private void Batch(Action load, Action? apply = null)
@@ -625,7 +648,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         new CrateAppearance(
             CratesFillAlpha, CratesEdgeAlpha, CratesRackNumberColor.Value, CratesRackNumberFontSize, CratesHalo.Value, StopPaletteNames.ToName(StopPalette),
             CratesSelectionColor.Value, CratesSelectionWidth, CratesSelectionOutline.Value),
-        new ButtonAppearance(ButtonsBackground.Value, ButtonsBorderColor.Value, ButtonsBorderThickness, ButtonsCornerRadius, ButtonsHalo.Value));
+        new ButtonAppearance(ButtonsBackground.Value, ButtonsBorderColor.Value, ButtonsBorderThickness, ButtonsCornerRadius, ButtonsHalo.Value),
+        new PlanAppearance(PlanOpenForeground.Value, PlanSeenForeground.Value, PlanFilledForeground.Value));
 
     /// <summary>After any change of the look from the window: the last preset or import notice is out of date, the box follows.</summary>
     private void Edited()
@@ -660,6 +684,7 @@ public sealed partial class SettingsViewModel : ObservableObject
                 LoadCrates(look.Appearance.Crates);
                 LoadHeader(look.Appearance.Header);
                 LoadButtons(look.Appearance.Buttons);
+                LoadPlan(look.Appearance.EffectivePlan);
                 ToolWindowTheme = ToolWindowThemes.Parse(look.ToolWindowTheme);
                 ShipOutline = ShipOutlineModes.Parse(look.ShipOutline);
                 HoloOpacityPercent = ToPercent(look.HoloOpacity);

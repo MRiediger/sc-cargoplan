@@ -87,6 +87,7 @@ public static class AppearanceRules
         var legend = appearance.Legend;
         var crates = appearance.Crates;
         var buttons = appearance.Buttons;
+        var plan = appearance.EffectivePlan;
 
         AppearanceSettings normalized = new(
             window with
@@ -129,6 +130,12 @@ public static class AppearanceRules
                 BorderThickness = check.Range("buttons.borderThickness", buttons.BorderThickness, 0, MaxBorderThickness),
                 CornerRadius = check.Range("buttons.cornerRadius", buttons.CornerRadius, 0, MaxCornerRadius),
                 Halo = check.Halo("buttons.halo", buttons.Halo),
+            },
+            plan with
+            {
+                OpenForeground = check.Colour("plan.openForeground", plan.OpenForeground, PlanAppearance.Default.OpenForeground),
+                SeenForeground = check.Colour("plan.seenForeground", plan.SeenForeground, PlanAppearance.Default.SeenForeground),
+                FilledForeground = check.Colour("plan.filledForeground", plan.FilledForeground, PlanAppearance.Default.FilledForeground),
             });
 
         return (normalized, check.Problems);

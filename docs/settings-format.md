@@ -135,6 +135,14 @@ The overlay's background `#A0141414` is a dark grey at 63 %. The crates' colours
 | `buttons.borderThickness` | Width of that frame, `0` = none | `0` | 0–10 |
 | `buttons.cornerRadius` | Rounded corners of the buttons | `3` | 0–13 |
 | `buttons.halo` | Halo around the glyphs and the button text | off | |
+| `plan.openForeground` | A placeholder line of the running plan (station bar, block "Plan", K17) no offer of its template was scanned for yet | `#99E6E6E6` | |
+| `plan.seenForeground` | Its offer scanned at the terminal (F3), not accepted yet (`routes.json` `seenBy`, D133) | `#FFD0F8C0` | |
+| `plan.filledForeground` | Its contract accepted and in the cargo | `#FFE6E6E6` | |
+
+`appearance.plan` is written only when one of its colours differs from the default, so the example above has none and
+v0.9.1 still reads a file with the default colours; it refuses one with colours of your own (unknown key) and starts
+with the defaults, as for `routes` below. The three colours are set in the settings window's "Plan tab" section, whose
+**Reset to defaults** takes them along.
 
 **`legend.fontSize`: `null` is the default and means "the Windows font size"** (the size the legend had
 before it was a setting; Windows sets it, often 11 or 12). A number overrides it. `0` does *not* mean
@@ -380,6 +388,7 @@ its default; a word out of the list or a time out of its range falls back to the
 | `routes.hub` | The Stanton hub you are at (T13.3b, D123): `"Everus Harbor"`, `"Seraphim Station"`, `"Baijini Point"` or `"Port Tressler"`; set with the Plan tab's hub button, which shows with the recipe. The recipe and the check of a scanned offer ("fits as …") use it; the loops (T13.4) measure the travel from it and start the system-wide ring there; the route (T13.6) starts there. A click on a loop's row shows that hub's recipe without changing this. Another name falls back to Everus Harbor, with a notice. | `"Everus Harbor"` |
 | `routes.loopsSort` | What the Plan tab's loop list is sorted by (T13.4): `"hour"` (~aUEC/h), `"loop"` (aUEC per loop), `"landing"` (aUEC per landing) or `"crate"` (aUEC per crate, K16); set with the list's sort button. Another word is `"hour"` with a line. | `"hour"` |
 | `routes.planBlock` | The Cargo tab's block "Plan" (T13.6): `"open"` shows a line per placeholder, `"closed"` only its head. Start plan opens it, the first departure from the hub closes it (the station bar lists what to accept at each stop), a click on its head toggles it; another word is `"open"` with a line. | `"open"` |
+| `routes.planBlockStart` | How the block "Plan" starts (K17): `"auto"` as `routes.planBlock` says (Start plan opens it, the first departure closes it), `"open"` or `"closed"` so at every app start and at Start plan, never folded at a departure; a click on its head still toggles it, `routes.planBlock` keeps that. Set in the settings window's "Plan tab" section ("Plan block"), applied at once. Written only when not `"auto"`; another word is `"auto"` with a line. | missing (`"auto"`) |
 | `routes.useMeasured` | Your own loop times (T13.6c): `true` ranks a loop you finished at least three times with the overlay's ship by the median of your last seven times (from `routes.json`, `runs`) instead of `routes.times`; its row shows "measured 3× · 1 h 20 min" and no "~". `false` ranks every loop by `routes.times`, and a row's tool tip still names your runs ("– not used"). Set in the settings window's "Plan tab" section; the line under the checkbox says how many loops the overlay's ship has measured ("No loop measured yet with MISC Hull B – finish a plan 3 times."), since until then the switch changes nothing. | `true` |
 | `routes.mapLegendHeight` | The share of the overlay's height the own plan's bar under the Plan tab's map takes at most, then it scrolls (gate finding T13.7b, D129): `0.1`–`0.9`, the settings window's "Map legend height" in percent, steps of 5. Out of range falls back to `0.5` with a line. | `0.5` |
 | `routes.times` | The loops' times for ~aUEC/h (T13.4, design §4.7): `station` minutes per landing (docking, the elevator, the short jumps near a station; 1–60), `crate` seconds per crate (5–120), `jump` minutes per quantum jump over 10 Gm (1–30); whole numbers, set in the settings window's "Plan tab" section, shown in the list's filter line. Each out of its range falls back alone, with a notice. | `{ "station": 10, "crate": 20, "jump": 4 }` |
@@ -390,7 +399,11 @@ don't know `routes`: they start with the default settings and say so, as for `sh
 using defaults (The JSON property 'routes' could not be mapped …)"). Once the older version has saved, its first save
 kept your file as `settings.json.bak`: close the overlay and rename it to `settings.json` before you start v0.8.0 again,
 since each start's first save replaces the backup. v0.8.0 doesn't know `routes.showPlanTab` either and refuses the file
-the same way, so the key is written only while the tab is hidden.
+the same way, so the key is written only while the tab is hidden. v0.9.1 doesn't know `routes.planBlockStart` and
+`appearance.plan`: both are written only when not the default, for the same reason.
+
+The settings window's "Plan tab" section has **Reset to defaults** (D30): rank, faction, times, measured times, map legend
+height, the block's start and the three plan colours; "Show the Plan tab" stays as it is.
 
 ## VR
 
@@ -448,14 +461,16 @@ ship, the ship and the hologram download switch are not in it: they belong to yo
 
 - **`schemaVersion` is 1** and comes first. A file with another number is refused with
   "schemaVersion 2 is not supported (expected 1).", whatever else it holds.
-- **What a file leaves out stays as it is:** a missing key above, or a missing section of `appearance`. Inside a section the
+- **What a file leaves out stays as it is:** a missing key above, or a missing section of `appearance` – except
+  `appearance.plan`, which export writes only with colours of your own, so a file without it gives the default plan
+  colours (K17). Inside a section the
   file has, a missing value takes its default, as in settings.json: `{ "schemaVersion": 1, "appearance": { "crates":
   { "fillAlpha": 100 } } }` changes only the crates, and resets their other values.
 - **Anything else refuses the whole file** and changes nothing: an unknown key (`cameras`, `hotkeys`, a typo), a wrong
   type, a file that isn't JSON. The overlay says why in an amber line ("Look not imported: …").
 - **Values are checked like settings.json's:** out of range is clamped, a colour that isn't one takes its default, each
   with a line in the notice.
-- Export writes every key. Importing applies at once and is saved like any change; there is no undo, the sections'
+- Export writes every key, `appearance.plan` only when not the defaults (so the presets stay as they were). Importing applies at once and is saved like any change; there is no undo, the sections'
   **Reset to defaults** are the way back, and `settings.json.bak` holds the file as it was before the first change of this
   run (see below).
 
@@ -489,7 +504,7 @@ away if you want to keep it longer.
 |---|---|---|
 | 1 | versions before the look became a setting | `overlay`, `hotkeys` |
 | 2 | v0.1.0 to v0.3.1 | plus `appearance`, `legend`, `toolWindowTheme`, `contractTracker`, `hotkeys.syncContractTracker`, `hotkeys.replan`, `hotkeys.discardPlan`, `hotkeys.undo`, `hotkeys.redo`, `hotkeys.resetView`, `ship`, `recentShips`, `shipOutline`, `downloadShipHolograms`, `holoOpacity`, `holoHullColor`, `holoEdgeColor`, `shipView` and the newer `appearance` values, each optional within version 2 |
-| 3 | v0.4.0 and later | without `contractTracker`, `hotkeys.syncContractTracker` and a camera's `pxPerCell`, `panX`, `panY`; plus `hotkeys.scanContracts` (optional); from v0.5.0 plus `updates`, from v0.6.0 plus `shipData`, from v0.8.0 plus `routes`, from v0.9.0 plus `vr` and `routes.showPlanTab`, from v0.9.1 plus `toolWindows` and `hotkeys.editVr` (all optional, no new version, D105 addenda, D120, D34 addendum K14, D132); from v0.9.0 unknown sections are kept |
+| 3 | v0.4.0 and later | without `contractTracker`, `hotkeys.syncContractTracker` and a camera's `pxPerCell`, `panX`, `panY`; plus `hotkeys.scanContracts` (optional); from v0.5.0 plus `updates`, from v0.6.0 plus `shipData`, from v0.8.0 plus `routes`, from v0.9.0 plus `vr` and `routes.showPlanTab`, from v0.9.1 plus `toolWindows` and `hotkeys.editVr`, from v0.9.2 plus `routes.planBlockStart` and `appearance.plan` (all optional, no new version, D105 addenda, D120, D34 addendum K14, D132); from v0.9.0 unknown sections are kept |
 
 ### Older files
 

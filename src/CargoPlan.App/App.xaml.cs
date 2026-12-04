@@ -434,7 +434,8 @@ public partial class App : Application
             saveBlock: open => sessionForRoutes?.ChangeRoutes(sessionForRoutes.Current.Routes with
             {
                 PlanBlock = open ? RoutesSettings.BlockOpen : RoutesSettings.BlockClosed,
-            }));
+            }),
+            blockMode: settings.Routes.BlockMode);
         var viewModel = new OverlayViewModel(ship, ships)
         {
             IsManuallyLocked = options.Locked,
@@ -457,11 +458,12 @@ public partial class App : Application
         sessionForRoutes = session;
 
         // The settings window's Plan tab section writes rank and faction too (T13.3): the tab's filter follows.
-        // K13: the section's switch shows and hides the tab at once.
+        // K13: the section's switch shows and hides the tab at once; K17: the block's start mode applies at once too.
         session.RoutesChanged += (_, changed) =>
         {
             routes.Follow(changed);
             viewModel.IsPlanTabWanted = changed.IsPlanTabShown;
+            activeRoute.BlockMode = changed.BlockMode;
         };
 
         // A hotkey the migration to schema 3 took is said once (T10.4a): the file is written now, the old one stays as the
@@ -815,7 +817,7 @@ public partial class App : Application
     /// </summary>
     private static RoutesSettingsViewModel CreateRoutesSettingsViewModel(SettingsSession session, IMeasuredSummary measured, ActiveRouteViewModel route) => new(
         session.Current.Routes,
-        (rank, faction, times, useMeasured, mapLegendHeight, showPlanTab) => session.ChangeRoutes(session.Current.Routes with
+        (rank, faction, times, useMeasured, mapLegendHeight, showPlanTab, blockStart) => session.ChangeRoutes(session.Current.Routes with
         {
             Rank = rank,
             Faction = faction,
@@ -823,6 +825,7 @@ public partial class App : Application
             UseMeasured = useMeasured,
             MapLegendHeight = mapLegendHeight,
             ShowPlanTab = showPlanTab,
+            PlanBlockStart = blockStart,
         }),
         handler => session.RoutesChanged += handler,
         handler => session.RoutesChanged -= handler,
