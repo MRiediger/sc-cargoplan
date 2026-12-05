@@ -173,6 +173,35 @@ K16/K17/K18/Release nach `backlog-iv.md`.
   `7bc7afe` geprüft (222 Zeilen, nach CRLF→LF); Index-Zeile. „Nächste freie D-Nummer“ in den Release-Kopf übernommen.
 - **Offen für Halt 1:** Screenshot P3 (E4) – Aufnahme durch Martin.
 
+**Halt 1 abgenommen (Martin, 05.12.2026)**, Screenshot P3 geliefert: Hull B, Loops, `Sort: ~aUEC/h`, Zeilen mit Tag und
+`/crate`. Auf dem Wiki-Branch `v0.9.2` (`135e7ab`) mit neuem Alt-Text; `SHOTLIST.md` P3 beschreibt jetzt Tag und `/crate`
+statt des LEO-Rings, der im Bild nicht vorkommt.
+
+**Befund Stufe 2 (CC, 05.12.2026):**
+- Lokaler Pack auf `release/v0.9.2` (`publish.ps1 -Version 0.9.2 -DeltaBase github`): `Delta base:
+  CargoPlan-0.9.1-full.nupkg`, 16 Dateien gepatcht, 380 gleich, 0 neu; Delta 1 003 324 B (**1,00 MB**, v0.9.1: 0,71 MB;
+  drei Sessions App-Code statt zwei); Layout-Check passed (394 Dateien in `current\`, 110 Schiffsdateien
+  `ships-2026.11.2`, 5 PDBs, Version 0.9.2); Tarball-Check passed (328 Dateien, 66 685 134 B). ZIP 104 819 517 B
+  (99,96 MiB) gegen v0.9.1 104 805 136 B: **+14 381 B**. Publish-Ordner 394 Dateien, 229,3 MiB.
+- Notes `docs/release-notes/v0.9.2.md`, Aufbau v0.9.1: Headline · Updating (≈ 1 MB) · New: seen, filled, open (K17) ·
+  New: loops per crate (K16) · Changed (Admin-Zeile, K18, Wortlaut K18-E1) · Files · Size · Known issues (Rückweg auf
+  v0.9.1 aus der Messung, Hyun wörtlich (E6), dann die gültigen aus v0.9.1; die alte Zeile „Star Citizen as
+  administrator: run CargoPlan as administrator too“ ist durch „Changed“ ersetzt; „Going back to v0.9.0“ ohne den
+  toolWindows-Satz) · Fuß unverändert. Link-Check: 7 externe URLs 200, Wiki-Anker gegen den Branch `v0.9.2` 0 kaputt.
+- CLAUDE.md (Distribution): v0.9.2 99,9 MiB (+14 KB), Delta von v0.9.1 1,00 MB, Stand v0.9.2.
+
+**Vollständigkeit `git log --no-merges v0.9.1..main` (8 Commits) → Abschnitt der Notes:**
+
+| Commits | Inhalt | In den Notes |
+|---|---|---|
+| `6102cde`, `fe14f09` | Release v0.9.1: Prüfung, Abschluss | nein (betrifft v0.9.1) |
+| `c86f88d` | K16: Sort aUEC/crate, Type-Tag je Zeile | New: loops per crate; Files (`loopsSort: "crate"`); Known issue Rückweg (Sort) |
+| `56d6d31` | K16: Abnahme | nein |
+| `2677998` | K17: Zustände open/seen/filled, Offer unter Plan nicht in die Ladung, Farben, Plan-Block-Start (D133) | New: seen, filled, open; Files (`seenBy`, `planBlockStart`, `appearance.plan`); Known issues Rückweg |
+| `aa5956e` | K17: Abnahme, README/Wiki zur Rechtestufe | Changed (stützt sich darauf) |
+| `46a5b56` | K18: Notice bei erhöhtem Star Citizen (D134) | Changed |
+| `09d8539` | K18: Abnahme | nein |
+
 ---
 
 ## Backlog (nur bei Bedarf)
