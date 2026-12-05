@@ -44,19 +44,30 @@ public sealed class HotkeyService
 
     private bool _suspended;
 
-    // ContractTracker on the scan's F3 (D104), shown below the hotkey problems.
+    // ContractTracker on the scan's F3 (D104), shown below the hotkey problems, and its line as last checked.
     private readonly ScanKeyCheck _scanKeyCheck;
+    private string? _contractTrackerLine;
+
+    // Star Citizen as administrator (K18, D134), shown last; asked on a window change.
+    private readonly ElevationCheck _elevationCheck;
 
     /// <param name="window">The overlay: polling stops when it closes.</param>
     /// <param name="settings">A null entry = that hotkey is not set; null = <see cref="HotkeySettings.Default"/>, the scan's F3 only (D17, D104).</param>
     /// <param name="scanContracts">The scan (T10.3); a plain command that always runs, so a second press reaches the scanner and says "Scan running".</param>
     /// <param name="scanKeyCheck">Looks for ContractTracker on F3 at the start, on each scan press and when the scan key changes.</param>
+    /// <param name="elevationCheck">Looks whether Star Citizen runs as administrator when its window comes to the front.</param>
     public HotkeyService(
-        Window window, HotkeySettings? settings, OverlayViewModel viewModel, ICommand scanContracts, ScanKeyCheck scanKeyCheck)
+        Window window,
+        HotkeySettings? settings,
+        OverlayViewModel viewModel,
+        ICommand scanContracts,
+        ScanKeyCheck scanKeyCheck,
+        ElevationCheck elevationCheck)
     {
         _window = window;
         _viewModel = viewModel;
         _scanKeyCheck = scanKeyCheck;
+        _elevationCheck = elevationCheck;
         _commands = new()
         {
             [HotkeyAction.ToggleLock] = viewModel.ToggleLockCommand,
@@ -142,13 +153,26 @@ public sealed class HotkeyService
 
     public void Resume() => _suspended = false;
 
-    /// <summary>The hotkey problems, then ContractTracker on the scan key; one line each.</summary>
+    /// <summary>
+    /// The one text of <see cref="NoticeSource.Hotkeys"/> (A13): the hotkey problems, then ContractTracker on the scan
+    /// key, then Star Citizen as administrator; one line each, null without any.
+    /// </summary>
+    internal static string? NoticeText(IEnumerable<string> problems, string? contractTracker, string? elevation)
+    {
+        string[] lines = [.. problems, .. new[] { contractTracker, elevation }.OfType<string>()];
+        return lines.Length == 0 ? null : string.Join(Environment.NewLine, lines);
+    }
+
+    /// <summary>Looks for ContractTracker again, then shows the notice.</summary>
     private void CheckScanKey()
     {
-        var shared = _scanKeyCheck.Check(_hotkeys.GetValueOrDefault(HotkeyAction.ScanContracts));
-        string[] lines = [.. _problems.OrderBy(p => p.Key).Select(p => p.Value), .. shared is null ? Array.Empty<string>() : [shared]];
-        _viewModel.SetNotice(NoticeSource.Hotkeys, lines.Length == 0 ? null : string.Join(Environment.NewLine, lines));
+        _contractTrackerLine = _scanKeyCheck.Check(_hotkeys.GetValueOrDefault(HotkeyAction.ScanContracts));
+        ShowNotice();
     }
+
+    private void ShowNotice() => _viewModel.SetNotice(
+        NoticeSource.Hotkeys,
+        NoticeText(_problems.OrderBy(p => p.Key).Select(p => p.Value), _contractTrackerLine, _elevationCheck.Notice(_hotkeys.Count > 0)));
 
     private void OnTick(object? sender, EventArgs e)
     {
@@ -156,8 +180,14 @@ public sealed class HotkeyService
         if (window != _lastWindow)
         {
             _lastWindow = window;
-            _ownProcessInFront = NativeMethods.GetWindowProcessId(window) == Environment.ProcessId;
+            var processId = NativeMethods.GetWindowProcessId(window);
+            _ownProcessInFront = processId == Environment.ProcessId;
             _lastProcessName = _ownProcessInFront ? null : CursorStateMonitor.ProcessNameOf(window);
+            var gameInFront = string.Equals(_lastProcessName, AutoLockRule.GameProcessName, StringComparison.OrdinalIgnoreCase);
+            if (_elevationCheck.Foreground(gameInFront ? processId : null))
+            {
+                ShowNotice();
+            }
         }
 
         // Keyboard.FocusedElement is the focus in this thread's active window; editor cells edit in a TextBox too.

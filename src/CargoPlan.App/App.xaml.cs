@@ -555,7 +555,12 @@ public partial class App : Application
             settings.Hotkeys,
             parts.ViewModel,
             new RelayCommand(parts.Scan.Start),
-            new ScanKeyCheck(ScanKeyCheck.IsContractTrackerRunning));
+            new ScanKeyCheck(ScanKeyCheck.IsContractTrackerRunning),
+            new ElevationCheck(
+                NativeMethods.IsProcessElevated(Environment.ProcessId) == true,
+                NativeMethods.IsProcessElevated,
+                ElevationCheck.IsRunning,
+                message => AppLog.Write("Hotkeys", message)));
     }
 
     /// <summary>

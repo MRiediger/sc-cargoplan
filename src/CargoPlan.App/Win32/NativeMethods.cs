@@ -193,7 +193,7 @@ internal static partial class NativeMethods
     /// <summary>
     /// Whether the key is physically down now, whichever program has the focus: the polled hotkeys (D97). No hook, nothing
     /// in another process (EAC). Also false when the call fails, e.g. UIPI towards an elevated foreground window: with
-    /// Star Citizen run as administrator, CargoPlan has to run as administrator too.
+    /// Star Citizen run as administrator and CargoPlan not, no key arrives; <c>ElevationCheck</c> says so (D134).
     /// </summary>
     public static bool IsKeyDown(uint virtualKey) => GetAsyncKeyState((int)virtualKey) < 0; // high bit = down, as above
 
