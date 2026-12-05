@@ -13,7 +13,8 @@ public class LookFileTests
             new HeaderAppearance("#FFFFFF00", new HaloSettings(true, "#FF000000", 4)),
             new LegendAppearance("#FF00FFFF", 16, new HaloSettings(true, "#80000000", 6), "#80FF0000", "#FF00FF00"),
             new CrateAppearance(120, 64, "#FFFF0000", 40, HaloSettings.Off, "tolMuted"),
-            new ButtonAppearance("#40FFFFFF", "#FFFFFFFF", 1, 6, new HaloSettings(true, "#FF101010", 2))),
+            new ButtonAppearance("#40FFFFFF", "#FFFFFFFF", 1, 6, new HaloSettings(true, "#FF101010", 2)),
+            new PlanAppearance("#80FFFFFF", "#FFA0A0FF", "#FFFFFFFF")),
         new LegendSettings(false, "top-right"),
         ToolWindowTheme: "dark",
         ShipOutline: "holo-flat",
@@ -82,14 +83,27 @@ public class LookFileTests
     public void Missing_keys_and_sections_leave_the_current_look_and_a_present_section_takes_its_defaults()
     {
         // Missing = unchanged per look key and appearance section; inside a section as settings.json reads it (D31).
+        // K17: plan is the exception, missing = its defaults (an export writes it only when not the defaults).
         var (look, problems) = Read("""{ "schemaVersion": 1, "appearance": { "crates": { "fillAlpha": 100 } }, "holoOpacity": 0.7 }""", Custom);
 
         look.Should().Be(Custom with
         {
-            Appearance = Custom.Appearance with { Crates = CrateAppearance.Default with { FillAlpha = 100 } },
+            Appearance = Custom.Appearance with { Crates = CrateAppearance.Default with { FillAlpha = 100 }, Plan = null },
             HoloOpacity = 0.7,
         });
         problems.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Plan_colours_are_written_only_when_not_the_defaults_and_read_back()
+    {
+        // K17: so the preset files stay byte-equal to an export, and v0.9.1 still reads a look with the default colours.
+        var defaults = Look.Default with { Appearance = Custom.Appearance with { Plan = null } };
+        System.Text.Encoding.UTF8.GetString(Written(defaults)).Should().NotContain("\"plan\"");
+
+        var text = System.Text.Encoding.UTF8.GetString(Written(Custom));
+        text.Should().Contain("\"plan\": {").And.Contain("\"seenForeground\": \"#FFA0A0FF\"");
+        Read(text, Look.Default).Look.Appearance.EffectivePlan.Should().Be(new PlanAppearance("#80FFFFFF", "#FFA0A0FF", "#FFFFFFFF"));
     }
 
     [Theory]

@@ -802,10 +802,13 @@
                             <ItemsControl ItemsSource="{Binding StationRows}" Focusable="False" Margin="0,2,0,0">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type rt:PlaceholderRowView}">
-                                        <TextBlock x:Name="Line" ToolTip="{Binding ToolTip}" Style="{StaticResource LegendTextStyle}" Opacity="0.6"><Run Text="{Binding Text, Mode=OneWay}" /><Run Text="{Binding Accept, Mode=OneWay}" Foreground="{StaticResource NoticeForegroundBrush}" /><Run Text="{Binding Collect, Mode=OneWay}" /></TextBlock>
+                                        <TextBlock x:Name="Line" ToolTip="{Binding ToolTip}" Style="{StaticResource LegendTextStyle}" Foreground="{DynamicResource PlanOpenBrush}"><Run Text="{Binding Text, Mode=OneWay}" /><Run Text="{Binding Accept, Mode=OneWay}" Foreground="{StaticResource NoticeForegroundBrush}" /><Run Text="{Binding Collect, Mode=OneWay}" /></TextBlock>
                                         <DataTemplate.Triggers>
-                                            <DataTrigger Binding="{Binding Filled}" Value="True">
-                                                <Setter TargetName="Line" Property="Opacity" Value="1" />
+                                            <DataTrigger Binding="{Binding State}" Value="Seen">
+                                                <Setter TargetName="Line" Property="Foreground" Value="{DynamicResource PlanSeenBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding State}" Value="Filled">
+                                                <Setter TargetName="Line" Property="Foreground" Value="{DynamicResource PlanFilledBrush}" />
                                             </DataTrigger>
                                         </DataTemplate.Triggers>
                                     </DataTemplate>
@@ -813,8 +816,9 @@
                             </ItemsControl>
                         </StackPanel>
                         <!-- The route's block "Plan" (T13.6, U9.1, D125): a head with "End plan", one line per placeholder in the
-                             legend's look, open ones grey, filled ones "✓ #3 · …" in full; the ways back under "Back", greyer;
-                             the extras last. No crates in the ship for a placeholder. Only with a route. -->
+                             legend's look, coloured by its state (K17, D133, appearance.plan): open, seen at the terminal, filled
+                             "✓ #3 · …"; the ways back under "Back"; the extras last. No crates in the ship for a placeholder.
+                             Only with a route. -->
                         <StackPanel x:Name="RouteBlock" DataContext="{Binding ActiveRoute}" Margin="0,0,0,6"
                                     Visibility="{Binding HasRoute, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}">
                             <DockPanel>
@@ -822,7 +826,8 @@
                                         Style="{StaticResource TextButtonStyle}" Margin="8,0,0,0" VerticalAlignment="Center"
                                         ToolTip="End the plan: its placeholders go, the cargo stays." />
                                 <!-- Gate 6b: the head folds the lines below (▾ open, ▸ closed); a legend line's button, no new
-                                     element. Start plan opens them, the first departure closes them, the state is kept (routes.planBlock). -->
+                                     element. Start plan opens them, the first departure closes them, the state is kept (routes.planBlock);
+                                     routes.planBlockStart open or closed fixes how they start and nothing folds (K17). -->
                                 <Button x:Name="RouteBlockHead" Command="{Binding ToggleBlockCommand}" ToolTip="{Binding HeaderToolTip}" Focusable="False"
                                         Style="{StaticResource LegendLineButtonStyle}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
                                     <TextBlock Text="{Binding Header}" Style="{StaticResource LegendTextStyle}" FontWeight="SemiBold"
@@ -835,10 +840,13 @@
                                     <DataTemplate DataType="{x:Type rt:PlaceholderRowView}">
                                         <!-- Gate 6a: wraps, so places and "collect at" read whole (K1); "accept at" in the
                                              status line's orange (K3). The runs stand on one line: a break between them would be a space. -->
-                                        <TextBlock x:Name="Line" ToolTip="{Binding ToolTip}" Style="{StaticResource LegendTextStyle}" Opacity="0.6"><Run Text="{Binding Text, Mode=OneWay}" /><Run Text="{Binding Accept, Mode=OneWay}" Foreground="{StaticResource NoticeForegroundBrush}" /><Run Text="{Binding Collect, Mode=OneWay}" /></TextBlock>
+                                        <TextBlock x:Name="Line" ToolTip="{Binding ToolTip}" Style="{StaticResource LegendTextStyle}" Foreground="{DynamicResource PlanOpenBrush}"><Run Text="{Binding Text, Mode=OneWay}" /><Run Text="{Binding Accept, Mode=OneWay}" Foreground="{StaticResource NoticeForegroundBrush}" /><Run Text="{Binding Collect, Mode=OneWay}" /></TextBlock>
                                         <DataTemplate.Triggers>
-                                            <DataTrigger Binding="{Binding Filled}" Value="True">
-                                                <Setter TargetName="Line" Property="Opacity" Value="1" />
+                                            <DataTrigger Binding="{Binding State}" Value="Seen">
+                                                <Setter TargetName="Line" Property="Foreground" Value="{DynamicResource PlanSeenBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding State}" Value="Filled">
+                                                <Setter TargetName="Line" Property="Foreground" Value="{DynamicResource PlanFilledBrush}" />
                                             </DataTrigger>
                                         </DataTemplate.Triggers>
                                     </DataTemplate>
@@ -849,10 +857,13 @@
                             <ItemsControl ItemsSource="{Binding BackRows}" Focusable="False">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type rt:PlaceholderRowView}">
-                                        <TextBlock x:Name="Line" ToolTip="{Binding ToolTip}" Style="{StaticResource LegendTextStyle}" Opacity="0.45"><Run Text="{Binding Text, Mode=OneWay}" /><Run Text="{Binding Accept, Mode=OneWay}" Foreground="{StaticResource NoticeForegroundBrush}" /><Run Text="{Binding Collect, Mode=OneWay}" /></TextBlock>
+                                        <TextBlock x:Name="Line" ToolTip="{Binding ToolTip}" Style="{StaticResource LegendTextStyle}" Foreground="{DynamicResource PlanOpenBrush}"><Run Text="{Binding Text, Mode=OneWay}" /><Run Text="{Binding Accept, Mode=OneWay}" Foreground="{StaticResource NoticeForegroundBrush}" /><Run Text="{Binding Collect, Mode=OneWay}" /></TextBlock>
                                         <DataTemplate.Triggers>
-                                            <DataTrigger Binding="{Binding Filled}" Value="True">
-                                                <Setter TargetName="Line" Property="Opacity" Value="1" />
+                                            <DataTrigger Binding="{Binding State}" Value="Seen">
+                                                <Setter TargetName="Line" Property="Foreground" Value="{DynamicResource PlanSeenBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding State}" Value="Filled">
+                                                <Setter TargetName="Line" Property="Foreground" Value="{DynamicResource PlanFilledBrush}" />
                                             </DataTrigger>
                                         </DataTemplate.Triggers>
                                     </DataTemplate>

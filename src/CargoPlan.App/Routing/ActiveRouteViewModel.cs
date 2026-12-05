@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using CargoPlan.App.Scanning;
+using CargoPlan.App.Settings;
 using CargoPlan.Core.Missions;
 using CargoPlan.Core.Models;
 using CargoPlan.Core.Planning;
@@ -12,14 +13,27 @@ using static System.FormattableString;
 
 namespace CargoPlan.App.Routing;
 
+/// <summary>A placeholder line's state (K17, D133), its colour in the look (<c>appearance.plan</c>).</summary>
+public enum PlaceholderState
+{
+    /// <summary>No offer of its template scanned yet.</summary>
+    Open,
+
+    /// <summary>An offer scanned at the terminal (routes.json seenBy), its contract not in the cargo.</summary>
+    Seen,
+
+    /// <summary>Its contract accepted and in the cargo; wins over seen.</summary>
+    Filled,
+}
+
 /// <summary>
-/// One placeholder in the Cargo tab's block "Plan" (T13.6): filled ones in normal type, open ones grey. Gate 6a: role,
+/// One placeholder in the Cargo tab's block "Plan" (T13.6) and the station bar, coloured by its state (K17). Gate 6a: role,
 /// title, reward and places (or the way back's parts) in the line, which wraps; commodities and bands in the tool tip.
 /// </summary>
 /// <param name="Text">"✓ #3 · Bulk · Senior Rank - Medium Cargo Haul · 325,250 aUEC · HUR-L1, HUR-L2"; a way back without places.</param>
 /// <param name="Accept">" · accept at HUR-L1" for a way back, shown in the notice colour; null otherwise.</param>
 /// <param name="Collect">" · collect at HUR-L4, HUR-L3" for a way back with several pickups; null otherwise.</param>
-public sealed record PlaceholderRowView(string Text, string? Accept, string? Collect, bool Filled, string ToolTip);
+public sealed record PlaceholderRowView(string Text, string? Accept, string? Collect, PlaceholderState State, string ToolTip);
 
 /// <summary>
 /// The route in the Cargo tab (T13.6, U9, D125): the block "Plan" above the legend, a line per placeholder; an accepted
@@ -63,15 +77,22 @@ public sealed partial class ActiveRouteViewModel : ObservableObject
     /// <param name="clock">The time in UTC; the system's by default.</param>
     /// <param name="blockOpen">Whether the block "Plan" shows its lines (settings.json, <c>routes.planBlock</c>, gate 6b).</param>
     /// <param name="saveBlock">Keeps that for the next start; null in tests that keep nothing.</param>
+    /// <param name="blockMode">How the block starts (K17, <c>routes.planBlockStart</c>): open or closed override <paramref name="blockOpen"/>.</param>
     public ActiveRouteViewModel(
         Route? route, Action<Route?> save, HaulingLoad hauling, Action<RouteRun>? finished = null, Func<DateTime>? clock = null,
-        bool blockOpen = true, Action<bool>? saveBlock = null)
+        bool blockOpen = true, Action<bool>? saveBlock = null, PlanBlockMode blockMode = PlanBlockMode.Auto)
     {
         _save = save;
         _finished = finished;
         _clock = clock ?? (() => DateTime.UtcNow);
         _saveBlock = saveBlock;
-        IsBlockOpen = blockOpen;
+        _blockMode = blockMode;
+        IsBlockOpen = blockMode switch
+        {
+            PlanBlockMode.Open => true,
+            PlanBlockMode.Closed => false,
+            _ => blockOpen,
+        };
         (_templates, _positions) = hauling is HaulingLoad.Loaded { Data: var data } ? (data.Templates, data.Positions) : ([], Positions.Empty);
         Route = route;
         Rebuild();
@@ -81,6 +102,32 @@ public sealed partial class ActiveRouteViewModel : ObservableObject
     public const string BlockToolTip =
         "Click to show or hide the plan's lines; they fold when you leave the hub, since the bar above lists what to accept at each stop.";
 
+    /// <summary>The head's tool tip with a fixed start (K17): nothing folds on its own.</summary>
+    public const string FixedBlockToolTip =
+        "Click to show or hide the plan's lines. How they start is set in Settings – Plan tab.";
+
+    private PlanBlockMode _blockMode;
+
+    /// <summary>
+    /// How the block starts (K17, P1): auto as before, open or closed at the app start and at Start plan, never folded at
+    /// a departure. The settings window applies a new mode at once (D30): open or closed set the block, auto leaves it.
+    /// </summary>
+    public PlanBlockMode BlockMode
+    {
+        get => _blockMode;
+        set
+        {
+            if (SetProperty(ref _blockMode, value))
+            {
+                OnPropertyChanged(nameof(HeaderToolTip));
+                if (value != PlanBlockMode.Auto)
+                {
+                    SetBlock(value == PlanBlockMode.Open);
+                }
+            }
+        }
+    }
+
     /// <summary>
     /// The block "Plan" shows its lines (gate 6b): open from Start plan, closed from the first departure, toggled by a
     /// click on its head; kept in settings.json for the next start.
@@ -88,7 +135,7 @@ public sealed partial class ActiveRouteViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsBlockOpen { get; private set; }
 
-    public string HeaderToolTip => BlockToolTip;
+    public string HeaderToolTip => BlockMode == PlanBlockMode.Auto ? BlockToolTip : FixedBlockToolTip;
 
     /// <summary>A route was finished at its hub (6b): the overlay says what the round paid in what time.</summary>
     public event EventHandler<RouteRun>? Finished;
@@ -174,7 +221,7 @@ public sealed partial class ActiveRouteViewModel : ObservableObject
 
         var (started, adopted) = Route.Adopt(route, _saved, _templates, _positions);
         SetRoute(started);
-        SetBlock(true);
+        SetBlock(BlockMode != PlanBlockMode.Closed);
         AppLog.Write(LogContext, Invariant($"plan started: {route.Name}, {route.Placeholders.Count} placeholders, {route.Stations.Count} stations"));
         foreach (var a in adopted)
         {
@@ -205,8 +252,8 @@ public sealed partial class ActiveRouteViewModel : ObservableObject
 
     /// <summary>
     /// What the scan of <paramref name="scanned"/> does to the route (U3, D125), after the plan took it: an accepted
-    /// contract fills the first open placeholder of its template or is an extra; an offer of an open placeholder's
-    /// template is told (E(a)). Null without a route or with nothing to say.
+    /// contract fills the open placeholder its offer marked (K17), else the first open one of its template, or is an extra.
+    /// Null without a route or for an estimate, which goes through <see cref="See"/> while a route runs (D133).
     /// </summary>
     /// <param name="scan">The scan's identity as read (the capture's): an offer is an estimate even after the accepted contract.</param>
     /// <param name="saved">The plan after the scan.</param>
@@ -220,7 +267,7 @@ public sealed partial class ActiveRouteViewModel : ObservableObject
         _saved = saved;
         if (scan.QuantitiesEstimated)
         {
-            return scanned.View == ContractView.Offer ? OfferNote(scanned) : null;
+            return null;
         }
 
         var watch = Stopwatch.StartNew();
@@ -245,9 +292,37 @@ public sealed partial class ActiveRouteViewModel : ObservableObject
         return note;
     }
 
-    /// <summary>" · plan: bulk" for an offer of an open placeholder's template (E(a) of T13.6); null otherwise.</summary>
-    public RouteNote? OfferNote(ScannedContract scanned) =>
-        Route?.OpenFor(Match(scanned), Keys(_saved)) is { } open ? new RouteNote.Open(open.Kind) : null;
+    /// <summary>
+    /// An offer at the terminal while a route runs (K17, D133): it marks an open placeholder of its template seen (routes.json
+    /// seenBy, its key), the cargo stays. " · plan: bulk" when it did, " · plan ✓" when every placeholder of its template is
+    /// filled, null when the route has none of its template (or none is running).
+    /// </summary>
+    public RouteNote? See(ScannedContract scanned)
+    {
+        if (Route is not { } route)
+        {
+            return null;
+        }
+
+        var (after, outcome) = Route.See(route, Match(scanned), scanned.Key, Keys(_saved));
+        if (!ReferenceEquals(after, route))
+        {
+            SetRoute(after);
+        }
+
+        AppLog.Write(LogContext, outcome switch
+        {
+            SeeOutcome.Seen { Placeholder: var p } => Invariant($"seen {scanned.Key}: placeholder {p.Id} ({RoleText.KindWords[p.Kind]}, {p.Title})"),
+            SeeOutcome.AlreadyFilled => $"seen {scanned.Key}: its template's placeholders are filled",
+            _ => $"seen {scanned.Key}: no placeholder of its template",
+        });
+        return outcome switch
+        {
+            SeeOutcome.Seen { Placeholder: var p } => new RouteNote.Seen(p.Kind),
+            SeeOutcome.AlreadyFilled => new RouteNote.AlreadyFilled(),
+            _ => null,
+        };
+    }
 
     /// <summary>Ends the route: the block goes, routes.json loses it, the cargo stays (U9.1). No run is kept.</summary>
     [RelayCommand]
@@ -313,8 +388,8 @@ public sealed partial class ActiveRouteViewModel : ObservableObject
 
     private void SetRoute(Route? route)
     {
-        // The first departure folds the block: from here the bar lists what to accept (gate 6b).
-        var departs = Route is { DepartedUtc: null } && route is { DepartedUtc: not null };
+        // The first departure folds the block: from here the bar lists what to accept (gate 6b); only in auto (K17).
+        var departs = BlockMode == PlanBlockMode.Auto && Route is { DepartedUtc: null } && route is { DepartedUtc: not null };
         Route = route;
         _save(route);
         Rebuild();
@@ -396,7 +471,7 @@ public sealed partial class ActiveRouteViewModel : ObservableObject
             // What leaves the hub; a role taken on the way waits for its station (T13.7b, D125 addendum).
             ? route.Outbound.Where(p => p.AcceptAt is null).Select(p => OutboundRow(p, keys, missions))
             : stop.Returns.Select(ReturnRow).Concat(stop.Collects.Select(p => new PlaceholderRowView(
-                $"collect: {p.Title} (accepted at {PlaceNames.Short(p.AcceptAt!)})", null, null, Route.IsFilled(p, keys), p.Title)));
+                $"collect: {p.Title} (accepted at {PlaceNames.Short(p.AcceptAt!)})", null, null, StateOf(p, keys), p.Title)));
         StationRows = [.. rows];
         (IsAtEnd, CanGoBack) = (at == last, at > 0);
         NextStationCommand.NotifyCanExecuteChanged();
@@ -413,8 +488,8 @@ public sealed partial class ActiveRouteViewModel : ObservableObject
     {
         var line = string.Join(" · ", [$"accept: {RoleText.KindWords[p.Kind]}", p.Title, RoleText.Reward(p.Reward, null), string.Join(", ", p.Destinations.Select(PlaceNames.Short))]);
         return Route.IsFilled(p, keys)
-            ? new(Invariant($"✓ #{missions[p.FilledBy!].Contract!.Scan.No} · {line}"), null, null, true, p.Title)
-            : new(line, null, null, false, p.Title);
+            ? new(Invariant($"✓ #{missions[p.FilledBy!].Contract!.Scan.No} · {line}"), null, null, PlaceholderState.Filled, p.Title)
+            : new(line, null, null, StateOf(p, keys), p.Title);
     }
 
     // "accept: Junior Rank - Small Cargo Haul · 60,750 aUEC · fits"; too big in the notice colour; "✓ #7 · accept: …" once filled.
@@ -425,12 +500,13 @@ public sealed partial class ActiveRouteViewModel : ObservableObject
         var to = p.Kind == RecipeKind.Return ? "" : $" · {string.Join(", ", p.Destinations.Select(PlaceNames.Short))}";
         var line = $"accept: {p.Title} · {RoleText.Reward(p.Reward, null)}{to}";
         var collect = p.CollectAt is { Count: > 0 } more ? $" · collect at {string.Join(", ", more.Select(PlaceNames.Short))}" : null;
+        var state = Route.IsSeen(p) ? PlaceholderState.Seen : PlaceholderState.Open;
         return way.Fit switch
         {
-            ReturnFit.Filled => new(Invariant($"✓ #{way.ScanNo} · {line}"), null, collect, true, p.Title),
-            ReturnFit.Fits => new($"{line} · fits", null, collect, false, p.Title),
-            ReturnFit.TooBig => new(line, Invariant($" · too big ({p.MaxScu} SCU in {(int)p.Container}s)"), collect, false, p.Title),
-            _ => new(line, null, collect, false, p.Title),
+            ReturnFit.Filled => new(Invariant($"✓ #{way.ScanNo} · {line}"), null, collect, PlaceholderState.Filled, p.Title),
+            ReturnFit.Fits => new($"{line} · fits", null, collect, state, p.Title),
+            ReturnFit.TooBig => new(line, Invariant($" · too big ({p.MaxScu} SCU in {(int)p.Container}s)"), collect, state, p.Title),
+            _ => new(line, null, collect, state, p.Title),
         };
     }
 
@@ -446,15 +522,19 @@ public sealed partial class ActiveRouteViewModel : ObservableObject
         var line = string.Join(" · ", parts);
         var accept = p.AcceptAt is { } at ? $" · accept at {PlaceNames.Short(at)}" : null;
         var collect = p.CollectAt is { Count: > 0 } more ? $" · collect at {string.Join(", ", more.Select(PlaceNames.Short))}" : null;
-        var filled = Route.IsFilled(p, keys);
+        var state = StateOf(p, keys);
         var tip = string.Join("\n", [
             p.Title,
             .. p.Legs.Select(l => Invariant($"{l.Commodity} {l.MinScu}–{l.MaxScu} SCU in {(int)l.Container}s")),
             Invariant($"{p.MinScu}–{p.MaxScu} SCU in {(int)p.Container}s in all"),
             $"to {string.Join(", ", p.Destinations)}",
         ]);
-        return new(filled ? Invariant($"✓ #{missions[p.FilledBy!].Contract!.Scan.No} · {line}") : line, accept, collect, filled, tip);
+        return new(state == PlaceholderState.Filled ? Invariant($"✓ #{missions[p.FilledBy!].Contract!.Scan.No} · {line}") : line, accept, collect, state, tip);
     }
+
+    // Filled wins over seen: the accepted contract is what the plan holds (K17).
+    private static PlaceholderState StateOf(Placeholder p, IReadOnlySet<string> keys) =>
+        Route.IsFilled(p, keys) ? PlaceholderState.Filled : Route.IsSeen(p) ? PlaceholderState.Seen : PlaceholderState.Open;
 
     private static string Describe(FillOutcome outcome) => outcome switch
     {

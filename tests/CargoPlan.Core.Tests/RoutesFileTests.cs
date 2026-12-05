@@ -273,6 +273,28 @@ public class RoutesFileTests
     }
 
     [Fact]
+    public void A_placeholder_seen_at_the_terminal_keeps_its_offers_key_also_once_filled()
+    {
+        // K17 (D133, lesson B18): every state the terminal reaches – open, seen, seen and filled – written, read, written.
+        const string Offer = "EVERUSHARBOR | HUR-L2:IRON | 4 | 34750";
+        var some = SomeRoute();
+        var route = some with
+        {
+            Placeholders = [some.Placeholders[0] with { SeenBy = some.Placeholders[0].FilledBy }, some.Placeholders[1] with { SeenBy = Offer }],
+        };
+        var open = some with { Placeholders = [.. some.Placeholders.Select(p => p with { FilledBy = null })] };
+
+        var json = Write(Observations.Empty, route, []);
+        var read = Read(json);
+
+        read.Route.Should().BeEquivalentTo(route, options => options.WithStrictOrdering());
+        Write(Observations.Empty, read.Route, []).Should().Be(json);
+        json.Should().Contain($"\"seenBy\": \"{Offer}\"").And.Contain("\"seenBy\": \"EVERUSHARBOR | HUR-L1:WASTE | 16 | 325250\"");
+        Write(Observations.Empty, open, []).Should().NotContain("seenBy").And.NotContain("filledBy");
+        Read(Write(Observations.Empty, open, [])).Route!.Placeholders.Should().OnlyContain(p => p.SeenBy == null);
+    }
+
+    [Fact]
     public void Only_a_way_back_collects()
     {
         var json = Write(Observations.Empty, SomeRoute(), []);

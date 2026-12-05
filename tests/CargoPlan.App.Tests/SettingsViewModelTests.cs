@@ -542,6 +542,34 @@ public sealed class SettingsViewModelTests : IDisposable
         viewModel.ButtonsCornerRadius.Should().Be(ButtonAppearance.Default.CornerRadius);
     }
 
+    [Fact]
+    public void A_plan_colour_changed_in_the_window_applies_at_once_and_the_look_turns_custom()
+    {
+        // K17: the placeholder lines' colours per state, in the Plan tab section, part of the look.
+        var viewModel = Create();
+        viewModel.SelectedPreset.Text.Should().Be("Default");
+        (viewModel.PlanOpenForeground.Value, viewModel.PlanSeenForeground.Value, viewModel.PlanFilledForeground.Value)
+            .Should().Be(("#99E6E6E6", "#FFD0F8C0", "#FFE6E6E6"));
+
+        viewModel.PlanSeenForeground.Hex = "#A0A0FF";
+
+        Last.Appearance.EffectivePlan.Should().Be(PlanAppearance.Default with { SeenForeground = "#FFA0A0FF" });
+        viewModel.SelectedPreset.Text.Should().Be("Custom");
+    }
+
+    [Fact]
+    public void Reset_plan_resets_only_the_plan_colours_once()
+    {
+        // K17: the Plan tab section's Reset to defaults takes its three colours too (RoutesSettingsViewModel.Resetting).
+        var viewModel = Create(Changed with { Plan = new PlanAppearance("#80FFFFFF", "#FFA0A0FF", "#FFFFFFFF") });
+
+        viewModel.ResetPlan();
+
+        _applied.Should().ContainSingle();
+        Last.Appearance.Should().Be(Changed);
+        viewModel.PlanSeenForeground.Value.Should().Be(PlanAppearance.Default.SeenForeground);
+    }
+
     /// <summary>The crates' halo is the sharp outline of the rack numbers, its size a stroke width (D31): the window says so.</summary>
     [Fact]
     public void Each_halo_says_what_it_surrounds()

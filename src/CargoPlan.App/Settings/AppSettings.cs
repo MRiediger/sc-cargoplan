@@ -160,6 +160,10 @@ public sealed record AppSettings(
 /// the overlay as in v0.7.0. Written only as false: v0.8.0 refuses an unknown key in a known section, so turning it on
 /// removes the key. A running route keeps the tab shown (the overlay's <c>IsPlanTabShown</c>). Set in the settings window
 /// only.</param>
+/// <param name="PlanBlockStart">How the block "Plan" starts (K17, P1): missing or null = "auto" (the state kept in
+/// <see cref="PlanBlock"/>, Start plan opens it, the first departure folds it), "open" or "closed" = so at the app start and
+/// at Start plan, never folded at a departure; a click toggles it in every mode. Written only when not auto: v0.9.1 refuses
+/// an unknown key in routes (like <see cref="ShowPlanTab"/>). Set in the settings window only.</param>
 public sealed record RoutesSettings(
     string Tab = RoutesSettings.CargoTab,
     string Rank = RoutesSettings.AnyRank,
@@ -170,8 +174,21 @@ public sealed record RoutesSettings(
     string PlanBlock = RoutesSettings.BlockOpen,
     bool UseMeasured = true,
     double MapLegendHeight = RoutesSettings.DefaultMapLegendHeight,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? ShowPlanTab = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? ShowPlanTab = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PlanBlockStart = null)
 {
+    /// <summary>The word of <see cref="PlanBlockMode.Auto"/>; read, never written (null instead).</summary>
+    public const string BlockAuto = "auto";
+
+    /// <summary>The block's mode; a word out of the format is auto (the load corrected it with a line).</summary>
+    [JsonIgnore]
+    public PlanBlockMode BlockMode => PlanBlockStart switch
+    {
+        BlockOpen => PlanBlockMode.Open,
+        BlockClosed => PlanBlockMode.Closed,
+        _ => PlanBlockMode.Auto,
+    };
+
     public const double MinMapLegendHeight = 0.1;
 
     public const double MaxMapLegendHeight = 0.9;
@@ -236,6 +253,19 @@ public sealed record RoutesSettings(
 
     [JsonIgnore]
     public HaulFaction? PlayerFaction => Faction is not null && EnumWords.TryParse<HaulFaction>(Faction, out var faction) ? faction : null;
+}
+
+/// <summary>How the block "Plan" starts (K17, <see cref="RoutesSettings.PlanBlockStart"/>).</summary>
+public enum PlanBlockMode
+{
+    /// <summary>The state kept; Start plan opens it, the first departure folds it (T13.6, gate 6b).</summary>
+    Auto,
+
+    /// <summary>Open at the app start and at Start plan, never folded at a departure.</summary>
+    Open,
+
+    /// <summary>Folded at the app start and at Start plan.</summary>
+    Closed,
 }
 
 /// <summary>

@@ -98,6 +98,11 @@ before: the ship data are in the ZIP. The VR mode uses no network.
 
 ## Known issues
 
+- F3 works while CargoPlan is in front, but does nothing over the game: Star Citizen runs as administrator and CargoPlan
+  doesn't, so Windows hides the key from CargoPlan. If the RSI Launcher runs as administrator, it starts the game as
+  administrator too. Start both the same way, easiest both normally
+  ([Troubleshooting](https://github.com/MRiediger/sc-cargoplan/wiki/Troubleshooting#a-hotkey-does-nothing)).
+
 Reading contracts is new in v0.4.0:
 
 - Checked at 3440×1440 and 1920×1080 only. If a scan finds no contract on 32:9, 16:10 or 4K, start

@@ -87,7 +87,7 @@ internal sealed record RouteDto(
     }
 }
 
-/// <summary>One placeholder; reward, accept, collect and filled left out where there are none.</summary>
+/// <summary>One placeholder; reward, accept, collect, filled and seen (K17) left out where there are none.</summary>
 internal sealed record PlaceholderDto(
     int Id,
     string Kind,
@@ -98,11 +98,12 @@ internal sealed record PlaceholderDto(
     long? Reward = null,
     string? AcceptAt = null,
     IReadOnlyList<string>? CollectAt = null,
-    string? FilledBy = null)
+    string? FilledBy = null,
+    string? SeenBy = null)
 {
     public static PlaceholderDto From(Placeholder p) => new(
         p.Id, Word(p.Kind), p.TemplateUuid, p.Title, [.. p.Legs.Select(l => new PlaceholderLegDto(l.Commodity, l.MinScu, l.MaxScu, (int)l.Container))],
-        p.Destinations, p.Reward, p.AcceptAt, p.CollectAt, p.FilledBy);
+        p.Destinations, p.Reward, p.AcceptAt, p.CollectAt, p.FilledBy, p.SeenBy);
 
     public Placeholder ToPlaceholder()
     {
@@ -119,7 +120,7 @@ internal sealed record PlaceholderDto(
             throw new ArgumentException($"placeholder {Id} ({Kind}): a way back has acceptAt and collectAt; another role may have acceptAt, never collectAt.");
         }
 
-        return new(Id, kind, Template, Title, Reward, [.. Legs.Select(l => l.ToLeg(Id))], Destinations, AcceptAt, CollectAt, FilledBy);
+        return new(Id, kind, Template, Title, Reward, [.. Legs.Select(l => l.ToLeg(Id))], Destinations, AcceptAt, CollectAt, FilledBy, SeenBy);
     }
 }
 

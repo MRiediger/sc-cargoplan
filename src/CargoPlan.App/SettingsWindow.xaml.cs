@@ -61,6 +61,7 @@ public partial class SettingsWindow : Window
         UpdatesSection.DataContext = updates;
         ShipDataSection.DataContext = shipData;
         RoutesSection.DataContext = routes;
+        routes.Resetting += OnRoutesResetting;
         Owner = owner;
         OverlayWindow.HideWithOverlay(this, overlay);
 
@@ -74,11 +75,15 @@ public partial class SettingsWindow : Window
         };
     }
 
+    // The Plan tab section's reset takes its colours too, which are the look's (K17, D30).
+    private void OnRoutesResetting(object? sender, EventArgs e) => _viewModel.ResetPlan();
+
     protected override void OnClosed(EventArgs e)
     {
         CancelRecording();
         _updates.Detach();
         _shipData.Detach();
+        _routes.Resetting -= OnRoutesResetting;
         _routes.Detach();
         _vr.Detach();
         base.OnClosed(e);

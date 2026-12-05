@@ -43,13 +43,23 @@ public enum ScanReportKind
 
     /// <summary>An offer with Routes selected whose title or reward wasn't read: not in the plan, not observed.</summary>
     NotObserved,
+
+    /// <summary>
+    /// An offer while a plan runs, in the Cargo tab (K17, D133): not in the cargo; it marked a placeholder of its template
+    /// seen (<see cref="ScanReport.Route"/>), or the plan has none (<see cref="ScanReport.Observed"/> or why not in
+    /// <see cref="ScanReport.Reason"/>).
+    /// </summary>
+    PlanOffer,
+
+    /// <summary>A view told apart as neither offer nor accepted (D102) while a plan runs: not in the cargo (K17).</summary>
+    ViewUnclear,
 }
 
 /// <param name="ScanNo">The mission's scan number for Added, Updated, AlreadyInPlan and Refused.</param>
 /// <param name="Cleared">Deliveries no longer loaded or ticked after an update.</param>
 /// <param name="Reason">Why an update was refused, why the capture failed ("Win32 error 5", T10.3), or why an offer
 /// wasn't observed ("title unreadable", T13.1).</param>
-/// <param name="Observed">The template an offer was observed as, for <see cref="ScanReportKind.Observed"/>.</param>
+/// <param name="Observed">The template an offer was observed as, for <see cref="ScanReportKind.Observed"/> and <see cref="ScanReportKind.PlanOffer"/>.</param>
 /// <param name="Fit">Whether that offer fits the Plan tab's recipe (T13.3b, D123); null with nothing to say.</param>
 /// <param name="Route">What the scan did to the route (T13.6); null without a route or with nothing to say.</param>
 public sealed record ScanReport(

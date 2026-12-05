@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows.Media;
 using System.Xml.Linq;
+using CargoPlan.App.Settings;
 using CargoPlan.App.ShipView;
 using CargoPlan.Core.Routing;
 using Xunit.Abstractions;
@@ -38,6 +39,38 @@ public sealed class RouteToneTests(ITestOutputHelper output)
 
         output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{route} {vision}: ΔE {distance:0.0} to {nearest}"));
         distance.Should().BeGreaterThanOrEqualTo(MinDeltaE, $"{nearest} is a rank colour; change the route colour, not the threshold");
+    }
+
+    [Theory]
+    [InlineData(Vision.Normal)]
+    [InlineData(Vision.Deuteranopia)]
+    [InlineData(Vision.Protanopia)]
+    public void The_seen_colour_is_apart_from_every_stop_colour_the_notice_and_open_and_filled(Vision vision)
+    {
+        // K17, D133: a placeholder line seen at the terminal stands right above the stop lines; each colour as it shows on
+        // the default overlay (alpha over the window's background). Mint and periwinkle of the plan failed here
+        // (protanopia 15 to Tol Muted's sand, deuteranopia 11 to Okabe-Ito's sky blue).
+        var plan = PlanAppearance.Default;
+        var seen = OnOverlay(plan.SeenForeground);
+        Color[] others =
+        [
+            .. StopPalettes.All.SelectMany(p => p.Colors),
+            AppBrush("NoticeForegroundBrush"), OnOverlay(plan.OpenForeground), OnOverlay(plan.FilledForeground),
+        ];
+
+        var (nearest, distance) = others.Distinct().Select(c => (c, DeltaE(seen, c, vision))).MinBy(x => x.Item2);
+
+        output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{seen} {vision}: ΔE {distance:0.0} to {nearest}"));
+        distance.Should().BeGreaterThanOrEqualTo(MinDeltaE, $"{nearest} is on the overlay too; change the seen colour, not the threshold");
+    }
+
+    // A colour of the look as it shows on the default overlay: its alpha over the window's background.
+    private static Color OnOverlay(string colour)
+    {
+        var top = (Color)ColorConverter.ConvertFromString(colour);
+        var under = (Color)ColorConverter.ConvertFromString(WindowAppearance.Default.Background);
+        byte Mix(byte a, byte b) => (byte)Math.Round(((top.A * a) + ((255 - top.A) * b)) / 255.0);
+        return Color.FromRgb(Mix(top.R, under.R), Mix(top.G, under.G), Mix(top.B, under.B));
     }
 
     [Fact]

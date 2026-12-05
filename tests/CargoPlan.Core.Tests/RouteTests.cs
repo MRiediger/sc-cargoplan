@@ -245,16 +245,106 @@ public class RouteTests
     }
 
     [Fact]
-    public void Without_a_match_the_contract_is_an_extra_and_an_offer_is_told_its_open_placeholder()
+    public void Without_a_match_the_contract_is_an_extra()
     {
+        // K17: the offer's half (OpenFor) went with RouteNote.Open; its successors are the See tests below.
         var route = Route.From(Ring, "Everus ring", ObservedEdges.Empty, Monday);
 
         var (after, outcome) = Route.Fill(route, null, Accepted("K"), ScanChange.Added, Keys("K"));
 
         outcome.Should().BeOfType<FillOutcome.Extra>();
         after.Extras.Should().Equal("K");
-        route.OpenFor(new MatchResult.Matched(Direct), Keys())!.Kind.Should().Be(RecipeKind.Direct);
-        route.OpenFor(new MatchResult.None("no"), Keys()).Should().BeNull();
+    }
+
+    // --- An offer seen at the terminal (K17, D133) ---
+
+    [Fact]
+    public void An_offer_marks_the_first_open_placeholder_of_its_template_and_the_same_key_again_changes_nothing()
+    {
+        var route = Route.From(Ring, "Everus ring", ObservedEdges.Empty, Monday);
+        var direct = new MatchResult.Matched(Direct);
+
+        var (seen, outcome) = Route.See(route, direct, "A", Keys());
+        var (again, twice) = Route.See(seen, direct, "A", Keys());
+
+        outcome.Should().Be(new SeeOutcome.Seen(seen.Placeholders[1]));
+        seen.Placeholders.Select(p => p.SeenBy).Should().Equal(null, "A", null);
+        Route.IsSeen(seen.Placeholders[1]).Should().BeTrue();
+        twice.Should().Be(new SeeOutcome.Seen(seen.Placeholders[1]));
+        again.Should().BeSameAs(seen, "the same offer twice marks nothing new");
+    }
+
+    [Fact]
+    public void A_second_offer_of_one_template_marks_the_next_open_placeholder_without_a_mark()
+    {
+        var two = Ring with { Contracts = [Ring.Contracts[0], Ring.Contracts[0]] };
+        var route = Route.From(two, "two mediums", ObservedEdges.Empty, Monday);
+        var bulk = new MatchResult.Matched(Bulk);
+
+        var (one, _) = Route.See(route, bulk, "A", Keys());
+        var (both, _) = Route.See(one, bulk, "B", Keys());
+
+        both.Placeholders.Select(p => p.SeenBy).Should().Equal("A", "B");
+    }
+
+    [Fact]
+    public void With_one_placeholder_the_last_offer_scanned_wins_and_either_accepted_contract_fills_it()
+    {
+        // Condition of the K17 approval (Martin): one Senior Medium in the plan, two at the terminal.
+        var route = Route.From(Ring, "Everus ring", ObservedEdges.Empty, Monday);
+        var bulk = new MatchResult.Matched(Bulk);
+        var (a, _) = Route.See(route, bulk, "A", Keys());
+
+        var (b, outcome) = Route.See(a, bulk, "B", Keys());
+
+        outcome.Should().Be(new SeeOutcome.Seen(b.Placeholders[0]), "never \"not in plan\" for an offer of the plan's template");
+        b.Placeholders[0].SeenBy.Should().Be("B");
+        Route.Fill(b, bulk, Accepted("A"), ScanChange.Added, Keys("A")).Route.Placeholders[0].FilledBy.Should().Be("A", "the first open one, as before");
+        Route.Fill(b, bulk, Accepted("B"), ScanChange.Added, Keys("B")).Route.Placeholders[0].FilledBy.Should().Be("B");
+    }
+
+    [Fact]
+    public void The_accepted_contract_fills_the_placeholder_its_offer_marked()
+    {
+        var two = Ring with { Contracts = [Ring.Contracts[0], Ring.Contracts[0]] };
+        var route = Route.From(two, "two mediums", ObservedEdges.Empty, Monday);
+        var bulk = new MatchResult.Matched(Bulk);
+        var (seen, _) = Route.See(route, bulk, "A", Keys());
+        (seen, _) = Route.See(seen, bulk, "B", Keys());
+
+        var (after, outcome) = Route.Fill(seen, bulk, Accepted("B"), ScanChange.Added, Keys("B"));
+
+        outcome.Should().Be(new FillOutcome.Filled(after.Placeholders[1]));
+        after.Placeholders.Select(p => (p.SeenBy, p.FilledBy)).Should().Equal(("A", null), ("B", "B"));
+    }
+
+    [Fact]
+    public void A_filled_placeholder_is_never_marked_and_an_undo_shows_it_seen_again()
+    {
+        var route = Route.From(Ring, "Everus ring", ObservedEdges.Empty, Monday);
+        var bulk = new MatchResult.Matched(Bulk);
+        var (seen, _) = Route.See(route, bulk, "A", Keys());
+        var (filled, _) = Route.Fill(seen, bulk, Accepted("A"), ScanChange.Added, Keys("A"));
+
+        var (after, outcome) = Route.See(filled, bulk, "B", Keys("A"));
+
+        outcome.Should().Be(new SeeOutcome.AlreadyFilled());
+        after.Should().BeSameAs(filled);
+        filled.Placeholders[0].SeenBy.Should().Be("A", "filling keeps the mark");
+        (Route.IsFilled(filled.Placeholders[0], Keys()), Route.IsSeen(filled.Placeholders[0])).Should().Be((false, true), "undo: the contract was at the terminal");
+    }
+
+    [Fact]
+    public void An_offer_without_a_template_of_the_plan_leaves_the_route()
+    {
+        var route = Route.From(Ring, "Everus ring", ObservedEdges.Empty, Monday);
+
+        var (none, outcome) = Route.See(route, new MatchResult.None("no"), "A", Keys());
+        var (unread, unreadOutcome) = Route.See(route, null, "A", Keys());
+
+        (outcome, unreadOutcome).Should().Be((new SeeOutcome.None(), new SeeOutcome.None()));
+        none.Should().BeSameAs(route);
+        unread.Should().BeSameAs(route);
     }
 
     // --- Start plan takes the cargo (gate 6a, Martin 25 Nov: option 1) ---

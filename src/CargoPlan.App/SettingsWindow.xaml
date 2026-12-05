@@ -513,6 +513,31 @@
                                     Maximum="{x:Static vm:RoutesSettingsViewModel.MaxMapLegendHeightPercent}"
                                     Value="{Binding MapLegendHeightPercent}" Style="{StaticResource ValueSliderStyle}" TickFrequency="5" />
                         </DockPanel>
+                        <!-- K17 (P1): how the Cargo tab's block "Plan" starts (routes.planBlockStart); a click on its head still
+                             toggles it in every mode. -->
+                        <DockPanel Style="{StaticResource RowStyle}" ToolTip="The block above the legend: open or folded at the start, or as before">
+                            <TextBlock Text="Plan block" Style="{StaticResource LabelStyle}" />
+                            <ComboBox ItemsSource="{x:Static vm:RoutesSettingsViewModel.BlockStartChoices}" DisplayMemberPath="Text"
+                                      SelectedValuePath="Value" SelectedValue="{Binding BlockStart}" />
+                        </DockPanel>
+                        <!-- K17 (D133): the placeholder lines' colours per state; part of the look (appearance.plan), so from the
+                             window's own data context, the look's. -->
+                        <StackPanel DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
+                            <DockPanel Style="{StaticResource RowStyle}" ToolTip="A placeholder no offer of its template was scanned for yet">
+                                <TextBlock Text="Plan: open" Style="{StaticResource LabelStyle}" />
+                                <ContentControl Content="{Binding PlanOpenForeground, Mode=OneTime}" />
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource RowStyle}" ToolTip="Its offer scanned at the terminal (F3), not accepted yet">
+                                <TextBlock Text="Plan: seen" Style="{StaticResource LabelStyle}" />
+                                <ContentControl Content="{Binding PlanSeenForeground, Mode=OneTime}" />
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource RowStyle}" ToolTip="Its contract accepted and in the cargo">
+                                <TextBlock Text="Plan: filled" Style="{StaticResource LabelStyle}" />
+                                <ContentControl Content="{Binding PlanFilledForeground, Mode=OneTime}" />
+                            </DockPanel>
+                        </StackPanel>
+                        <Button Command="{Binding ResetCommand, Mode=OneTime}" Style="{StaticResource ResetButtonStyle}"
+                                ToolTip="Reset the Plan tab's settings and colors to defaults. Show the Plan tab stays as it is." />
                     </StackPanel>
                 </GroupBox>
 

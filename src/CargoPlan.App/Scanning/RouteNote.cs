@@ -19,6 +19,9 @@ public abstract record RouteNote
     /// <summary>" · not in plan (extra)": accepted, no placeholder took it; it counts for the route (U9.2).</summary>
     public sealed record Extra : RouteNote;
 
-    /// <summary>" · plan: bulk": an offer of an open placeholder's template, found at the terminal (E(a) of T13.6).</summary>
-    public sealed record Open(RecipeKind Kind) : RouteNote;
+    /// <summary>
+    /// " · plan: bulk": an offer of an open placeholder's template, found at the terminal (E(a) of T13.6); it marked that
+    /// placeholder seen (K17, D133).
+    /// </summary>
+    public sealed record Seen(RecipeKind Kind) : RouteNote;
 }

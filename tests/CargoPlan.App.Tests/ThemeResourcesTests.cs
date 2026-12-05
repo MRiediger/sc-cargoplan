@@ -60,6 +60,19 @@ public sealed class ThemeResourcesTests
     }
 
     [Fact]
+    public void The_placeholder_lines_take_the_plan_colour_of_their_state()
+    {
+        // K17: appearance.plan; the defaults are the look of before (open: the legend's grey at 60 %, filled: in full).
+        var defaults = Applied(AppearanceSettings.Default);
+        var own = Applied(AppearanceSettings.Default with { Plan = new PlanAppearance("#80FFFFFF", "#FFA0A0FF", "#FF00FF00") });
+
+        (ColorOf(defaults, Keys.PlanOpenBrush), ColorOf(defaults, Keys.PlanSeenBrush), ColorOf(defaults, Keys.PlanFilledBrush)).Should().Be(
+            (Color.FromArgb(0x99, 0xE6, 0xE6, 0xE6), Color.FromRgb(0xD0, 0xF8, 0xC0), Color.FromRgb(0xE6, 0xE6, 0xE6)));
+        (ColorOf(own, Keys.PlanOpenBrush), ColorOf(own, Keys.PlanSeenBrush), ColorOf(own, Keys.PlanFilledBrush)).Should().Be(
+            (Color.FromArgb(0x80, 0xFF, 0xFF, 0xFF), Color.FromRgb(0xA0, 0xA0, 0xFF), Color.FromRgb(0x00, 0xFF, 0x00)));
+    }
+
+    [Fact]
     public void A_font_size_overrides_the_windows_size()
     {
         var resources = Applied(AppearanceSettings.Default with { Legend = LegendAppearance.Default with { FontSize = 16 } });

@@ -671,7 +671,7 @@ public sealed partial class OverlayViewModel(Ship ship, ShipCatalog? ships = nul
 
     /// <summary>
     /// A scanned contract into the plan (T10.2b2, D103): one undo step, also the first into no plan; nothing for a text still
-    /// typing in or without a delivery. One name per place first (B1), as for a capture; Core matches the key
+    /// typing in or without a delivery, nor for an offer while a route runs (K17, D133). One name per place first (B1), as for a capture; Core matches the key
     /// (<see cref="ScanSync"/>). The next number goes above every number given and every scan in the plan (D102). The
     /// notice comes from <see cref="ShowScanReport"/> (T10.3).
     /// </summary>
@@ -692,8 +692,23 @@ public sealed partial class OverlayViewModel(Ship ship, ShipCatalog? ships = nul
         if (IsPlanTabActive && scanned.View == ContractView.Offer)
         {
             return scanned.ToObservation(DateTime.UtcNow) is { } observed
-                ? new(ScanReportKind.Observed, Observed: observed.Key, Fit: Routes?.FitOf(observed), Route: ActiveRoute?.OfferNote(scanned))
+                ? new(ScanReportKind.Observed, Observed: observed.Key, Fit: Routes?.FitOf(observed), Route: ActiveRoute?.See(scanned))
                 : new(ScanReportKind.NotObserved, Reason: scanned.NotObservedReason);
+        }
+
+        // K17 (D133): while a plan runs only an accepted contract goes into the cargo; an offer marks a placeholder of its
+        // template seen, a view not told apart changes nothing. No step, no number. Without a plan every scan is as before.
+        if (ActiveRoute is { HasRoute: true } active && scanned.View != ContractView.Accepted)
+        {
+            if (scanned.View != ContractView.Offer)
+            {
+                return new(ScanReportKind.ViewUnclear);
+            }
+
+            var seen = active.See(scanned);
+            return scanned.ToObservation(DateTime.UtcNow) is { } offer
+                ? new(ScanReportKind.PlanOffer, Observed: offer.Key, Route: seen)
+                : new(ScanReportKind.PlanOffer, Reason: scanned.NotObservedReason, Route: seen);
         }
 
         var current = Saved ?? new SavedPlan([], new LoadPlan(Ship.Id, [], []), CrateCap.Of(Ship));

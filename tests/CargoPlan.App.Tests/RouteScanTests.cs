@@ -56,6 +56,7 @@ public sealed class RouteScanTests : IDisposable
     {
         Offer,
         Accepted,
+        Unknown,
     }
 
     [Fact]
@@ -69,9 +70,9 @@ public sealed class RouteScanTests : IDisposable
         _saved.Should().ContainSingle().Which!.Placeholders[1].FilledBy.Should().Be(overlay.Missions.Single().Contract!.Scan.Key);
         var route = overlay.ActiveRoute!;
         route.Header.Should().Be("▾ Plan: Everus ring · 1/2 filled · Σ 375,500 out · +0 back");
-        route.Rows.Select(r => (r.Text, r.Filled)).Should().Equal(
-            ("Bulk · Senior Rank - Medium Cargo Haul · 325,250 aUEC · Riker", false),
-            ("✓ #1 · Small · Junior Rank - Small Cargo Haul · 50,250 aUEC · Riker", true));
+        route.Rows.Select(r => (r.Text, r.State)).Should().Equal(
+            ("Bulk · Senior Rank - Medium Cargo Haul · 325,250 aUEC · Riker", PlaceholderState.Open),
+            ("✓ #1 · Small · Junior Rank - Small Cargo Haul · 50,250 aUEC · Riker", PlaceholderState.Filled));
     }
 
     [Fact]
@@ -153,7 +154,7 @@ public sealed class RouteScanTests : IDisposable
         await Scan(overlay, Raw(View.Accepted));
 
         overlay.Notices.Should().Equal("Already in cargo (#1) · plan: small ✓ 1/3");
-        overlay.ActiveRoute.Rows[1].Filled.Should().BeTrue();
+        overlay.ActiveRoute.Rows[1].State.Should().Be(PlaceholderState.Filled);
         overlay.ActiveRoute.ExtraRows.Should().BeEmpty();
     }
 
@@ -165,26 +166,122 @@ public sealed class RouteScanTests : IDisposable
 
         overlay.UndoCommand.Execute(null);
 
-        overlay.ActiveRoute!.Rows[1].Filled.Should().BeFalse();
+        overlay.ActiveRoute!.Rows[1].State.Should().Be(PlaceholderState.Open);
         overlay.ActiveRoute.Header.Should().StartWith("▾ Plan: Everus ring · 0/2 filled");
         _saved.Should().ContainSingle("filled is read from the plan, not written back");
 
         overlay.RedoCommand.Execute(null);
-        overlay.ActiveRoute.Rows[1].Filled.Should().BeTrue();
+        overlay.ActiveRoute.Rows[1].State.Should().Be(PlaceholderState.Filled);
     }
 
-    [Theory]
-    [InlineData(false, "Scanned #1 · From Everus Harbor · 8 SCU Stims to Riker · rescan after accepting · plan: small")]
-    [InlineData(true, "Observed (Plan tab): Covalex Junior Small · 50,250 aUEC · fits as small · plan: small – cargo unchanged")]
-    public async Task An_offer_of_an_open_placeholders_template_says_so_and_fills_nothing(bool planTab, string notice)
+    // --- K17 (D133): while a plan runs only the accepted scan fills the cargo; an offer marks its placeholder seen ---
+
+    [Fact]
+    public async Task An_offer_under_a_running_plan_marks_its_placeholder_seen_and_leaves_the_cargo()
     {
+        // Successor of An_offer_of_an_open_placeholders_template_says_so_and_fills_nothing(false): the offer went into
+        // the cargo as an estimate with " · plan: small".
         var overlay = Overlay(Planned);
-        overlay.IsRoutesTabSelected = planTab;
 
         await Scan(overlay, Raw(View.Offer));
 
-        overlay.Notices.Should().Equal(notice);
-        _saved.Should().BeEmpty();
+        overlay.Notices.Should().Equal("Offer seen: Covalex Junior Small · 50,250 aUEC · plan: small – cargo unchanged");
+        overlay.Saved.Should().BeNull("the cargo stays as it was");
+        overlay.UndoCommand.CanExecute(null).Should().BeFalse("no step");
+        _saved.Should().ContainSingle().Which!.Placeholders[1].SeenBy.Should().NotBeNull();
+        overlay.ActiveRoute!.Rows.Select(r => r.State).Should().Equal(PlaceholderState.Open, PlaceholderState.Seen);
+    }
+
+    [Fact]
+    public async Task An_offer_in_the_Plan_tab_keeps_its_notice_and_marks_its_placeholder_seen_too()
+    {
+        // Successor of An_offer_of_an_open_placeholders_template_says_so_and_fills_nothing(true).
+        var overlay = Overlay(Planned);
+        overlay.IsRoutesTabSelected = true;
+
+        await Scan(overlay, Raw(View.Offer));
+
+        overlay.Notices.Should().Equal("Observed (Plan tab): Covalex Junior Small · 50,250 aUEC · fits as small · plan: small – cargo unchanged");
+        overlay.Saved.Should().BeNull();
+        overlay.ActiveRoute!.Rows[1].State.Should().Be(PlaceholderState.Seen);
+    }
+
+    [Fact]
+    public async Task At_the_elevator_offer_seen_accepted_filled_undo_seen_redo_filled()
+    {
+        // The gate at the elevator (K17) in short.
+        var overlay = Overlay(Planned);
+
+        await Scan(overlay, Raw(View.Offer), Raw(View.Accepted));
+
+        overlay.Notices.Should().Equal("Scanned #1 · From Everus Harbor · 8 SCU Stims to Riker · plan: small ✓ 1/2");
+        overlay.Missions.Single().Contract!.Scan.QuantitiesEstimated.Should().BeFalse("added from the accepted scan, never an estimate to update");
+        overlay.ActiveRoute!.Rows[1].State.Should().Be(PlaceholderState.Filled);
+
+        overlay.UndoCommand.Execute(null);
+        (overlay.Missions.Count, overlay.ActiveRoute.Rows[1].State).Should().Be((0, PlaceholderState.Seen));
+
+        overlay.RedoCommand.Execute(null);
+        overlay.ActiveRoute.Rows[1].State.Should().Be(PlaceholderState.Filled);
+    }
+
+    [Fact]
+    public async Task An_offer_the_plan_has_no_template_for_leaves_cargo_and_plan()
+    {
+        var overlay = Overlay(Planned, templates: []);
+
+        await Scan(overlay, Raw(View.Offer));
+
+        overlay.Notices.Should().Equal("Offer not in plan: Covalex Junior Small · 50,250 aUEC – cargo unchanged");
+        (overlay.Saved, _saved.Count).Should().Be((null, 0));
+    }
+
+    [Fact]
+    public async Task An_offer_of_a_contract_the_plan_holds_says_so()
+    {
+        var overlay = Overlay(Planned);
+        await Scan(overlay, Raw(View.Accepted));
+        var cargo = overlay.Saved;
+
+        await Scan(overlay, Raw(View.Offer));
+
+        overlay.Notices.Should().Equal("Offer seen: Covalex Junior Small · 50,250 aUEC · plan ✓ – cargo unchanged");
+        overlay.Saved.Should().BeSameAs(cargo);
+    }
+
+    [Fact]
+    public async Task An_offer_whose_title_was_not_read_says_why_and_leaves_the_cargo()
+    {
+        var overlay = Overlay(Planned);
+
+        await Scan(overlay, Raw(View.Offer).Replace(Title, "Unreadable Line", StringComparison.Ordinal));
+
+        overlay.Notices.Should().Equal("Offer not in plan: title unreadable – cargo unchanged");
+        (overlay.Saved, _saved.Count).Should().Be((null, 0));
+    }
+
+    [Fact]
+    public async Task A_view_not_told_apart_stays_out_of_the_cargo_while_a_plan_runs()
+    {
+        var overlay = Overlay(Planned);
+
+        await Scan(overlay, Raw(View.Unknown));
+
+        overlay.Notices.Should().Equal("View unclear (offer or accepted?) – cargo unchanged while a plan runs");
+        (overlay.Saved, _saved.Count).Should().Be((null, 0));
+    }
+
+    [Fact]
+    public async Task The_offers_notice_replaces_the_last_scan_result_and_the_next_step_replaces_it()
+    {
+        // A13: scan results share the line Move; an offer under the plan makes no step, so nothing else clears it.
+        var overlay = Overlay(Planned);
+        await Scan(overlay, Raw(View.Offer));
+        overlay.Notices.Should().ContainSingle();
+
+        await Scan(overlay, Raw(View.Accepted));
+
+        overlay.Notices.Should().Equal("Scanned #1 · From Everus Harbor · 8 SCU Stims to Riker · plan: small ✓ 1/2");
     }
 
     [Fact]
@@ -382,7 +479,7 @@ public sealed class RouteScanTests : IDisposable
         // and disabled with the reason; End plan takes the tab away and says how to get it back.
         var overlay = Overlay(Planned);
         overlay.IsPlanTabWanted = false;
-        var window = new RoutesSettingsViewModel(RoutesSettings.Default with { ShowPlanTab = false }, (_, _, _, _, _, _) => { },
+        var window = new RoutesSettingsViewModel(RoutesSettings.Default with { ShowPlanTab = false }, (_, _, _, _, _, _, _) => { },
             _ => { }, _ => { }, route: overlay.ActiveRoute);
 
         overlay.IsPlanTabShown.Should().BeTrue();
@@ -436,12 +533,15 @@ public sealed class RouteScanTests : IDisposable
         };
     }
 
-    /// <summary>A Junior Small to Riker in our OCR's reading order, offer or accepted (RoutesSwitchTests' text).</summary>
+    /// <summary>
+    /// A Junior Small to Riker in our OCR's reading order, offer or accepted (RoutesSwitchTests' text); unknown without
+    /// either view's signals (D102).
+    /// </summary>
     private static string Raw(View view) =>
         $"{Title}\n{(view == View.Accepted ? "ABANDON\n" : "")}DETAILS\nReward 50,250\n"
-        + (view == View.Offer ? "Contract Availability 2h 1m\n" : "Contract Deadline N/A\n")
+        + view switch { View.Offer => "Contract Availability 2h 1m\n", View.Accepted => "Contract Deadline N/A\n", _ => "" }
         + "PRIMARY OBJECTIVES\nDeliver 0/8 SCU of Stims to Riker.\nCollect Stims from Everus Harbor."
-        + (view == View.Offer ? "\nACCEPT OFFER" : "\nSHARE UNTRACK");
+        + view switch { View.Offer => "\nACCEPT OFFER", View.Accepted => "\nSHARE UNTRACK", _ => "" };
 
     private async Task Scan(OverlayViewModel overlay, params string[] raws)
     {

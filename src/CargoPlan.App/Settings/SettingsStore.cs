@@ -353,6 +353,17 @@ public static class SettingsStore
             routes = routes with { PlanBlock = RoutesSettings.BlockOpen };
         }
 
+        // K17 (P1): auto is what a missing key says, kept as null so the next save leaves the key out for v0.9.1.
+        if (routes.PlanBlockStart is not (null or RoutesSettings.BlockOpen or RoutesSettings.BlockClosed))
+        {
+            if (routes.PlanBlockStart != RoutesSettings.BlockAuto)
+            {
+                problems.Add($"routes.planBlockStart \"{routes.PlanBlockStart}\" is not auto, open or closed, using auto.");
+            }
+
+            routes = routes with { PlanBlockStart = null };
+        }
+
         // The custom route's bar under the map (gate finding 7b): a share out of its range falls back to the default.
         if (double.IsNaN(routes.MapLegendHeight) || routes.MapLegendHeight is < RoutesSettings.MinMapLegendHeight or > RoutesSettings.MaxMapLegendHeight)
         {
