@@ -268,7 +268,7 @@ Nachfolger geänderter Tests (Lehre T8.6):
 | `LookFileTests.Missing_keys_and_sections_leave_the_current_look…` | dieselbe, `plan` fehlend = Defaults |
 | `PlaceholderRowView.Filled` in `RouteScanTests`, `RouteBarTests` | `State` mit `PlaceholderState` |
 
-### [ ] K18 CargoPlan erkennt Star Citizen als Administrator (05.12.2026)
+### [x] K18 CargoPlan erkennt Star Citizen als Administrator (05.12.2026)
 
 **Warum:** Im K17-Gate kam F3 über dem Spiel nicht an. Die Start-Batch startet den RSI Launcher per RunAs erhöht, der
 Launcher vererbt das an Star Citizen, CargoPlan lief normal; UIPI verbirgt dann die Tasten vor `GetAsyncKeyState`
@@ -318,7 +318,10 @@ Code – das Ende prüft `ElevationCheck.IsRunning` (`Process.GetProcessById`), 
 (12), `HotkeyNoticeTests` (3), `ProcessElevationTests` (4). Doku: D134, D97-Addendum, CLAUDE.md, README, Kommentar in
 `NativeMethods.IsKeyDown`; Wiki „Troubleshooting“, „Overlay basics“, „Scanning contracts“ auf Branch `v0.9.2`. Der
 Fensterwechsel in `HotkeyService.OnTick` ist Verdrahtung ohne eigenen Test (WPF-Fenster); das Gate prüft ihn. Voll-Lauf:
-format sauber, Build 0 Warnungen, Tests Import 430/430, Ocr 34/34, Core 2552/2552, App 2668/2668. Offen: Gate (Martin).
+format sauber, Build 0 Warnungen, Tests Import 430/430, Ocr 34/34, Core 2552/2552, App 2668/2668.
+
+**Gate bestanden** (Martin, 05.12.2026): SC über die Batch erhöht, Testbuild normal → die Zeile steht unter der
+Legende, sobald SC vorne ist (Bild: Hull B, Port-Tressler-Ring, Plan-Block offen).
 
 ### [ ] Release v0.9.2
 
