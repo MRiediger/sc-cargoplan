@@ -213,6 +213,37 @@ statt des LEO-Rings, der im Bild nicht vorkommt.
   kein `runs[…] left out`, Datei unverändert. Gemessene Zeiten zeigt v0.9.1 erst ab 3 Läufen eines Schiffs; der Lauf ist
   gelesen (v0.9.1 verwirft eine Datei nur ganz oder einen Lauf mit Logzeile). Der Satz bleibt.
 
+**Stufe 3 (CC, 05.12.2026):** Draft-PR #40 nur für CI (Run 47527506518 success, alle drei Jobs auf `1ddfec2`); DoD im
+sauberen Worktree `..\sc-cargoplan-rel092` auf `1ddfec2`: Build `0 Warnung(en)`, `dotnet format --verify-no-changes`
+Exit 0, Tests 5684/5684 (Import 430, Ocr 34, Core 2552, App 2668). Merge `--no-ff` nach `main` (`af270a5`, Baum = `1ddfec2`),
+Pack auf dem Merge grün (Delta 1 003 953 B, ZIP 104 819 455 B). Martin hat `main` gepusht und `v0.9.2` getaggt.
+
+**Release-Prüfung (CC, 05.12.2026)**, alle Assets frisch in einen leeren Ordner geladen:
+
+| Prüfung | Soll | Ist |
+|---|---|---|
+| CI auf `main` (Merge-Push) | grün | Run 47527960679 success |
+| Workflow „Release“ | grün | Run 47529038894 success auf `af270a5` |
+| Tag | auf dem Merge | `v0.9.2` annotiert („v0.9.2 - seen lines in the plan“), zeigt auf `af270a5` = `origin/main` |
+| Release | Latest, kein Pre-Release, kein Draft | `isPrerelease false`, `isDraft false`, `releases/latest` = `v0.9.2`, 14:14:42 UTC |
+| Body | = `docs/release-notes/v0.9.2.md` | zeichengleich nach CRLF→LF (10 048 Zeichen) |
+| Assets | 7 | ZIP 104 819 448, `.sha256` 98, Full 104 863 459, Delta 999 897, Feed 734, Tarball 66 685 937, `.sha256` 107 |
+| SHA256 ZIP / Tarball | = `.sha256` | beide gleich |
+| `releases.win.json` | 0.9.2 voll + Delta, Size/SHA1/SHA256 = Asset | alle gleich; dazu `Full 0.9.1` 104 849 147 = Asset von v0.9.1 |
+| `check-portable.ps1` gegen den Download | passed | `passed (394 files in current\, 110 ship files of ships-2026.11.2, 5 PDBs, version 0.9.2)` |
+| `check-cli-tarball.ps1` gegen den Download | passed | `passed (328 files in SC-CargoPlan-Cli/, 110 ship files of ships-2026.11.2, CargoPlan.Cli executable, version 0.9.2)` |
+| ZIP-Wurzel | `SC-CargoPlan.exe`, `Update.exe`, `.portable`, `current\` | genau diese |
+| Runtime (B7) | = lokales Pack | 10.0.15 (App und Cli), `coreclr.dll` 10.0.1526.53008 beide |
+| Cli-Version | `0.9.2+af270a5…` | `0.9.2+af270a5bbdc2f3105a9318704fa345bfff46ff11`; `ships --version` mit leerem Datenordner `ships-2026.11.2 (baseline)` |
+| OpenVR im ZIP | byte-gleich mit v0.9.1 | `openvr_api.dll` SHA256 `BAB8AC6E…` = v0.9.1; `openvr\LICENSE.txt`, `Microsoft.Windows.SDK.NET.dll`, `WinRT.Runtime.dll` da |
+| Erster Frame gegen v0.9.1 | unverändert, keiner über 1 s | abwechselnd, je leerer `--data-dir`, aus den Downloads, 5 Paare: v0.9.1 **1432**/724/709/729/713 → **724 ms**, v0.9.2 799/711/722/714/705 → **714 ms**; v0.9.2 ohne Lauf über 1 s, v0.9.1 mit einem (erster Start der Serie, Kaltstart; der Kontrolllauf der Stufe 1 lag beim ersten Start bei 1 050 ms) |
+| Größe | ≈ v0.9.1, Delta ≈ 1 MB | ZIP +14 312 B gegen v0.9.1; Delta 1,00 MB (Notes „about 1 MB“, „about 100 MB“ stimmen) |
+| Wiki | live nach Push | `master` `7510788` lokal (`--no-ff` aus `v0.9.2`), Link-Check 223 Links (Wiki, README, Nexus, Notes), 0 kaputt; Push Martin |
+
+**Offen für Halt 3 (Martin):** Gate Auto-Update v0.9.1 → v0.9.2 auf `cargotest`; Wiki-Push (`master` `7510788`);
+Entscheidung, ob der v0.9.1-Kaltstart mit 1 432 ms als „zweiter Ausreißer über 1 s“ für die Backlog-Zeile T13.8 zählt
+(gemessen wird die neue Version; v0.9.2 blieb in allen fünf Läufen unter 1 s).
+
 ---
 
 ## Backlog (nur bei Bedarf)
