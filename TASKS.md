@@ -202,6 +202,17 @@ statt des LEO-Rings, der im Bild nicht vorkommt.
 | `46a5b56` | K18: Notice bei erhöhtem Star Citizen (D134) | Changed |
 | `09d8539` | K18: Abnahme | nein |
 
+**Notes freigegeben (Halt 2, 05.12.2026, Claude.ai)** mit zwei Punkten:
+- **K1 EAC-Satz** präzisiert (D134): „CargoPlan only asks Windows whether the game's process is elevated – a read-only
+  question; it reads nothing else from the game and writes nothing to it.“
+- **K2 „Click End plan before you go back“ am echten Weg nachgestellt:** der Fall „nach End plan“ der Stufe 1 war eine von
+  Hand gekürzte Datei. Neu: v0.9.2 aus dem Pack (`out/publish`) mit der routes.json mit `seenBy` (Ersatz für den
+  Offer-Scan im Spiel) → liest sie (`2 observations`, Stationsleiste `(0/5)`) → **End plan** per UI Automation
+  (`EndPlanButton`) → Log `plan ended: Own plan from Everus Harbor`, Datei ohne Route und ohne `seenBy`, 2 Beobachtungen
+  und 1 Lauf erhalten → v0.9.1 vom Download: `2 observations: 2 matched`, `loops … 1 observed`, kein `Routes not loaded`,
+  kein `runs[…] left out`, Datei unverändert. Gemessene Zeiten zeigt v0.9.1 erst ab 3 Läufen eines Schiffs; der Lauf ist
+  gelesen (v0.9.1 verwirft eine Datei nur ganz oder einen Lauf mit Logzeile). Der Satz bleibt.
+
 ---
 
 ## Backlog (nur bei Bedarf)
