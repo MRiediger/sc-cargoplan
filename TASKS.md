@@ -170,7 +170,7 @@ aUEC/crate. Voll-Lauf: Build 0 Warnungen, Tests Import 430/430, Ocr 34/34, Core 
 und Direct-Lauf mit plausiblem `/crate`; Tags bündig, jede Zeile trägt ihren Type; Wiki „Plan tab“ nennt den vierten
 Sort (lokal, Push mit dem Release). Merge `--no-ff` nach `main`.
 
-### [ ] K17 Platzhalter-Zustände, Offer-Scan unter laufendem Plan, Plan-Block-Default (F15, F16, F17)
+### [x] K17 Platzhalter-Zustände, Offer-Scan unter laufendem Plan, Plan-Block-Default (F15, F16, F17)
 
 **Warum:** Am Terminal zeigt das Overlay nicht, welcher Rezept-Vertrag schon gesehen und welcher schon angenommen ist.
 Befund (Code): bei laufendem Plan im Cargo-Reiter geht ein Offer-Scan als Schätzung in die Ladung (D102) und bekommt
@@ -246,7 +246,14 @@ ohne K17-Zweig in `ApplyScan` 7 RouteScanTests rot; Falten bei Abfahrt auch mit 
 `SeenBy`-Vorzug fangen die Core-Tests (Auflage B). Doku: D133, Addenda D125 und D30, `routes-format.md` (`seenBy`),
 `settings-format.md` (`appearance.plan`, `routes.planBlockStart`, Downgrade), CLAUDE.md; Wiki „Plan tab“ (Ablauf am
 Terminal) und „Preferences“ auf dem lokalen Branch `v0.9.2`. Voll-Lauf: format sauber, Build 0 Warnungen, Tests Import
-430/430, Ocr 34/34, Core 2552/2552, App 2649/2649. Offen: Gate am Aufzug (Martin).
+430/430, Ocr 34/34, Core 2552/2552, App 2649/2649.
+
+**Gate bestanden** (Martin, 05.12.2026): Offer → seen, Accepted → filled, alle Einstellungen. Befund im Gate: Accepted-F3
+kam über dem Spiel nicht an. Ursache keine K17-Logik, sondern **Rechtestufe**: die Start-Batch startet den RSI Launcher
+per RunAs erhöht, der Launcher vererbt das an Star Citizen, der Testbuild lief normal; UIPI verbirgt dann die Tasten vor
+`GetAsyncKeyState` (D97), F3 ging nur mit CargoPlan vorne. Beide normal gestartet: alles grün. README („Known issues“)
+und Wiki („Troubleshooting“, „Overlay basics“, „Scanning contracts“, Branch `v0.9.2`) nennen jetzt Symptom und
+Launcher.
 
 Nachfolger geänderter Tests (Lehre T8.6):
 
