@@ -102,10 +102,12 @@ Regeln aus Fehlern, die durchgerutscht sind. Gelten für jeden Task.
 
 ## Backlog IV – v0.9.2 (04.12.2026)
 
-Drei Sessions in dieser Reihenfolge (Startprompt Martin, 04.12.2026): **K16 → K17 → Release v0.9.2**. Ein Task pro
+Drei Sessions in dieser Reihenfolge (Startprompt Martin, 04.12.2026): **K16 → K17 → Release v0.9.2**; K18 kam aus dem
+K17-Gate dazu (Martin, 05.12.2026), vor dem Release. Ein Task pro
 Session, A7-Stopp ab drei Dateien, Merge `--no-ff` erst nach Abnahme. **Kein Schema-Bump:** der Platzhalter lebt in
 `routes.json` (Schema 3), `seen` kommt additiv wie `custom` und `acceptAt` (D125-Addendum); settings.json bleibt
-Schema 3 (D105-Muster). Deshalb v0.9.2 (Patch). Nächste freie D-Nummer: **D133** (K17). Die Abschluss-Session
+Schema 3 (D105-Muster). Deshalb v0.9.2 (Patch). Nächste freie D-Nummer: **D135** (D133 K17, D134 K18). Die
+Abschluss-Session
 archiviert den Abschnitt nach `docs/tasks-archive/backlog-iv.md` (K11).
 
 Anlass (Martin, 04.12.2026): erster Umlauf des Port-Tressler-Rings mit dem Plan-Reiter, Hull B, ~2 h. (1) Die Kisten
@@ -266,19 +268,77 @@ Nachfolger geänderter Tests (Lehre T8.6):
 | `LookFileTests.Missing_keys_and_sections_leave_the_current_look…` | dieselbe, `plan` fehlend = Defaults |
 | `PlaceholderRowView.Filled` in `RouteScanTests`, `RouteBarTests` | `State` mit `PlaceholderState` |
 
+### [ ] K18 CargoPlan erkennt Star Citizen als Administrator (05.12.2026)
+
+**Warum:** Im K17-Gate kam F3 über dem Spiel nicht an. Die Start-Batch startet den RSI Launcher per RunAs erhöht, der
+Launcher vererbt das an Star Citizen, CargoPlan lief normal; UIPI verbirgt dann die Tasten vor `GetAsyncKeyState`
+(D97). Doku allein (README, Wiki, K17) hilft nur, wer sie liest: eine wichtige Fehlerquelle (Martin) braucht eine
+Zeile im Overlay.
+
+**Befund (Grep-first):** `HotkeyService.OnTick` löst den Vordergrundprozess nur beim Fensterwechsel auf; der Poller ist
+mit erhöhtem SC „scharf“ und liest Nullen. `CheckScanKey` ist der einzige Schreiber von `NoticeSource.Hotkeys` (A13),
+Muster `ScanKeyCheck`. `UpdateEnvironment.IsAdministrator()` (`WindowsPrincipal.IsInRole`) kennt nur den eigenen
+Prozess: nicht wiederverwendet, beide Seiten dieselbe Abfrage. Messung 04.12.2026 (nicht erhöhte Shell, SC unter EAC,
+Alpha 4.10.0 LIVE, ProductVersion 4.10.201.48085, Build 13220821): `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)` →
+`OpenProcessToken(TOKEN_QUERY)` → `GetTokenInformation(TokenElevation)` liest `StarCitizen elevated`; ein
+Launcher-Unterprozess gab `ERROR_ACCESS_DENIED`.
+
+**Plan:**
+- `NativeMethods.IsProcessElevated(pid) → bool?`: nur lesend, verweigert oder Prozess weg = null (unbekannt).
+- `Hotkeys/ElevationCheck` (rein, Delegates): CargoPlan selbst erhöht → nie gefragt; SC-Fenster vorne → je pid einmal
+  gefragt; erhöht und mindestens ein Hotkey gesetzt → Zeile `Star Citizen runs as administrator – hotkeys can't reach
+  CargoPlan over the game. Start both normally, the RSI Launcher too.`; unbekannt → keine Zeile, eine Logzeile je pid.
+  Die Zeile geht, sobald ein SC ohne Erhöhung vorne ist oder die gemerkte pid beim nächsten Fensterwechsel nicht mehr
+  existiert (E3).
+- `HotkeyService`: pid beim Fensterwechsel mit SC vorne; Notice-Zeilen als reine Funktion (Probleme → ContractTracker →
+  Admin), eine Hotkey-Änderung löscht die Admin-Zeile nicht.
+- Doku: D134, D97-Addendum, CLAUDE.md (Hotkeys), README und Wiki (ein Rat, E1).
+
+**Präzisierungen in der Planphase, ratifiziert durch Freigabe:**
+- **E1 – ein Rat an allen Stellen:** Primärrat „ohne Administratorrechte starten“ (CargoPlan als Administrator hätte
+  Folgen für das Velopack-Update und Drag & Drop aus dem Explorer), Zweitrat „oder CargoPlan auch als Administrator“
+  als Halbsatz in README, Wiki-Troubleshooting und Known issues; die Notice bleibt kurz mit dem Primärrat.
+- **E2 – EAC-Beleg in D134:** Recht, nur lesend, Messdatum, Alpha-Build; Exit-Plan: der Check ist eine Klasse mit
+  einem Aufrufer, herausnehmbar ohne Umbau; Backlog-Zeile mit Auslöser „EAC-Report eines Nutzers“.
+- **E3 – Zeile geht auch beim SC-Ende:** beim nächsten Fensterwechsel, wenn die gemerkte pid nicht mehr existiert;
+  kein Timer.
+
+**Tests (zuerst rot):** `ElevationCheckTests` (selbst erhöht, SC erhöht/normal/unbekannt, einmal je pid, neue pid
+löscht, pid weg löscht, ohne Hotkey keine Zeile, Log einmal); Notice-Zeilen von `HotkeyService` (Reihenfolge, A13);
+Interop: eigener Prozess nicht null, beendete pid null.
+
+**Akzeptanz (Gate, Martin):** SC per Batch erhöht, CargoPlan normal → Zeile, sobald SC vorne ist, eine Logzeile; SC
+beenden, Fenster wechseln → Zeile weg; SC normal → keine Zeile, F3 geht; beide erhöht → keine Zeile.
+
+**Stand (05.12.2026, Branch `feat/k18-elevation-notice`):** Tests zuerst rot gesehen (Gerüste mit
+`NotImplementedException`: 17 von 18 rot, grün nur der Notice-Text). Befund dabei: ein beendeter Prozess lässt sich
+noch öffnen, solange jemand ein Handle hält (`cmd /c exit` gab `False` statt null); der Test war falsch, nicht der
+Code – das Ende prüft `ElevationCheck.IsRunning` (`Process.GetProcessById`), getestet an echten Prozessen. Neu:
+`Win32/NativeMethods.Token.cs`, `Hotkeys/ElevationCheck.cs`, `HotkeyService.NoticeText`; Tests `ElevationCheckTests`
+(12), `HotkeyNoticeTests` (3), `ProcessElevationTests` (4). Doku: D134, D97-Addendum, CLAUDE.md, README, Kommentar in
+`NativeMethods.IsKeyDown`; Wiki „Troubleshooting“, „Overlay basics“, „Scanning contracts“ auf Branch `v0.9.2`. Der
+Fensterwechsel in `HotkeyService.OnTick` ist Verdrahtung ohne eigenen Test (WPF-Fenster); das Gate prüft ihn. Voll-Lauf:
+format sauber, Build 0 Warnungen, Tests Import 430/430, Ocr 34/34, Core 2552/2552, App 2668/2668. Offen: Gate (Martin).
+
 ### [ ] Release v0.9.2
 
 Muster [release-v0.9.1](docs/tasks-archive/backlog-iii.md), Branch `release/v0.9.2`: Textabgleich (README, Wiki „Plan
-tab“, „Preferences“) → Release-Notes mit Freigabe durch Claude.ai (K16, K17, D133) → Tag → ZIP nachmessen
+tab“, „Preferences“, „Troubleshooting“) → Release-Notes mit Freigabe durch Claude.ai (K16, K17, K18, D133, D134) →
+Tag → ZIP nachmessen
 (`check-portable.ps1`, Delta zu v0.9.1 plausibel) → Auto-Update v0.9.1 → v0.9.2 auf `cargotest` → Wiki-Push.
 Screenshot `plan-loops.png` (P3) zeigt die Zeilen ohne `/crate` und Tag: Neuaufnahme prüfen. Archivierung
-K16/K17/Release nach `backlog-iv.md`.
+K16/K17/K18/Release nach `backlog-iv.md`.
 
 ---
 
 ## Backlog (nur bei Bedarf)
 
 Kein Plan, sondern Reaktion: wird erst zum Task, wenn der Anlass eintritt.
+
+- Admin-Erkennung ausbauen (K18, D134): CargoPlan öffnet das Prozess-Handle von Star Citizen nur lesend
+  (`PROCESS_QUERY_LIMITED_INFORMATION`, `TOKEN_QUERY`); dass EAC das duldet, ist eine Beobachtung (04.12.2026, Build
+  13220821), keine Zusage. `ElevationCheck` hat einen Aufrufer (`HotkeyService`) und geht ohne Umbau heraus; die Doku
+  (README, Wiki) bleibt. **Auslöser:** EAC-Report eines Nutzers.
 
 - Doppelte Schiffsdatei im Loader (Release v0.9.1, E1): heute lädt er zwei Dateien desselben Schiffs unter
   verschiedenen IDs, die Schiffsliste zeigt es doppelt. **`modelKey` allein taugt nicht als Kriterium:** den teilen im
