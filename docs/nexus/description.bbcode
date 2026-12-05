@@ -22,12 +22,15 @@ The app goes online for three things only, all to GitHub, all plain downloads (G
 [b]Known issues[/b]
 [list]
 [*][b]Unsigned:[/b] Windows warns the first time you start a downloaded ZIP.
+[*][b]F3 does nothing over the game[/b] but works while CargoPlan is in front: Star Citizen runs as administrator and CargoPlan doesn't, so Windows hides the key from CargoPlan; since v0.9.2 an amber line says so. If the RSI Launcher runs as administrator, it starts the game as administrator too. Start both without administrator rights (or run CargoPlan as administrator too).
 [*][b]A folder below Program Files:[/b] an update asks Windows for administrator rights; say No and the old version comes back with [b]Update failed · cancelled[/b]. Extract the ZIP to a folder you can write to.
 [*][b]Ship data:[/b] the racks of all but two ships come from the game files, each placed to the nearest whole cell; the 135c and the 600i Executive Edition are still drafts from Fleetyards. The game files describe no doors, so some racks may have a door limit the app doesn't know.
 [*][b]Old ship data lose their holograms:[/b] only the last two data releases keep their holograms. If you skip ship data updates for months, ships whose hologram you haven't downloaded yet show their outline; update the ship data to get them back.
 [*][b]A crate under an empty rack[/b] in front of it can't be clicked in the ship view. Turn the view, or use its line in the legend.
 [*][b]Very large ships zoomed in all the way[/b] (such as the Hull C): the camera can stand among the racks, and parts close to it are cut off. Zoom out a little.
 [*][b]VR mode:[/b] Windows 11 only. Only the overlay window is mirrored, not tool tips, the ship list or menus. F3 in VR reads what Star Citizen's desktop mirror shows: look at the reward and the contract text when you press F3, and check the plan, since a destination name at the right edge can still be cut off. With VRto3D: a "no profile" beep when VR connects and one recenter of the game's view about 12 s later; don't create a CargoPlan profile in VRto3D. VR edit doesn't help at the cargo elevator terminal (you use it with F): open the ESC menu there, it unlocks the overlay. VR edit needs the overlay's desktop window inside the Star Citizen window. Details: [url=https://github.com/MRiediger/sc-cargoplan/wiki/VR-mode]VR mode[/url].
+[*][b]Going back to v0.9.1 while a plan runs:[/b] once you scanned an offer of it, v0.9.1 can't read routes.json and shows no plan, no observed contracts and no measured loop times. Click [b]End plan[/b] first.
+[*][b]Going back to v0.9.1[/b] after you changed the plan colours or the plan block: v0.9.1 starts with the default settings. Use [b]Reset to defaults[/b] in the Plan tab section first.
 [*][b]Going back to v0.9.0[/b] after you set the VR edit key: v0.9.0 starts with the default settings. Clear the key first.
 [*][b]Going back to v0.8.0[/b] after you set up VR or hid the Plan tab: v0.8.0 starts with the default settings.
 [*][b]GAMA Hyun twice[/b] in the ship list after the ships-2026.12 data update (Hyun and Hyūn, same cargo grid); the next data release removes the duplicate.
@@ -39,7 +42,7 @@ More, with workarounds: [url=https://github.com/MRiediger/sc-cargoplan/wiki/Trou
 Please report bugs on GitHub, not in the Nexus comments, so they can be tracked.
 [list]
 [*]Bugs, wrong cargo grids, ideas: [url=https://github.com/MRiediger/sc-cargoplan/issues/new/choose]Issues[/url] · questions: [url=https://github.com/MRiediger/sc-cargoplan/discussions]Discussions[/url]
-[*]Copy the version from the footer of the settings window (e.g. [b]SC-CargoPlan 0.9.1+…[/b]).
+[*]Copy the version from the footer of the settings window (e.g. [b]SC-CargoPlan 0.9.2+…[/b]).
 [*]Open a [url=https://github.com/MRiediger/sc-cargoplan/issues/new?template=bug.yml]bug report[/url] (needs a GitHub account) and fill in the form.
 [/list]
 
@@ -65,7 +68,7 @@ Run Star Citizen in [b]Borderless[/b] window mode; exclusive fullscreen covers t
 [*]Press F3 on an open contract: CargoPlan reads it itself and adds it to the plan; or type it in the editor.
 [*]Drag, turn, split and merge crates to match what the cargo elevator really did.
 [*]Mark each delivery loaded, then delivered at its stop; undo any step.
-[*]A [b]Plan[/b] tab for the run before you fly it: the hauling contracts of your hub as a matrix, a recipe for your ship, loops ranked by aUEC per hour, and a map. Start a plan, accept its contracts at the terminal, press F3 on each, and a station bar takes you through the stops.
+[*]A [b]Plan[/b] tab for the run before you fly it: the hauling contracts of your hub as a matrix, a recipe for your ship, loops ranked by aUEC per hour or per crate, and a map. Start a plan; at the terminal F3 on an offer marks its line seen, F3 on the accepted contract fills it, and a station bar takes you through the stops.
 [*][b]VR mode[/b] (Windows 11, SteamVR): the overlay mirrored into your headset, placed relative to your head; you still work it at the desktop window, and in the mobiGlas a key of yours unlocks it (VR edit).
 [*]Click-through while the game has the mouse. A separate window: nothing is injected into the game.
 [*]109 ships and one cargo module configuration. Racks, hull and outline of all but two come from the game files; the 135c and the 600i Executive Edition still use Fleetyards data. New ship data come once a month, without a new app version.
