@@ -17,8 +17,8 @@ shows it in a translucent window next to the game.
 - Drag, turn, split and merge crates to match what the cargo elevator really did.
 - Mark each delivery loaded, then delivered at its stop; undo any step.
 - A **Plan** tab for the run before you fly it: the hauling contracts of your hub as a matrix, a recipe for your ship,
-  loops ranked by aUEC per hour, and a map. Start a plan, accept its contracts at the terminal, press F3 on each, and a
-  station bar takes you through the stops.
+  loops ranked by aUEC per hour or per crate, and a map. Start a plan; at the terminal F3 on an offer marks its line
+  seen, F3 on the accepted contract fills it, and a station bar takes you through the stops.
 - **VR mode** (Windows 11, SteamVR): the overlay mirrored into your headset, placed relative to your head; you still
   work it at the desktop window, and in the mobiGlas a key of yours unlocks it (VR edit). More:
   [VR mode](https://github.com/MRiediger/sc-cargoplan/wiki/VR-mode).
@@ -140,6 +140,13 @@ VR edit is new in v0.9.1:
   switches VR edit. Open the ESC menu instead: Star Citizen shows its cursor there, and the overlay unlocks.
 - VR edit needs the overlay's desktop window inside the Star Citizen window; otherwise the bottom line says so.
 - Going back to v0.9.0 after you set the VR edit key: v0.9.0 starts with the default settings. Clear the key first.
+
+Seen lines in the plan are new in v0.9.2:
+
+- Going back to v0.9.1 while a plan runs: once you scanned an offer of it, v0.9.1 can't read `routes.json` and shows no
+  plan, no observed contracts and no measured loop times. Click **End plan** first.
+- Going back to v0.9.1 after you changed the plan colours or the plan block: v0.9.1 starts with the default settings.
+  Use **Reset to defaults** in the Plan tab section first.
 
 All known issues: [Troubleshooting](https://github.com/MRiediger/sc-cargoplan/wiki/Troubleshooting#known-issues).
 

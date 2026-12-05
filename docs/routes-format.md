@@ -292,7 +292,10 @@ open placeholder is an extra.
 scan key as `seenBy` to the first open placeholder of its template without one; the same key again changes nothing, and
 with every open one marked the last offer scanned takes the first. The accepted contract fills the placeholder whose
 `seenBy` is its key first (offer and accepted share the key), else the first open one. A placeholder is shown open,
-seen (`seenBy` set) or filled (filled wins); an undo shows it seen again. **Start plan takes the cargo:** every accepted Covalex contract already in `plan.json`
+seen (`seenBy` set) or filled (filled wins); an undo shows it seen again. **Going back:** v0.9.1 refuses a file with
+`seenBy` like any unknown field and starts without observations, route and runs (one line in `cargoplan.log`, no notice);
+its first save keeps the file as `routes.json.unreadable-<yyyyMMdd-HHmmss>`. End plan removes the route and with it every
+`seenBy`, and v0.9.1 reads the file again (measured on the v0.9.1 download, Release v0.9.2). **Start plan takes the cargo:** every accepted Covalex contract already in `plan.json`
 that fits exactly one open placeholder's template fills it, every other accepted contract is an extra (a Red Wind one
 too: its card has no reward to tell it by, so its next accepted scan moves it into its placeholder).
 

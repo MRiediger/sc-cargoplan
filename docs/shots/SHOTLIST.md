@@ -120,7 +120,7 @@ started with `--data-dir` on a clean folder; the README shows P4 by its file in 
 |---|---|---|---|---|---|---|---|
 | P1 | must | `plan-matrix.png` | PNG | Plan-tab | Plan tab, view **Matrix**, Stanton, Stellar: cells `n · aUEC`, short L-station names | – | Clean data folder, Rank ≤ Master |
 | P2 | nice | `plan-recipe.png` | PNG | Plan-tab | View **Recipe**, `Hub: Everus Harbor`: the lines, **Back**, the sum line `… fits MISC Hull B` | – | As P1 |
-| P3 | must | `plan-loops.png` | PNG | Plan-tab | View **Loops**, `Sort: ~aUEC/h`: rings, direct runs, the LEO ring with `needs scans at …` | – | As P1 |
+| P3 | must | `plan-loops.png` | PNG | Plan-tab | View **Loops**, `Sort: ~aUEC/h`: rings and direct runs, each row with its type tag and `/crate` (retaken for v0.9.2, K16) | – | As P1 |
 | P4 | must | `docs/images/plan-map.png` (main repo; the wiki shows it by its raw URL) | PNG | README, Plan-tab | View **Map**, Stanton: stations around the star, lines by aUEC, Everus Harbor with its ring | – | As P1 |
 | P5 | must | `plan-cargo-bar.png` | PNG | Plan-tab | Cargo tab after **Start plan** (Everus Harbor ring): the station bar `Start · Everus Harbor · …`, the block `▾ Plan: …` with its lines | – | As P1, then Start plan |
 
