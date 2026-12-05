@@ -56,7 +56,7 @@ Abgeschlossene Phasen, Releases und Sessions, wortgleich verschoben (K11). Zeitr
 | K13 Plan-Reiter ausblendbar | 01.12.2026 | D120 | [k13-plan-tab-toggle.md](docs/tasks-archive/k13-plan-tab-toggle.md) |
 | Release v0.9.0 | 01.12.2026 | – | [release-v0.9.0.md](docs/tasks-archive/release-v0.9.0.md) |
 | Backlog III (K14, K15), Release v0.9.1, Bugfix B20 | 03.12.2026 | D132 | [backlog-iii.md](docs/tasks-archive/backlog-iii.md) |
-| Backlog IV (K16, K17, K18) | 04.–05.12.2026 | D133–D134 | [backlog-iv.md](docs/tasks-archive/backlog-iv.md) |
+| Backlog IV (K16, K17, K18), Release v0.9.2 | 04.–05.12.2026 | D133–D134 | [backlog-iv.md](docs/tasks-archive/backlog-iv.md) |
 
 ---
 
@@ -101,148 +101,17 @@ Regeln aus Fehlern, die durchgerutscht sind. Gelten für jeden Task.
 
 ---
 
-## Release v0.9.2 (Abschluss Backlog IV, Branch `release/v0.9.2`)
+## Als Nächstes (aus Release v0.9.2, 05.12.2026)
 
-Backlog IV (K16, K17, K18, D133, D134) steht im [Archiv](docs/tasks-archive/backlog-iv.md); hier bleibt der Release bis zu seinem Abschluss. Nächste freie D-Nummer: **D135**.
+Reihenfolge: Punkt 1 vor allem anderen (E6, Martin); 2 hängt an 1 (Termin); 3 und 4 Vorschlag CC, offen für Martins Wort.
 
-### [ ] Release v0.9.2
-
-Muster [release-v0.9.1](docs/tasks-archive/backlog-iii.md), Branch `release/v0.9.2`: Textabgleich (README, Wiki „Plan
-tab“, „Preferences“, „Troubleshooting“) → Release-Notes mit Freigabe durch Claude.ai (K16, K17, K18, D133, D134) →
-Tag → ZIP nachmessen
-(`check-portable.ps1`, Delta zu v0.9.1 plausibel) → Auto-Update v0.9.1 → v0.9.2 auf `cargotest` → Wiki-Push.
-Screenshot `plan-loops.png` (P3) zeigt die Zeilen ohne `/crate` und Tag: Neuaufnahme prüfen. Archivierung
-K16/K17/K18/Release nach `backlog-iv.md`.
-
-**Befund vor dem Plan (05.12.2026):**
-- `git log --no-merges v0.9.1..main`: 8 Commits (2 × Release-v0.9.1-Nachlauf, je 2 × K16, K17, K18), 3 Merges
-  (`12457c9` K16, `b239eac` K17, `7bc7afe` K18). `main` = `origin/main`, CI grün (Run 47525178713).
-- Pin `ships-2026.11.2`; Latest im Shipdata-Repo weiterhin `ships-2026.12` (Hyun-Duplikat), `ships-2026.12.1` gibt es
-  nicht: die Shipdata-Session aus dem v0.9.1-Nachlauf ist liegengeblieben.
-- Dependabot-PR #37 (coverlet, nur Testprojekte) offen.
-- Wiki-Branch `v0.9.2` lokal (`d7e23a7`, 4 Commits aus K16–K18 über `master` `0b3b82d`); `_Footer`, `Home`,
-  `Installation-and-first-start` noch auf 0.9.1.
-- `plan-loops.png` liegt nur im Wiki (`media/`, Plan-tab.md), nicht im App-Repo.
-
-**Präzisierung in der Planphase, ratifiziert durch Freigabe (05.12.2026, „Freigabe“ mit E5–E7):** Stufen wie v0.9.1:
-(1) Textabgleich und Archiv → Halt 1, (2) Notes mit lokalem Pack → Halt 2 (Claude.ai), (3) Draft-PR nur für CI, Merge
-`--no-ff` lokal, Martin pusht und taggt, Release-Prüfung gegen die Downloads, Gate Auto-Update v0.9.1 → v0.9.2 auf
-`cargotest`, (4) Wiki-Merge, Nachlauf.
-- **E1** Kein Pin-Bump: Release = K16 + K17 + K18; `ships-2026.12` brächte das Hyun-Duplikat in die Baseline.
-- **E2** PR #37 nach dem Release; Release-Diff = genau drei Sessions.
-- **E3** Rückweg auf v0.9.1 messen statt annehmen: `loopsSort: "crate"`, `planBlockStart`, `appearance.plan`,
-  routes.json mit `seenBy`; Doku nur korrigieren, wo die Messung widerspricht.
-- **E4** Screenshot P3 neu (Hull B, Loops, Sort ~aUEC/h, Zeilen mit Tag und `/crate`), Aufnahme Martin, Ablage auf dem
-  Wiki-Branch `v0.9.2`.
-- **E5** Der Rückweg sagt, was verloren geht (Settings weg / Route weg / nur Notice); geht die Route verloren, steht
-  „End plan before going back“ davor.
-- **E6** Hyun-Zeile aus v0.9.1 wörtlich übernommen; im Nachlauf ist die Shipdata-Session (`ships-2026.12.1`) der nächste
-  Task vor allem anderen, Kriterium aus Halt 1 v0.9.1 (`modelKey` + normalisierter Name, zuerst stabile Id im
-  Motherlode-Export prüfen, Umbenennung melden und stoppen statt löschen); der 17.12. der Loader-Zeile hängt daran.
-- **E7** K18-Wortlaut in README, Nexus und Wiki-Troubleshooting gegen K18-E1 prüfen (Primärrat ohne
-  Administratorrechte, Admin-Weg als Halbsatz, amber Zeile), im Textabgleich, nicht angenommen.
-
-**Befund Stufe 1 (CC, 05.12.2026):**
-- **Rückweg auf v0.9.1, am Download gemessen** (`SC-CargoPlan-v0.9.1-win-x64.zip`, SHA256 = `.sha256`, je Fall ein
-  leerer `--data-dir`; Settings aus dem Beispiel in `settings-format.md`, routes.json aus den beiden Beispielen in
-  `routes-format.md`, je Fall genau eine Abweichung vom Kontrollfall):
-
-  | Fall | v0.9.1 sagt | Was verloren geht |
-  |---|---|---|
-  | Kontrolle Settings | nichts | nichts |
-  | `routes.loopsSort: "crate"` | Notice `settings.json: routes.loopsSort "crate" is not hour, loop or landing, using hour.` (Bild), keine Logzeile | nur der Sort (→ ~aUEC/h); übrige Settings bleiben |
-  | `routes.planBlockStart: "open"` | `Settings not loaded, using defaults (The JSON property 'planBlockStart' could not be mapped …)`, Notice | **alle Settings** (Defaults); erstes Speichern legt `settings.json.bak` an |
-  | `appearance.plan` mit eigener Farbe | dasselbe mit `'plan'` | **alle Settings**, wie oben |
-  | Kontrolle routes.json (Route ohne `seenBy`, 2 Beobachtungen, 1 Lauf) | `2 observations: 2 matched`, Stationsleiste `(0/5)` | nichts |
-  | routes.json mit `seenBy` | nur Logzeile `Routes not loaded (… The JSON property 'seenBy' could not be mapped to any .NET member contained in type '…PlaceholderDto'.). The next save keeps the file aside.`, **keine Notice** | **Route, Beobachtungen und Läufe** (gemessene Zeiten); erstes Speichern (Scan, Start plan) verschiebt die Datei nach `routes.json.unreadable-<yyyyMMdd-HHmmss>` (`PlanStore.KeepUnreadable`) |
-  | routes.json nach End plan (Beobachtungen + Lauf, keine Route) | `2 observations: 2 matched` | nichts |
-
-  Folgerung (E5): Rat „End plan first“ vor dem Rückweg; für Farben und Plan-Block „Reset to defaults“ im Abschnitt „Plan
-  tab“ (setzt laut `RoutesSettingsViewModel.Reset` Blockstart auf `auto` und per `Resetting` die drei Farben, dazu Rang,
-  Fraktion, Zeiten, Kartenlegende). Doku: `settings-format.md` stimmt; `routes-format.md` sagte zum Rückweg nichts →
-  ein Satz beim Feld `seenBy` (gemessen).
-- **E7:** README (Known issues) und Wiki (Troubleshooting „A hotkey does nothing“ und „Known issues“) tragen den
-  K18-E1-Wortlaut schon. **Nexus fehlte die Zeile ganz** → ergänzt im README-Wortlaut.
-- README: Plan-Zeile mit /crate und seen/filled; Known-issue-Block „Seen lines in the plan are new in v0.9.2“ (zwei
-  Rückweg-Zeilen). Nexus: dieselben Zeilen, `$version` und Versionsbeispiele 0.9.2; Hyun-Zeile unverändert (E6).
-- Wiki-Branch `v0.9.2` (`337f1c8`, lokal): `_Footer` 0.9.2, `Home` (Neues in v0.9.2), `Installation-and-first-start`
-  („Coming from v0.9.1“, Rückweg-Absatz), `Troubleshooting` (Block v0.9.2: Rückweg Route, Rückweg Settings mit
-  Fehlermeldung und Handweg, Sort-Notice). Link-Check 216 Links (Wiki intern, README und Nexus ins Wiki), 0 kaputt;
-  Gegenprobe 1 von 1 gemeldet.
-- Archiv (K11): Kopf von Backlog IV, K16, K17 und K18 nach `docs/tasks-archive/backlog-iv.md`, zeichengleich gegen
-  `7bc7afe` geprüft (222 Zeilen, nach CRLF→LF); Index-Zeile. „Nächste freie D-Nummer“ in den Release-Kopf übernommen.
-- **Offen für Halt 1:** Screenshot P3 (E4) – Aufnahme durch Martin.
-
-**Halt 1 abgenommen (Martin, 05.12.2026)**, Screenshot P3 geliefert: Hull B, Loops, `Sort: ~aUEC/h`, Zeilen mit Tag und
-`/crate`. Auf dem Wiki-Branch `v0.9.2` (`135e7ab`) mit neuem Alt-Text; `SHOTLIST.md` P3 beschreibt jetzt Tag und `/crate`
-statt des LEO-Rings, der im Bild nicht vorkommt.
-
-**Befund Stufe 2 (CC, 05.12.2026):**
-- Lokaler Pack auf `release/v0.9.2` (`publish.ps1 -Version 0.9.2 -DeltaBase github`): `Delta base:
-  CargoPlan-0.9.1-full.nupkg`, 16 Dateien gepatcht, 380 gleich, 0 neu; Delta 1 003 324 B (**1,00 MB**, v0.9.1: 0,71 MB;
-  drei Sessions App-Code statt zwei); Layout-Check passed (394 Dateien in `current\`, 110 Schiffsdateien
-  `ships-2026.11.2`, 5 PDBs, Version 0.9.2); Tarball-Check passed (328 Dateien, 66 685 134 B). ZIP 104 819 517 B
-  (99,96 MiB) gegen v0.9.1 104 805 136 B: **+14 381 B**. Publish-Ordner 394 Dateien, 229,3 MiB.
-- Notes `docs/release-notes/v0.9.2.md`, Aufbau v0.9.1: Headline · Updating (≈ 1 MB) · New: seen, filled, open (K17) ·
-  New: loops per crate (K16) · Changed (Admin-Zeile, K18, Wortlaut K18-E1) · Files · Size · Known issues (Rückweg auf
-  v0.9.1 aus der Messung, Hyun wörtlich (E6), dann die gültigen aus v0.9.1; die alte Zeile „Star Citizen as
-  administrator: run CargoPlan as administrator too“ ist durch „Changed“ ersetzt; „Going back to v0.9.0“ ohne den
-  toolWindows-Satz) · Fuß unverändert. Link-Check: 7 externe URLs 200, Wiki-Anker gegen den Branch `v0.9.2` 0 kaputt.
-- CLAUDE.md (Distribution): v0.9.2 99,9 MiB (+14 KB), Delta von v0.9.1 1,00 MB, Stand v0.9.2.
-
-**Vollständigkeit `git log --no-merges v0.9.1..main` (8 Commits) → Abschnitt der Notes:**
-
-| Commits | Inhalt | In den Notes |
-|---|---|---|
-| `6102cde`, `fe14f09` | Release v0.9.1: Prüfung, Abschluss | nein (betrifft v0.9.1) |
-| `c86f88d` | K16: Sort aUEC/crate, Type-Tag je Zeile | New: loops per crate; Files (`loopsSort: "crate"`); Known issue Rückweg (Sort) |
-| `56d6d31` | K16: Abnahme | nein |
-| `2677998` | K17: Zustände open/seen/filled, Offer unter Plan nicht in die Ladung, Farben, Plan-Block-Start (D133) | New: seen, filled, open; Files (`seenBy`, `planBlockStart`, `appearance.plan`); Known issues Rückweg |
-| `aa5956e` | K17: Abnahme, README/Wiki zur Rechtestufe | Changed (stützt sich darauf) |
-| `46a5b56` | K18: Notice bei erhöhtem Star Citizen (D134) | Changed |
-| `09d8539` | K18: Abnahme | nein |
-
-**Notes freigegeben (Halt 2, 05.12.2026, Claude.ai)** mit zwei Punkten:
-- **K1 EAC-Satz** präzisiert (D134): „CargoPlan only asks Windows whether the game's process is elevated – a read-only
-  question; it reads nothing else from the game and writes nothing to it.“
-- **K2 „Click End plan before you go back“ am echten Weg nachgestellt:** der Fall „nach End plan“ der Stufe 1 war eine von
-  Hand gekürzte Datei. Neu: v0.9.2 aus dem Pack (`out/publish`) mit der routes.json mit `seenBy` (Ersatz für den
-  Offer-Scan im Spiel) → liest sie (`2 observations`, Stationsleiste `(0/5)`) → **End plan** per UI Automation
-  (`EndPlanButton`) → Log `plan ended: Own plan from Everus Harbor`, Datei ohne Route und ohne `seenBy`, 2 Beobachtungen
-  und 1 Lauf erhalten → v0.9.1 vom Download: `2 observations: 2 matched`, `loops … 1 observed`, kein `Routes not loaded`,
-  kein `runs[…] left out`, Datei unverändert. Gemessene Zeiten zeigt v0.9.1 erst ab 3 Läufen eines Schiffs; der Lauf ist
-  gelesen (v0.9.1 verwirft eine Datei nur ganz oder einen Lauf mit Logzeile). Der Satz bleibt.
-
-**Stufe 3 (CC, 05.12.2026):** Draft-PR #40 nur für CI (Run 47527506518 success, alle drei Jobs auf `1ddfec2`); DoD im
-sauberen Worktree `..\sc-cargoplan-rel092` auf `1ddfec2`: Build `0 Warnung(en)`, `dotnet format --verify-no-changes`
-Exit 0, Tests 5684/5684 (Import 430, Ocr 34, Core 2552, App 2668). Merge `--no-ff` nach `main` (`af270a5`, Baum = `1ddfec2`),
-Pack auf dem Merge grün (Delta 1 003 953 B, ZIP 104 819 455 B). Martin hat `main` gepusht und `v0.9.2` getaggt.
-
-**Release-Prüfung (CC, 05.12.2026)**, alle Assets frisch in einen leeren Ordner geladen:
-
-| Prüfung | Soll | Ist |
-|---|---|---|
-| CI auf `main` (Merge-Push) | grün | Run 47527960679 success |
-| Workflow „Release“ | grün | Run 47529038894 success auf `af270a5` |
-| Tag | auf dem Merge | `v0.9.2` annotiert („v0.9.2 - seen lines in the plan“), zeigt auf `af270a5` = `origin/main` |
-| Release | Latest, kein Pre-Release, kein Draft | `isPrerelease false`, `isDraft false`, `releases/latest` = `v0.9.2`, 14:14:42 UTC |
-| Body | = `docs/release-notes/v0.9.2.md` | zeichengleich nach CRLF→LF (10 048 Zeichen) |
-| Assets | 7 | ZIP 104 819 448, `.sha256` 98, Full 104 863 459, Delta 999 897, Feed 734, Tarball 66 685 937, `.sha256` 107 |
-| SHA256 ZIP / Tarball | = `.sha256` | beide gleich |
-| `releases.win.json` | 0.9.2 voll + Delta, Size/SHA1/SHA256 = Asset | alle gleich; dazu `Full 0.9.1` 104 849 147 = Asset von v0.9.1 |
-| `check-portable.ps1` gegen den Download | passed | `passed (394 files in current\, 110 ship files of ships-2026.11.2, 5 PDBs, version 0.9.2)` |
-| `check-cli-tarball.ps1` gegen den Download | passed | `passed (328 files in SC-CargoPlan-Cli/, 110 ship files of ships-2026.11.2, CargoPlan.Cli executable, version 0.9.2)` |
-| ZIP-Wurzel | `SC-CargoPlan.exe`, `Update.exe`, `.portable`, `current\` | genau diese |
-| Runtime (B7) | = lokales Pack | 10.0.15 (App und Cli), `coreclr.dll` 10.0.1526.53008 beide |
-| Cli-Version | `0.9.2+af270a5…` | `0.9.2+af270a5bbdc2f3105a9318704fa345bfff46ff11`; `ships --version` mit leerem Datenordner `ships-2026.11.2 (baseline)` |
-| OpenVR im ZIP | byte-gleich mit v0.9.1 | `openvr_api.dll` SHA256 `BAB8AC6E…` = v0.9.1; `openvr\LICENSE.txt`, `Microsoft.Windows.SDK.NET.dll`, `WinRT.Runtime.dll` da |
-| Erster Frame gegen v0.9.1 | unverändert, keiner über 1 s | abwechselnd, je leerer `--data-dir`, aus den Downloads, 5 Paare: v0.9.1 **1432**/724/709/729/713 → **724 ms**, v0.9.2 799/711/722/714/705 → **714 ms**; v0.9.2 ohne Lauf über 1 s, v0.9.1 mit einem (erster Start der Serie, Kaltstart; der Kontrolllauf der Stufe 1 lag beim ersten Start bei 1 050 ms) |
-| Größe | ≈ v0.9.1, Delta ≈ 1 MB | ZIP +14 312 B gegen v0.9.1; Delta 1,00 MB (Notes „about 1 MB“, „about 100 MB“ stimmen) |
-| Wiki | live nach Push | `master` `7510788` lokal (`--no-ff` aus `v0.9.2`), Link-Check 223 Links (Wiki, README, Nexus, Notes), 0 kaputt; Push Martin |
-
-**Offen für Halt 3 (Martin):** Gate Auto-Update v0.9.1 → v0.9.2 auf `cargotest`; Wiki-Push (`master` `7510788`);
-Entscheidung, ob der v0.9.1-Kaltstart mit 1 432 ms als „zweiter Ausreißer über 1 s“ für die Backlog-Zeile T13.8 zählt
-(gemessen wird die neue Version; v0.9.2 blieb in allen fünf Läufen unter 1 s).
+1. **Shipdata-Session `ships-2026.12.1`** in [`sc-cargoplan-shipdata`](https://github.com/MRiediger/sc-cargoplan-shipdata)
+   (deren `TASKS.md`): Hyun-Duplikat. Kriterium aus Halt 1 v0.9.1 (H2): zuerst prüfen, ob der Motherlode-Export neben dem
+   Slug eine stabile Id führt (dann ist sie der Schlüssel); sonst `modelKey` plus normalisierter Name; eine erkannte
+   Umbenennung meldet und stoppt die Pipeline, statt still zu löschen. Danach die Wiki-Zeile „GAMA Hyun“ entfernen (H3).
+2. **Loader-Duplikat** (Backlog-Zeile „Doppelte Schiffsdatei im Loader“) bis **17.12.2026**.
+3. **T13.8** Hauling-Daten und `routes.json` nach dem ersten Frame laden (Backlog, Auslöser eingetreten).
+4. Dependabot-PR #37 (coverlet, nur Testprojekte).
 
 ---
 
@@ -265,7 +134,9 @@ Kein Plan, sondern Reaktion: wird erst zum Task, wenn der Anlass eintritt.
   Namensänderung. **Auslöser eingetreten (03.12.2026):** `ships-2026.12`
   liefert `hyun.json` und `hy_n.json`. Nicht in v0.9.1; bis **17.12.2026** einplanen, damit die Zeile nicht liegen
   bleibt. Davor die Shipdata-Session (`ships-2026.12.1`, Auflagen aus Halt 1 v0.9.1 H2); nach ihrem Datenfix die
-  Troubleshooting-Zeile „GAMA Hyun“ im Wiki entfernen (H3).
+  Troubleshooting-Zeile „GAMA Hyun“ im Wiki entfernen (H3). **Stand Release v0.9.2 (E6):** die Shipdata-Session ist
+  liegengeblieben (Latest weiterhin `ships-2026.12`); sie ist jetzt der nächste Task vor allem anderen, der 17.12. hängt
+  daran („Als Nächstes“).
 
 - Hauling-Daten und `routes.json` erst nach dem ersten Frame laden (T13.8, Halt 3): v0.8.0 zeigt den ersten Frame im
   Median 79 ms später als v0.7.0 (785 zu 706 ms, abwechselnd je 3 Starts aus den veröffentlichten ZIPs; Hauling allein
@@ -275,6 +146,10 @@ Kein Plan, sondern Reaktion: wird erst zum Task, wenn der Anlass eintritt.
   **Stand v0.9.0 (T14.6, Halt 3):** abwechselnd aus den Downloads, Median aus 8 Starts v0.8.0 769,5 ms, v0.9.0 785 ms
   (+16 ms); ein Start von v0.9.0 mit 1 655 ms (Serie 1), Serie 2 ohne Ausreißer (783 ms Median). Von Martin als
   Ausreißer akzeptiert, kein Task. Auslöser bleibt; ein zweiter Ausreißer über 1 s in einer Release-Prüfung zählt.
+  **Auslöser eingetreten (Release v0.9.2, Halt 3, 05.12.2026):** v0.9.1 mit 1 432 ms beim ersten Start der Serie
+  (Kaltstart), Median v0.9.1 724 ms, v0.9.2 714 ms ohne Lauf über 1 s; Martin: „Ausreißer zählt“. Reihenfolge in
+  „Als Nächstes“. Vorschlag CC für den Plan des Tasks: zuerst Kalt- gegen Warmstart messen (beide Ausreißer waren der
+  erste Start einer Serie).
 - ~~VR-Textur als D3D11-Textur per `SetOverlayTexture` (Pfad c, D131)~~ → umgesetzt in T14.7a (WGC-Feed, D131-Addendum
   T14.7a), ausgeliefert mit v0.9.0.
 - Owned Popups (Tooltip, Schiffsliste, Kontextmenü) je Popup-HWND aufnehmen (WGC wie das Overlay, `WgcSource`) und an
