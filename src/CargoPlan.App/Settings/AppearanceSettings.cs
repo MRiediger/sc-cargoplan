@@ -20,7 +20,8 @@ public sealed record AppearanceSettings(
     LegendAppearance? Legend = null,
     CrateAppearance? Crates = null,
     ButtonAppearance? Buttons = null,
-    PlanAppearance? Plan = null)
+    PlanAppearance? Plan = null,
+    MapAppearance? Map = null)
 {
     public static AppearanceSettings Default { get; } = new();
 
@@ -36,6 +37,14 @@ public sealed record AppearanceSettings(
     [JsonIgnore]
     public PlanAppearance EffectivePlan => Plan ?? PlanAppearance.Default;
 
+    /// <summary>The map's panel and the bar below the map (K19), null while they are the defaults, as <see cref="Plan"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MapAppearance? Map { get; init => field = OwnOnly(value); } = OwnOnly(Map);
+
+    /// <summary>The map's panel colours in force: the file's, or the defaults.</summary>
+    [JsonIgnore]
+    public MapAppearance EffectiveMap => Map ?? MapAppearance.Default;
+
     public WindowAppearance Window { get; init; } = Window ?? WindowAppearance.Default;
 
     public HeaderAppearance Header { get; init; } = Header ?? HeaderAppearance.Default;
@@ -47,6 +56,8 @@ public sealed record AppearanceSettings(
     public ButtonAppearance Buttons { get; init; } = Buttons ?? ButtonAppearance.Default;
 
     private static PlanAppearance? OwnOnly(PlanAppearance? plan) => plan == PlanAppearance.Default ? null : plan;
+
+    private static MapAppearance? OwnOnly(MapAppearance? map) => map == MapAppearance.Default ? null : map;
 }
 
 /// <summary>The overlay's background and frame. "Transparency" is the alpha of <paramref name="Background"/>.</summary>
@@ -152,6 +163,19 @@ public sealed record PlanAppearance(
     string FilledForeground = "#FFE6E6E6")
 {
     public static PlanAppearance Default { get; } = new();
+}
+
+/// <summary>
+/// The map's panel (the missions of a clicked edge, top right in the map) and the bar below the map (K19, F18). The panel is
+/// opaque over the map, so it has a background of its own; the bar stays on the window's background like the legend and
+/// takes only the text colour. The defaults are the window's colours at the panel's alpha of before; the text reads at
+/// WCAG 7:1 or better on the background (SettingsStoreTests).
+/// </summary>
+/// <param name="PanelBackground">The panel only.</param>
+/// <param name="PanelForeground">The text of the panel and of the bar below the map, and the panel's frame.</param>
+public sealed record MapAppearance(string PanelBackground = "#F0141414", string PanelForeground = "#FFE6E6E6")
+{
+    public static MapAppearance Default { get; } = new();
 }
 
 /// <summary>

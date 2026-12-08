@@ -535,6 +535,15 @@
                                 <TextBlock Text="Plan: filled" Style="{StaticResource LabelStyle}" />
                                 <ContentControl Content="{Binding PlanFilledForeground, Mode=OneTime}" />
                             </DockPanel>
+                            <!-- K19 (F18): the map's panel (appearance.map); its text colour is the bar's below the map too. -->
+                            <DockPanel Style="{StaticResource RowStyle}" ToolTip="The panel of a clicked edge in the map (top right)">
+                                <TextBlock Text="Map panel: background" Style="{StaticResource LabelStyle}" />
+                                <ContentControl Content="{Binding MapPanelBackground, Mode=OneTime}" />
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource RowStyle}" ToolTip="The text of the map's panel and of the bar below the map">
+                                <TextBlock Text="Map panel: text" Style="{StaticResource LabelStyle}" />
+                                <ContentControl Content="{Binding MapPanelForeground, Mode=OneTime}" />
+                            </DockPanel>
                         </StackPanel>
                         <Button Command="{Binding ResetCommand, Mode=OneTime}" Style="{StaticResource ResetButtonStyle}"
                                 ToolTip="Reset the Plan tab's settings and colors to defaults. Show the Plan tab stays as it is." />

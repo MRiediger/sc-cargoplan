@@ -187,6 +187,10 @@ public partial class SettingsWindowXamlTests
         bindings.Should().Contain("ContentControl.Content={Binding PlanOpenForeground, Mode=OneTime}");
         bindings.Should().Contain("ContentControl.Content={Binding PlanSeenForeground, Mode=OneTime}");
         bindings.Should().Contain("ContentControl.Content={Binding PlanFilledForeground, Mode=OneTime}");
+
+        // K19 (F18): the map panel's two colours beside them, also from the window's look.
+        bindings.Should().Contain("ContentControl.Content={Binding MapPanelBackground, Mode=OneTime}");
+        bindings.Should().Contain("ContentControl.Content={Binding MapPanelForeground, Mode=OneTime}");
         var reset = section.Elements().Single().Elements().Last();
         (reset.Name.LocalName, (string?)reset.Attribute("Command"), (string?)reset.Attribute("Style"))
             .Should().Be(("Button", "{Binding ResetCommand, Mode=OneTime}", "{StaticResource ResetButtonStyle}"));

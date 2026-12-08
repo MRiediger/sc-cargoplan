@@ -257,6 +257,57 @@ public sealed class RouteMapViewTests
     });
 
     [Fact]
+    public void At_24x_Port_Tressler_and_its_L_stations_are_hit_on_their_discs_and_nothing_grows() => Sta.Run(() =>
+    {
+        // K19 (F19, E1): the zoom ends at 24x, where the pin's Port Tressler, MIC-L1 and MIC-L2 lie far apart; discs, labels
+        // and the hit radius stay in screen pixels. With CARGOPLAN_MAP_PNG the pictures at 6x and 24x for the gate.
+        const string Tressler = "Port Tressler";
+        const string MicL1 = "MIC-L1 Shallow Frontier Station";
+        const string MicL2 = "MIC-L2 Long Forest Station";
+        string[] three = [Tressler, MicL1, MicL2];
+        var model = PinModel(StarSystem.Stanton);
+        var scene = model.Map!;
+        var view = Shown(scene);
+        var layout = view.Layout!;
+        var nodes = scene.Graph.Nodes.ToDictionary(n => n.Key);
+        RouteMapView.MaxZoom.Should().Be(24);
+        RouteMapView.ArrowsFromZoom.Should().BeApproximately(Math.Sqrt(3), 1e-9, "P2: the arrows still come at the 4th notch from fit");
+
+        // One node in the middle of the view at zoom: at = c + zoom (p − c) + pan.
+        void CentreOn(string key, double zoom)
+        {
+            var (c, p) = (layout.Centre, layout.Points[key]);
+            view.Project(zoom, new MapPoint(-zoom * (p.X - c.X), -zoom * (p.Y - c.Y)));
+            view.UpdateLayout();
+        }
+
+        Point Screen(string key)
+        {
+            var at = layout.Project(layout.Points[key], view.Zoom, view.Pan);
+            return new Point(at.X, at.Y);
+        }
+
+        double[] Discs() => [.. Geometries(view).OfType<EllipseGeometry>().Select(e => Math.Round(e.Bounds.Width, 3)).Distinct().Order()];
+
+        // Each node in the middle at 24x is hit on its disc. Whether its edges come apart is the picture gate's: the axis
+        // MIC-L2 – Port Tressler – MIC-L1 – MIC-L3 is nearly one line, which no zoom separates (measured 08.12.2026).
+        foreach (var key in three)
+        {
+            CentreOn(key, RouteMapView.MaxZoom);
+            view.ToolTipAt(Screen(key)).Should().Be(scene.NodeToolTip(nodes[key]), $"{key} at 24x");
+        }
+
+        CentreOn(Tressler, 6);
+        var (label, discs) = (view.Labels[MicL1].DesiredSize, Discs());
+        Picture(view, "map-Stanton-tressler-6x.png");
+        CentreOn(Tressler, 24);
+        Picture(view, "map-Stanton-tressler-24x.png");
+        view.Zoom.Should().Be(24);
+        view.Labels[MicL1].DesiredSize.Should().Be(label, "text keeps its size at every zoom");
+        Discs().Should().Equal(discs, "a node's disc keeps its size at every zoom");
+    });
+
+    [Fact]
     public void An_arrow_head_sits_in_the_middle_of_its_line_and_is_ten_pixels_long() => Sta.Run(() =>
     {
         // Gate finding 7b (Martin): a little larger, in the middle of the line, not at its end.

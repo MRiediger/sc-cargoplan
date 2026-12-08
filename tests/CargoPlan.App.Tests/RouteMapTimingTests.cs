@@ -13,7 +13,7 @@ namespace CargoPlan.App.Tests;
 /// <summary>
 /// What the map costs (T13.7, D128; E of the approval: by hand, the numbers into TASKS.md): building it from the pin's
 /// hauling data (the view model's graph and the view's layout and labels; budget Stanton 50 ms, Pyro 20 ms) and one wheel
-/// notch (a projection only, K4; target under 5 ms). No time is asserted; frames over the game are Martin's gate.
+/// notch (a projection only, K4; target under 5 ms), from fit and about 24x (K19). No time is asserted; frames over the game are Martin's gate.
 /// <c>dotnet test tests/CargoPlan.App.Tests -c Release -p:RunSettingsFilePath= --filter FullyQualifiedName~RouteMapTimingTests --logger "console;verbosity=detailed"</c>.
 /// </summary>
 [Trait("Category", "Timing")]
@@ -27,12 +27,13 @@ public class RouteMapTimingTests(ITestOutputHelper output)
     public void Build_and_wheel_notch() => Sta.Run(() =>
     {
         var load = HaulingFiles.Load(ActiveShipData.ReadBaseline(ActiveShipData.BaselineFolder));
-        output.WriteLine("| Map | first build ms | build ms (median) | notch ms (median) | notch ms (max) |");
-        output.WriteLine("|---|---|---|---|---|");
+        output.WriteLine("| Map | first build ms | build ms (median) | notch ms (median) | notch ms (max) | notch at 24x ms (median) | notch at 24x ms (max) |");
+        output.WriteLine("|---|---|---|---|---|---|---|");
         foreach (var system in new[] { StarSystem.Stanton, StarSystem.Pyro })
         {
             List<double> builds = [];
             List<double> notches = [];
+            List<double> deep = [];
             for (var round = 0; round < Rounds; round++)
             {
                 var watch = Stopwatch.StartNew();
@@ -60,10 +61,21 @@ public class RouteMapTimingTests(ITestOutputHelper output)
                     view.UpdateLayout();
                     notches.Add(watch.Elapsed.TotalMilliseconds);
                 }
+
+                // K19: at the end of the zoom, out one notch and in again; most of the map lies outside the view there.
+                view.Project(RouteMapView.MaxZoom, default);
+                view.UpdateLayout();
+                for (var notch = 0; notch < 10; notch++)
+                {
+                    watch.Restart();
+                    view.ZoomAt(new Point(500, 300), notch % 2 == 0 ? -120 : 120);
+                    view.UpdateLayout();
+                    deep.Add(watch.Elapsed.TotalMilliseconds);
+                }
             }
 
             output.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                $"| {system} | {builds[0]:0.0} | {Median(builds.Skip(1)):0.0} | {Median(notches):0.00} | {notches.Max():0.00} |"));
+                $"| {system} | {builds[0]:0.0} | {Median(builds.Skip(1)):0.0} | {Median(notches):0.00} | {notches.Max():0.00} | {Median(deep):0.00} | {deep.Max():0.00} |"));
         }
 
         output.WriteLine("Build = switching the view to the map (matrix → graph → scene) plus the view's layout and labels; it runs on the UI thread.");

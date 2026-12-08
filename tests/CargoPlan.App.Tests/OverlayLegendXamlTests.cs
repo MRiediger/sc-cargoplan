@@ -209,12 +209,16 @@ public class OverlayLegendXamlTests
             .ToArray();
         var slim = root.Descendants().Single(e => (string?)e.Attribute(X + "Key") == "SlimScrollBarStyle");
 
-        // T13.2: the Plan tab's matrix is the third, in both directions (the style's horizontal trigger).
-        bars.Should().HaveCount(3).And.OnlyContain(b => (string?)b.Attribute("BasedOn") == "{StaticResource SlimScrollBarStyle}");
+        // T13.2: the Plan tab's matrix is the third, in both directions (the style's horizontal trigger); K19: the map's
+        // panel the fourth, in the map's text colour.
+        bars.Should().HaveCount(4).And.OnlyContain(b => (string?)b.Attribute("BasedOn") == "{StaticResource SlimScrollBarStyle}");
         IsInside(bars.Single(b => IsInside(b, Named(root, "StopLinesScroll"))), Named(root, "StopLinesScroll")).Should().BeTrue();
-        bars.Should().ContainSingle(b => IsInside(b, Named(root, "PlanView")));
+        bars.Where(b => IsInside(b, Named(root, "PlanView"))).Should().HaveCount(2, "the matrix's and the map panel's");
+        bars.Should().ContainSingle(b => IsInside(b, Named(root, "EdgePanel")));
         bars.Select(b => b.Elements().Single(s => (string?)s.Attribute("Property") == "Foreground").Attribute("Value")!.Value)
-            .Should().BeEquivalentTo("{DynamicResource HeaderForegroundBrush}", "{DynamicResource LegendForegroundBrush}", "{DynamicResource LegendForegroundBrush}");
+            .Should().BeEquivalentTo(
+                "{DynamicResource HeaderForegroundBrush}", "{DynamicResource LegendForegroundBrush}", "{DynamicResource LegendForegroundBrush}",
+                "{DynamicResource MapPanelForegroundBrush}");
         slim.Descendants().Where(e => e.Name.LocalName == "Thumb").Should().HaveCount(2)
             .And.OnlyContain(t => (string?)t.Attribute("Style") == "{StaticResource SlimScrollThumbStyle}");
         slim.Descendants().Single(e => e.Name.LocalName == "Trigger").Attribute("Property")!.Value.Should().Be("Orientation");

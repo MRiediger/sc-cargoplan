@@ -1263,6 +1263,73 @@ public sealed class SettingsStoreTests : IDisposable
         problem.Should().Be("settings.json: appearance.plan.seenForeground \"mint\" is not a color (#AARRGGBB or #RRGGBB), using #FFD0F8C0.");
     }
 
+    // K19: appearance.map, the map's mission panel; written only when not the defaults, since v0.9.2 refuses an unknown key
+    // in appearance (P3).
+
+    [Fact]
+    public void The_map_colours_survive_write_read_write_and_the_defaults_write_no_key()
+    {
+        MapAppearance.Default.Should().Be(new MapAppearance("#F0141414", "#FFE6E6E6"));
+        AppearanceSettings.Default.Map.Should().BeNull();
+        AppearanceSettings.Default.EffectiveMap.Should().Be(MapAppearance.Default);
+        (AppearanceSettings.Default with { Map = MapAppearance.Default }).Should().Be(AppearanceSettings.Default, "the defaults are no colours of one's own");
+
+        SettingsStore.Save(SettingsPath, AppSettings.Default);
+        SavedFile()["appearance"]!.AsObject().ContainsKey("map").Should().BeFalse();
+
+        var settings = AppSettings.Default with
+        {
+            Appearance = AppearanceSettings.Default with { Map = new MapAppearance("#FFF0F0F0", "#FF202020") },
+        };
+        SettingsStore.Save(SettingsPath, settings);
+        var first = File.ReadAllText(SettingsPath);
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+        SettingsStore.Save(SettingsPath, loaded);
+
+        problem.Should().BeNull();
+        loaded.Should().Be(settings);
+        File.ReadAllText(SettingsPath).Should().Be(first);
+        SavedFile()["appearance"]!["map"]!.AsObject().Select(p => p.Key).Should().Equal("panelBackground", "panelForeground");
+    }
+
+    [Fact]
+    public void A_map_colour_that_is_none_falls_back_with_a_line_and_the_other_keeps_its()
+    {
+        WriteFile("""{ "schemaVersion": 3, "appearance": { "map": { "panelBackground": "dark", "panelForeground": "#FF000000" } } }""");
+
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+
+        loaded.Appearance.EffectiveMap.Should().Be(MapAppearance.Default with { PanelForeground = "#FF000000" });
+        problem.Should().Be("settings.json: appearance.map.panelBackground \"dark\" is not a color (#AARRGGBB or #RRGGBB), using #F0141414.");
+    }
+
+    [Fact]
+    public void The_map_panels_default_text_reads_on_its_default_background()
+    {
+        // P5: the text is grey, so contrast instead of a ΔE against the stop colours (WCAG 2.x, AAA for normal text).
+        // The panel's background is nearly opaque; over the map it is taken as opaque.
+        ContrastRatio(MapAppearance.Default.PanelForeground, MapAppearance.Default.PanelBackground).Should().BeGreaterThanOrEqualTo(7);
+    }
+
+    // Source: https://www.w3.org/TR/WCAG21/#dfn-contrast-ratio and #dfn-relative-luminance
+    private static double ContrastRatio(string a, string b)
+    {
+        var (la, lb) = (Luminance(a), Luminance(b));
+        return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
+
+        static double Luminance(string argb)
+        {
+            var colour = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(argb);
+            return (0.2126 * Linear(colour.R)) + (0.7152 * Linear(colour.G)) + (0.0722 * Linear(colour.B));
+        }
+
+        static double Linear(byte channel)
+        {
+            var c = channel / 255.0;
+            return c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+        }
+    }
+
     [Fact]
     public void Routes_keep_what_the_file_says()
     {

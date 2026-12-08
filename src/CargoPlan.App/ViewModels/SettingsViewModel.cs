@@ -122,6 +122,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         PlanOpenForeground = new(plan.OpenForeground, minAlpha: 0, OnChanged);
         PlanSeenForeground = new(plan.SeenForeground, minAlpha: 0, OnChanged);
         PlanFilledForeground = new(plan.FilledForeground, minAlpha: 0, OnChanged);
+        var map = appearance.EffectiveMap;
+        MapPanelBackground = new(map.PanelBackground, minAlpha: 0, OnChanged);
+        MapPanelForeground = new(map.PanelForeground, minAlpha: 0, OnChanged);
 
         LoadWindow(appearance.Window);
         LoadLegend(appearance.Legend);
@@ -130,6 +133,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         LoadHeader(appearance.Header);
         LoadButtons(appearance.Buttons);
         LoadPlan(plan);
+        LoadMap(map);
         _loading = false;
         RefreshPreset();
     }
@@ -351,8 +355,21 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public ColourField PlanFilledForeground { get; }
 
-    /// <summary>The Plan tab section's "Reset to defaults" (D30) for its colours; the section's other values reset there.</summary>
-    public void ResetPlan() => Batch(() => LoadPlan(PlanAppearance.Default));
+    // Map (K19): the map's panel and the text of the bar below the map, in the Plan tab section too.
+
+    public ColourField MapPanelBackground { get; }
+
+    public ColourField MapPanelForeground { get; }
+
+    /// <summary>
+    /// The Plan tab section's "Reset to defaults" (D30) for its colours, the placeholder lines' and the map's; the section's
+    /// other values reset there.
+    /// </summary>
+    public void ResetPlan() => Batch(() =>
+    {
+        LoadPlan(PlanAppearance.Default);
+        LoadMap(MapAppearance.Default);
+    });
 
     // Tool windows (D36): this window and the editor, not the overlay. Set once, so no reset.
 
@@ -616,6 +633,12 @@ public sealed partial class SettingsViewModel : ObservableObject
         PlanFilledForeground.Load(plan.FilledForeground);
     }
 
+    private void LoadMap(MapAppearance map)
+    {
+        MapPanelBackground.Load(map.PanelBackground);
+        MapPanelForeground.Load(map.PanelForeground);
+    }
+
     /// <summary>Runs <paramref name="load"/> as one change: applied once afterwards, or not at all inside the constructor.</summary>
     /// <param name="apply">What applies the change; the look's <see cref="OnChanged"/> unless a setting of its own.</param>
     private void Batch(Action load, Action? apply = null)
@@ -649,7 +672,8 @@ public sealed partial class SettingsViewModel : ObservableObject
             CratesFillAlpha, CratesEdgeAlpha, CratesRackNumberColor.Value, CratesRackNumberFontSize, CratesHalo.Value, StopPaletteNames.ToName(StopPalette),
             CratesSelectionColor.Value, CratesSelectionWidth, CratesSelectionOutline.Value),
         new ButtonAppearance(ButtonsBackground.Value, ButtonsBorderColor.Value, ButtonsBorderThickness, ButtonsCornerRadius, ButtonsHalo.Value),
-        new PlanAppearance(PlanOpenForeground.Value, PlanSeenForeground.Value, PlanFilledForeground.Value));
+        new PlanAppearance(PlanOpenForeground.Value, PlanSeenForeground.Value, PlanFilledForeground.Value),
+        new MapAppearance(MapPanelBackground.Value, MapPanelForeground.Value));
 
     /// <summary>After any change of the look from the window: the last preset or import notice is out of date, the box follows.</summary>
     private void Edited()
@@ -685,6 +709,7 @@ public sealed partial class SettingsViewModel : ObservableObject
                 LoadHeader(look.Appearance.Header);
                 LoadButtons(look.Appearance.Buttons);
                 LoadPlan(look.Appearance.EffectivePlan);
+                LoadMap(look.Appearance.EffectiveMap);
                 ToolWindowTheme = ToolWindowThemes.Parse(look.ToolWindowTheme);
                 ShipOutline = ShipOutlineModes.Parse(look.ShipOutline);
                 HoloOpacityPercent = ToPercent(look.HoloOpacity);

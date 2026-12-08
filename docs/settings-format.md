@@ -138,11 +138,21 @@ The overlay's background `#A0141414` is a dark grey at 63 %. The crates' colours
 | `plan.openForeground` | A placeholder line of the running plan (station bar, block "Plan", K17) no offer of its template was scanned for yet | `#99E6E6E6` | |
 | `plan.seenForeground` | Its offer scanned at the terminal (F3), not accepted yet (`routes.json` `seenBy`, D133) | `#FFD0F8C0` | |
 | `plan.filledForeground` | Its contract accepted and in the cargo | `#FFE6E6E6` | |
+| `map.panelBackground` | Background of the map's panel (a clicked edge's missions, top right in the map, K19); the bar below the map has none of its own and stays on `window.background`, like the legend | `#F0141414` | |
+| `map.panelForeground` | Text of the map's panel and of the bar below the map (your plan's missions, the missions at a station in focus, their head lines), their buttons and the panel's frame; a mission's state stays in the notice amber | `#FFE6E6E6` | |
 
 `appearance.plan` is written only when one of its colours differs from the default, so the example above has none and
 v0.9.1 still reads a file with the default colours; it refuses one with colours of your own (unknown key) and starts
 with the defaults, as for `routes` below. The three colours are set in the settings window's "Plan tab" section, whose
 **Reset to defaults** takes them along.
+
+`appearance.map` (since v0.10.0, K19) works the same way: written only when one of its two colours differs from the
+default, set in the "Plan tab" section ("Map panel: background", "Map panel: text"), reset with it. The default text
+reads on the default background at a contrast of 7:1 or better (WCAG AAA). **Going back** to v0.9.2 or older with map
+colours of your own: v0.9.2 refuses the file and starts with the defaults (measured on the v0.9.2 download, 8 Dec 2026:
+"Settings not loaded, using defaults (The JSON property 'map' could not be mapped to any .NET member contained in type
+'CargoPlan.App.Settings.AppearanceSettings'.)"), keeping your file as `settings.json.bak` at its first save, as for
+`routes` below; with the default map colours it reads the file as before.
 
 **`legend.fontSize`: `null` is the default and means "the Windows font size"** (the size the legend had
 before it was a setting; Windows sets it, often 11 or 12). A number overrides it. `0` does *not* mean
@@ -400,7 +410,7 @@ using defaults (The JSON property 'routes' could not be mapped …)"). Once the 
 kept your file as `settings.json.bak`: close the overlay and rename it to `settings.json` before you start v0.8.0 again,
 since each start's first save replaces the backup. v0.8.0 doesn't know `routes.showPlanTab` either and refuses the file
 the same way, so the key is written only while the tab is hidden. v0.9.1 doesn't know `routes.planBlockStart` and
-`appearance.plan`: both are written only when not the default, for the same reason.
+`appearance.plan`: both are written only when not the default, for the same reason, and v0.9.2 not `appearance.map`.
 
 The settings window's "Plan tab" section has **Reset to defaults** (D30): rank, faction, times, measured times, map legend
 height, the block's start and the three plan colours; "Show the Plan tab" stays as it is.
@@ -462,15 +472,17 @@ ship, the ship and the hologram download switch are not in it: they belong to yo
 - **`schemaVersion` is 1** and comes first. A file with another number is refused with
   "schemaVersion 2 is not supported (expected 1).", whatever else it holds.
 - **What a file leaves out stays as it is:** a missing key above, or a missing section of `appearance` – except
-  `appearance.plan`, which export writes only with colours of your own, so a file without it gives the default plan
-  colours (K17). Inside a section the
+  `appearance.plan` and `appearance.map`, which export writes only with colours of your own, so a file without them gives
+  the default plan and map colours (K17, K19). Inside a section the
   file has, a missing value takes its default, as in settings.json: `{ "schemaVersion": 1, "appearance": { "crates":
   { "fillAlpha": 100 } } }` changes only the crates, and resets their other values.
 - **Anything else refuses the whole file** and changes nothing: an unknown key (`cameras`, `hotkeys`, a typo), a wrong
   type, a file that isn't JSON. The overlay says why in an amber line ("Look not imported: …").
 - **Values are checked like settings.json's:** out of range is clamped, a colour that isn't one takes its default, each
   with a line in the notice.
-- Export writes every key, `appearance.plan` only when not the defaults (so the presets stay as they were). Importing applies at once and is saved like any change; there is no undo, the sections'
+- Export writes every key, `appearance.plan` and `appearance.map` only when not the defaults (so the presets stay as they
+  were). A look exported from v0.10.0 with map colours of your own is refused by v0.9.2's import as a whole ("The JSON
+  property 'map' could not be mapped …", measured with v0.9.2's own reader, 8 Dec 2026); without them it imports there. Importing applies at once and is saved like any change; there is no undo, the sections'
   **Reset to defaults** are the way back, and `settings.json.bak` holds the file as it was before the first change of this
   run (see below).
 
@@ -504,7 +516,7 @@ away if you want to keep it longer.
 |---|---|---|
 | 1 | versions before the look became a setting | `overlay`, `hotkeys` |
 | 2 | v0.1.0 to v0.3.1 | plus `appearance`, `legend`, `toolWindowTheme`, `contractTracker`, `hotkeys.syncContractTracker`, `hotkeys.replan`, `hotkeys.discardPlan`, `hotkeys.undo`, `hotkeys.redo`, `hotkeys.resetView`, `ship`, `recentShips`, `shipOutline`, `downloadShipHolograms`, `holoOpacity`, `holoHullColor`, `holoEdgeColor`, `shipView` and the newer `appearance` values, each optional within version 2 |
-| 3 | v0.4.0 and later | without `contractTracker`, `hotkeys.syncContractTracker` and a camera's `pxPerCell`, `panX`, `panY`; plus `hotkeys.scanContracts` (optional); from v0.5.0 plus `updates`, from v0.6.0 plus `shipData`, from v0.8.0 plus `routes`, from v0.9.0 plus `vr` and `routes.showPlanTab`, from v0.9.1 plus `toolWindows` and `hotkeys.editVr`, from v0.9.2 plus `routes.planBlockStart` and `appearance.plan` (all optional, no new version, D105 addenda, D120, D34 addendum K14, D132); from v0.9.0 unknown sections are kept |
+| 3 | v0.4.0 and later | without `contractTracker`, `hotkeys.syncContractTracker` and a camera's `pxPerCell`, `panX`, `panY`; plus `hotkeys.scanContracts` (optional); from v0.5.0 plus `updates`, from v0.6.0 plus `shipData`, from v0.8.0 plus `routes`, from v0.9.0 plus `vr` and `routes.showPlanTab`, from v0.9.1 plus `toolWindows` and `hotkeys.editVr`, from v0.9.2 plus `routes.planBlockStart` and `appearance.plan`, from v0.10.0 plus `appearance.map` (all optional, no new version, D105 addenda, D120, D34 addendum K14, D132); from v0.9.0 unknown sections are kept |
 
 ### Older files
 

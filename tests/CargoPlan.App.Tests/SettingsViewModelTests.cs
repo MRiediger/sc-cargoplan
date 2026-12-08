@@ -570,6 +570,28 @@ public sealed class SettingsViewModelTests : IDisposable
         viewModel.PlanSeenForeground.Value.Should().Be(PlanAppearance.Default.SeenForeground);
     }
 
+    [Fact]
+    public void A_map_colour_changed_in_the_window_applies_at_once_and_reset_plan_takes_it_too()
+    {
+        // K19 (F18, P4): the map panel's two colours, in the Plan tab section, part of the look; the section's reset takes
+        // them with the plan colours, in one change.
+        var viewModel = Create();
+        (viewModel.MapPanelBackground.Value, viewModel.MapPanelForeground.Value).Should().Be(("#F0141414", "#FFE6E6E6"));
+
+        viewModel.MapPanelForeground.Hex = "#202020";
+
+        Last.Appearance.EffectiveMap.Should().Be(MapAppearance.Default with { PanelForeground = "#FF202020" });
+        viewModel.SelectedPreset.Text.Should().Be("Custom");
+
+        viewModel = Create(Changed with { Plan = new PlanAppearance("#80FFFFFF", "#FFA0A0FF", "#FFFFFFFF"), Map = new MapAppearance("#FFF0F0F0", "#FF202020") });
+        _applied.Clear();
+        viewModel.ResetPlan();
+
+        _applied.Should().ContainSingle();
+        Last.Appearance.Should().Be(Changed);
+        viewModel.MapPanelBackground.Value.Should().Be(MapAppearance.Default.PanelBackground);
+    }
+
     /// <summary>The crates' halo is the sharp outline of the rack numbers, its size a stroke width (D31): the window says so.</summary>
     [Fact]
     public void Each_halo_says_what_it_surrounds()
