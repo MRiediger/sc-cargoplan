@@ -50,7 +50,8 @@ public sealed partial class ActiveRouteViewModel : ObservableObject
 
     private readonly Action<Route?> _save;
 
-    private readonly IReadOnlyList<HaulTemplate> _templates;
+    // The templates come after the overlay's first frame (T13.9, UseTemplates); null until then. The positions are there at once.
+    private IReadOnlyList<HaulTemplate>? _templates;
 
     private readonly Positions _positions;
 
@@ -72,14 +73,15 @@ public sealed partial class ActiveRouteViewModel : ObservableObject
 
     /// <param name="route">The route routes.json held at the start; null for none.</param>
     /// <param name="save">Writes the route to routes.json (<c>RoutesBook.SetRoute</c>), null when it ends.</param>
-    /// <param name="hauling">Templates and positions to match a scan with; without them every accepted contract is an extra.</param>
+    /// <param name="positions">The hauling data's positions (T13.9: read before the first frame): the bar's stops and legs;
+    /// <see cref="Positions.Empty"/> without hauling data. The templates follow with <see cref="UseTemplates"/>.</param>
     /// <param name="finished">Keeps a finished run (<c>RoutesBook.AddRun</c>, 6b); null in tests that keep none.</param>
     /// <param name="clock">The time in UTC; the system's by default.</param>
     /// <param name="blockOpen">Whether the block "Plan" shows its lines (settings.json, <c>routes.planBlock</c>, gate 6b).</param>
     /// <param name="saveBlock">Keeps that for the next start; null in tests that keep nothing.</param>
     /// <param name="blockMode">How the block starts (K17, <c>routes.planBlockStart</c>): open or closed override <paramref name="blockOpen"/>.</param>
     public ActiveRouteViewModel(
-        Route? route, Action<Route?> save, HaulingLoad hauling, Action<RouteRun>? finished = null, Func<DateTime>? clock = null,
+        Route? route, Action<Route?> save, Positions positions, Action<RouteRun>? finished = null, Func<DateTime>? clock = null,
         bool blockOpen = true, Action<bool>? saveBlock = null, PlanBlockMode blockMode = PlanBlockMode.Auto)
     {
         _save = save;
@@ -93,9 +95,20 @@ public sealed partial class ActiveRouteViewModel : ObservableObject
             PlanBlockMode.Closed => false,
             _ => blockOpen,
         };
-        (_templates, _positions) = hauling is HaulingLoad.Loaded { Data: var data } ? (data.Templates, data.Positions) : ([], Positions.Empty);
+        _positions = positions;
         Route = route;
         Rebuild();
+    }
+
+    /// <summary>
+    /// The templates, after the overlay's first frame (T13.9): a scan matches against them, Start plan adopts and Finish plan
+    /// reads them; empty without hauling data, then every accepted contract is an extra. Nothing drawn changes: the block and
+    /// the bar read the route and the positions.
+    /// </summary>
+    public void UseTemplates(IReadOnlyList<HaulTemplate> templates)
+    {
+        _templates = templates;
+        FinishPlanCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>The head's tool tip (gate 6b): what a click does and why the lines fold on their own.</summary>
@@ -219,7 +232,7 @@ public sealed partial class ActiveRouteViewModel : ObservableObject
             return false;
         }
 
-        var (started, adopted) = Route.Adopt(route, _saved, _templates, _positions);
+        var (started, adopted) = Route.Adopt(route, _saved, _templates ?? [], _positions);
         SetRoute(started);
         SetBlock(BlockMode != PlanBlockMode.Closed);
         AppLog.Write(LogContext, Invariant($"plan started: {route.Name}, {route.Placeholders.Count} placeholders, {route.Stations.Count} stations"));
@@ -345,11 +358,14 @@ public sealed partial class ActiveRouteViewModel : ObservableObject
 
     private bool CanGoOn() => HasRoute && !IsAtEnd;
 
+    // Finish plan: at the hub at the end, once the templates are there (T13.9).
+    private bool CanFinish() => IsAtEnd && _templates is not null;
+
     /// <summary>
     /// "Finish plan" at the hub (6b, D126): the run is kept in routes.json, the route ends, the cargo stays (the player
     /// ticks the rest); the overlay says what the round paid in what time.
     /// </summary>
-    [RelayCommand(CanExecute = nameof(IsAtEnd))]
+    [RelayCommand(CanExecute = nameof(CanFinish))]
     private void FinishPlan()
     {
         if (Route is not { } route || _progress is not { } progress || _ship is not { } ship)
@@ -357,7 +373,7 @@ public sealed partial class ActiveRouteViewModel : ObservableObject
             return;
         }
 
-        var run = Route.Finish(route, _saved, progress, _positions, ship, _templates, _clock());
+        var run = Route.Finish(route, _saved, progress, _positions, ship, _templates ?? [], _clock());
         _finished?.Invoke(run);
         AppLog.Write(LogContext, Invariant($"plan finished: {run.Name}, {run.Reward} aUEC, {run.Time.TotalMinutes:0} min, {run.Filled}/{run.Total} filled, {run.Extras} extras, {run.Landings} landings"));
         SetRoute(null);
@@ -401,7 +417,7 @@ public sealed partial class ActiveRouteViewModel : ObservableObject
 
     // The scan's template (D122), as RoutesViewModel.FitOf matches it; null where the scan is no observation.
     private MatchResult? Match(ScannedContract scanned) =>
-        scanned.ToObservation(DateTime.UtcNow) is { } observed ? TemplateMatch.Find(Observation.Of(observed), _templates, _positions) : null;
+        scanned.ToObservation(DateTime.UtcNow) is { } observed ? TemplateMatch.Find(Observation.Of(observed), _templates ?? [], _positions) : null;
 
     private static HashSet<string> Keys(SavedPlan? saved) =>
         saved is null ? [] : [.. saved.Missions.Select(m => m.Contract?.Scan.Key).OfType<string>()];

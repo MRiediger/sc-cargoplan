@@ -223,4 +223,82 @@ public sealed class HaulingFilesTests : IDisposable
     [Fact]
     public void Fields_this_app_does_not_read_are_ignored() =>
         Loaded(LoadTemplates(Template("a", t => t["newField"] = new JsonObject { ["x"] = 1 }))).Templates.Should().ContainSingle();
+
+    // The two stages of the start (T13.9): the positions before the first frame, the templates after it.
+    private (HaulingOffer Offer, string Version) Lay(ShipDataRelease release, Action<string>? spoil = null)
+    {
+        var manifest = ShipDataManifestReader.Read(release.Manifest());
+        foreach (var (file, data) in release.HaulingAssets)
+        {
+            File.WriteAllBytes(Path.Combine(_folder, file), data);
+        }
+
+        spoil?.Invoke(_folder);
+        return (manifest.Hauling, release.DataVersion);
+    }
+
+    [Fact]
+    public void The_two_stages_read_what_one_load_reads()
+    {
+        var (offer, version) = Lay(ShipDataRelease.Frozen().WithHauling((
+            TemplatesFile(Template("a"), Template("c", t => t["dropoffPool"] = new JsonArray(HurL1, "Castra Station"))),
+            PositionsFile([.. World(), Position("Castra Station", "castra")]))));
+
+        var positions = HaulingFiles.LoadPositions(_folder, offer, version);
+        var staged = HaulingFiles.LoadTemplates(_folder, offer, version, positions);
+        var whole = HaulingFiles.Load(_folder, offer, version);
+
+        positions.Should().BeOfType<PositionsLoad.Loaded>().Which.Positions.All.Should().HaveCount(7);
+        var loaded = staged.Should().BeOfType<HaulingLoad.Loaded>().Subject;
+        // The place of an unknown system, known from the first stage, still costs the template naming it.
+        loaded.Data.Templates.Select(t => t.Uuid).Should().Equal("a");
+        loaded.Skipped.Should().Equal(((HaulingLoad.Loaded)whole).Skipped);
+        loaded.Data.Should().BeEquivalentTo(((HaulingLoad.Loaded)whole).Data);
+    }
+
+    [Fact]
+    public void Broken_templates_keep_the_positions_of_the_first_stage()
+    {
+        var (offer, version) = Lay(ShipDataRelease.Frozen().WithHauling(),
+            folder => File.AppendAllText(Path.Combine(folder, ShipDataRelease.TemplatesAsset), " "));
+
+        var positions = HaulingFiles.LoadPositions(_folder, offer, version);
+
+        positions.Should().BeOfType<PositionsLoad.Loaded>().Which.Positions.All.Should().HaveCount(7);
+        HaulingFiles.LoadTemplates(_folder, offer, version, positions).Should().BeOfType<HaulingLoad.UnknownFormat>()
+            .Which.Reason.Should().Contain(ShipDataRelease.TemplatesAsset).And.Contain("hash");
+    }
+
+    [Fact]
+    public void Templates_the_install_did_not_get_are_no_hauling_data_after_the_positions()
+    {
+        var (offer, version) = Lay(ShipDataRelease.Frozen().WithHauling(),
+            folder => File.Delete(Path.Combine(folder, ShipDataRelease.TemplatesAsset)));
+
+        var positions = HaulingFiles.LoadPositions(_folder, offer, version);
+
+        positions.Should().BeOfType<PositionsLoad.Loaded>();
+        HaulingFiles.LoadTemplates(_folder, offer, version, positions).Should().BeOfType<HaulingLoad.None>()
+            .Which.Reason.Should().Contain(ShipDataRelease.TemplatesAsset).And.Contain("not installed");
+    }
+
+    [Fact]
+    public void Broken_positions_end_both_stages_with_their_reason()
+    {
+        var (offer, version) = Lay(ShipDataRelease.Frozen().WithHauling(),
+            folder => File.AppendAllText(Path.Combine(folder, ShipDataRelease.PositionsAsset), " "));
+
+        var positions = HaulingFiles.LoadPositions(_folder, offer, version);
+
+        var reason = positions.Should().BeOfType<PositionsLoad.UnknownFormat>().Which.Reason;
+        reason.Should().Contain(ShipDataRelease.PositionsAsset);
+        HaulingFiles.LoadTemplates(_folder, offer, version, positions).Should().BeOfType<HaulingLoad.UnknownFormat>()
+            .Which.Reason.Should().Be(reason);
+    }
+
+    [Fact]
+    public void Without_a_hauling_section_both_stages_have_none() =>
+        HaulingFiles.LoadTemplates(_folder, Lay(ShipDataRelease.Frozen()).Offer, "v",
+                HaulingFiles.LoadPositions(_folder, Lay(ShipDataRelease.Frozen()).Offer, "v").Should().BeOfType<PositionsLoad.None>().Subject)
+            .Should().BeOfType<HaulingLoad.None>();
 }

@@ -526,10 +526,12 @@ public sealed class RouteScanTests : IDisposable
     private OverlayViewModel Overlay(Route? route, IReadOnlyList<HaulTemplate>? templates = null)
     {
         var data = new HaulingLoad.Loaded(new HaulingData(templates ?? [Junior], Places), []);
+        var active = new ActiveRouteViewModel(route, _saved.Add, Places);
+        active.UseTemplates(data.Data.Templates);
         return new(HullA)
         {
             Routes = new RoutesViewModel(data, new ShipDataVersion(2026, 11, 2), RoutesSettings.Default, null),
-            ActiveRoute = new ActiveRouteViewModel(route, _saved.Add, data),
+            ActiveRoute = active,
         };
     }
 

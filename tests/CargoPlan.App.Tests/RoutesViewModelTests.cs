@@ -851,4 +851,58 @@ public sealed class RoutesViewModelTests
         none.EmptyText.Should().BeNull();
         unknown.StatusText.Should().Be("The hauling data in ship data 2026.11.2 can't be used by this app – see cargoplan.log");
     }
+
+    // --- T13.9: the hauling data after the first frame ---
+
+    [Fact]
+    public void Until_the_hauling_data_come_the_tab_says_so_in_one_line_and_asks_for_no_loops()
+    {
+        var model = new RoutesViewModel(Version, RoutesSettings.Default, _saved.Add);
+        var asked = 0;
+        model.LoopInputsChanged += (_, _) => asked++;
+
+        model.ShowShip(HullB);
+
+        model.StatusText.Should().Be(RoutesViewModel.LoadingText);
+        (model.HasData, model.OffersStart, model.ShowsMatrix, model.ShowsLoops).Should().Be((false, false, false, false));
+        model.Rows.Should().BeEmpty();
+        (asked, model.LoopInputs).Should().Be((0, (LoopInputs?)null));
+    }
+
+    [Fact]
+    public void The_late_data_show_what_a_start_with_them_shows_and_ask_for_the_loops_once()
+    {
+        var model = new RoutesViewModel(Version, RoutesSettings.Default, _saved.Add);
+        List<LoopInputs> asked = [];
+        model.LoopInputsChanged += (_, inputs) => asked.Add(inputs);
+        List<string?> told = [];
+        model.PropertyChanged += (_, e) => told.Add(e.PropertyName);
+        model.ShowShip(HullB);
+        var observed = Seen(EverusBulk, HaulContractor.Covalex, 100_000, "Everus Harbor", "Baijini Point");
+
+        model.Load(new HaulingLoad.Loaded(new HaulingData([EverusBulk, BaijiniBulk, PyroSmall], Stanton), []), observed);
+
+        var atOnce = Model([EverusBulk, BaijiniBulk, PyroSmall], observed: observed, positions: Stanton);
+        atOnce.ShowShip(HullB);
+        (model.HasData, model.StatusText).Should().Be((true, (string?)null));
+        model.Columns.Should().Equal(atOnce.Columns);
+        model.Rows.Select(r => (r.Pickup, string.Join("|", r.Cells.Select(c => c?.Text)))).Should()
+            .Equal(atOnce.Rows.Select(r => (r.Pickup, string.Join("|", r.Cells.Select(c => c?.Text)))));
+        asked.Should().ContainSingle().Which.Should().BeSameAs(model.LoopInputs);
+        model.LoopInputs!.Edges.Should().BeSameAs(observed);
+        told.Should().Contain([nameof(RoutesViewModel.StatusText), nameof(RoutesViewModel.HasData), nameof(RoutesViewModel.ShowsMatrix), nameof(RoutesViewModel.OffersStart)]);
+    }
+
+    [Fact]
+    public void Late_data_that_fail_say_why_as_a_start_without_them()
+    {
+        var none = new RoutesViewModel(new ShipDataVersion(2026, 11, 1), RoutesSettings.Default, null);
+        var unknown = new RoutesViewModel(Version, RoutesSettings.Default, null);
+
+        none.Load(new HaulingLoad.None("ships-2026.11.1 has no hauling data"), ObservedEdges.Empty);
+        unknown.Load(new HaulingLoad.UnknownFormat("hauling-templates.json doesn't match"), ObservedEdges.Empty);
+
+        (none.HasData, none.StatusText).Should().Be((false, "No hauling data in ship data 2026.11.1 – update ship data"));
+        unknown.StatusText.Should().Be("The hauling data in ship data 2026.11.2 can't be used by this app – see cargoplan.log");
+    }
 }

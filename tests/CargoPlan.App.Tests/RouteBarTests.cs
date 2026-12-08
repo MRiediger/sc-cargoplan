@@ -55,8 +55,50 @@ public sealed class RouteBarTests
 
     private readonly List<bool> _block = [];
 
-    private ActiveRouteViewModel Model(Route? route, bool blockOpen = true, PlanBlockMode blockStart = PlanBlockMode.Auto) =>
-        new(route, _saved.Add, new HaulingLoad.Loaded(new HaulingData([], Places), []), _runs.Add, () => _now, blockOpen, _block.Add, blockStart);
+    private ActiveRouteViewModel Model(Route? route, bool blockOpen = true, PlanBlockMode blockStart = PlanBlockMode.Auto)
+    {
+        var model = Bare(route, blockOpen, blockStart);
+        model.UseTemplates([]);
+        return model;
+    }
+
+    // As the app makes it before the first frame (T13.9): the positions, the templates still to come.
+    private ActiveRouteViewModel Bare(Route? route, bool blockOpen = true, PlanBlockMode blockStart = PlanBlockMode.Auto) =>
+        new(route, _saved.Add, Places, _runs.Add, () => _now, blockOpen, _block.Add, blockStart);
+
+    [Fact]
+    public void The_block_and_the_bar_draw_from_the_positions_alone_before_the_templates_come()
+    {
+        // T13.9, P2: the Cargo tab's first frame is drawn before the templates load; it must be the same picture.
+        var route = Ring(Out(1, Riker, 50_000) with { FilledBy = "KEY-1" }, Back(3, Riker, 8, CrateSize.Four, collect: [Orison])) with { At = Riker, DepartedUtc = Monday };
+        var bare = Bare(route);
+        var full = Model(route);
+        bare.Show(Cargo(), HullA);
+        full.Show(Cargo(), HullA);
+
+        (bare.Header, bare.StationText, bare.StationToolTip, bare.IsAtEnd).Should().Be((full.Header, full.StationText, full.StationToolTip, full.IsAtEnd));
+        bare.Header.Should().NotBeNull();
+        bare.Rows.Should().Equal(full.Rows);
+        bare.BackRows.Should().Equal(full.BackRows);
+        bare.StationRows.Should().Equal(full.StationRows).And.NotBeEmpty();
+        bare.ExtraWays.Should().Equal(full.ExtraWays);
+    }
+
+    [Fact]
+    public void Finish_plan_waits_for_the_templates()
+    {
+        // T13.9: Route.Finish reads the templates (a direct run's contract); for the moment after the first frame it waits.
+        var model = Bare(Ring() with { At = Everus, DepartedUtc = Monday });
+        model.Show(Cargo(), HullA);
+        var told = 0;
+        model.FinishPlanCommand.CanExecuteChanged += (_, _) => told++;
+
+        (model.IsAtEnd, model.FinishPlanCommand.CanExecute(null)).Should().Be((true, false));
+        model.UseTemplates([]);
+
+        model.FinishPlanCommand.CanExecute(null).Should().BeTrue();
+        told.Should().BeGreaterThan(0);
+    }
 
     [Theory]
     [InlineData(PlanBlockMode.Open, true)]

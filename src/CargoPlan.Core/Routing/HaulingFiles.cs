@@ -28,6 +28,29 @@ public abstract record HaulingLoad
 }
 
 /// <summary>
+/// The first stage of the hauling data (T13.9): positions.json, read before the overlay's first frame; the templates
+/// follow with <see cref="HaulingFiles.LoadTemplates(string, HaulingOffer, string, PositionsLoad)"/>. The same cases as
+/// <see cref="HaulingLoad"/>.
+/// </summary>
+public abstract record PositionsLoad
+{
+    private PositionsLoad()
+    {
+    }
+
+    public sealed record None(string Reason) : PositionsLoad;
+
+    public sealed record UnknownFormat(string Reason) : PositionsLoad;
+
+    /// <param name="UnknownPlaces">Places of a system this app doesn't know: a template naming one is left out.</param>
+    /// <param name="Skipped">One line per position left out.</param>
+    public sealed record Loaded(Positions Positions, IReadOnlySet<string> UnknownPlaces, IReadOnlyList<string> Skipped) : PositionsLoad;
+
+    /// <summary>The positions found, else none: names then stay as read (routes.json, the Cargo tab's labels).</summary>
+    public Positions PositionsOrEmpty => this is Loaded loaded ? loaded.Positions : Positions.Empty;
+}
+
+/// <summary>
 /// Reads <c>hauling-templates.json</c> and <c>positions.json</c> next to the manifest of the active data (T13.2): the
 /// boundary to the pipeline's files (A6), with the loader checks of docs/hauling-data-format.md. Never throws: the
 /// hauling data never cost the ship data (K2).
@@ -38,56 +61,109 @@ public static class HaulingFiles
 
     public static HaulingLoad Load(ActiveShipData data) => Load(data.Folder, data.Hauling, data.Version.ToString());
 
-    public static HaulingLoad Load(string folder, HaulingOffer offer, string dataVersion)
+    /// <summary>Both stages at once: for the CLI, the measuring window and the tests; the app's start splits them (T13.9).</summary>
+    public static HaulingLoad Load(string folder, HaulingOffer offer, string dataVersion) =>
+        LoadTemplates(folder, offer, dataVersion, LoadPositions(folder, offer, dataVersion));
+
+    public static PositionsLoad LoadPositions(ActiveShipData data) => LoadPositions(data.Folder, data.Hauling, data.Version.ToString());
+
+    /// <summary>
+    /// The first stage (T13.9): positions.json, before the overlay's first frame, since the Cargo tab names places by them
+    /// (short names, the plan's block and station bar).
+    /// </summary>
+    public static PositionsLoad LoadPositions(string folder, HaulingOffer offer, string dataVersion)
     {
         if (offer is HaulingOffer.None)
         {
-            return new HaulingLoad.None($"{dataVersion} has no hauling data");
+            return new PositionsLoad.None($"{dataVersion} has no hauling data");
         }
 
         if (offer is HaulingOffer.UnknownFormat unknown)
         {
-            return new HaulingLoad.UnknownFormat(unknown.Reason);
+            return new PositionsLoad.UnknownFormat(unknown.Reason);
         }
 
         var manifest = ((HaulingOffer.Offered)offer).Manifest;
-        byte[][] files = new byte[2][];
-        ReleaseAsset[] assets = [manifest.Positions, manifest.Templates];
-        for (var i = 0; i < assets.Length; i++)
+        var read = ReadChecked(folder, manifest.Positions, dataVersion);
+        if (read.Problem is { } problem)
         {
-            try
-            {
-                files[i] = File.ReadAllBytes(Path.Combine(folder, assets[i].File));
-            }
-            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
-            {
-                // An install whose hauling download failed keeps the ships (T13.2): the files simply aren't there.
-                return new HaulingLoad.None($"{assets[i].File} of {dataVersion} is not installed");
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                return new HaulingLoad.UnknownFormat($"{assets[i].File} can't be read: {ex.Message}");
-            }
-
-            if (!assets[i].Matches(files[i]))
-            {
-                return new HaulingLoad.UnknownFormat($"{assets[i].File} doesn't match its length and hash in manifest.json");
-            }
+            return problem;
         }
 
         List<string> skipped = [];
-        var current = assets[0].File;
         try
         {
-            var (positions, unknownPlaces) = ReadPositions(files[0], manifest.SchemaVersion, skipped);
-            current = assets[1].File;
-            var templates = ReadTemplates(files[1], manifest.SchemaVersion, positions, unknownPlaces, skipped);
-            return new HaulingLoad.Loaded(new HaulingData(templates, positions), skipped);
+            var (positions, unknownPlaces) = ReadPositions(read.Bytes!, manifest.SchemaVersion, skipped);
+            return new PositionsLoad.Loaded(positions, unknownPlaces, skipped);
         }
         catch (Exception ex) when (ex is JsonException or ArgumentException)
         {
-            return new HaulingLoad.UnknownFormat($"{current}: {ex.Message}");
+            return new PositionsLoad.UnknownFormat($"{manifest.Positions.File}: {ex.Message}");
         }
+    }
+
+    public static HaulingLoad LoadTemplates(ActiveShipData data, PositionsLoad positions) =>
+        LoadTemplates(data.Folder, data.Hauling, data.Version.ToString(), positions);
+
+    /// <summary>
+    /// The second stage (T13.9): hauling-templates.json, after the first frame; a first stage that found nothing ends here
+    /// with its reason. The places the first stage left out still cost the templates naming them.
+    /// </summary>
+    public static HaulingLoad LoadTemplates(string folder, HaulingOffer offer, string dataVersion, PositionsLoad positions)
+    {
+        switch (positions)
+        {
+            case PositionsLoad.None none:
+                return new HaulingLoad.None(none.Reason);
+            case PositionsLoad.UnknownFormat unknown:
+                return new HaulingLoad.UnknownFormat(unknown.Reason);
+        }
+
+        var first = (PositionsLoad.Loaded)positions;
+        var manifest = ((HaulingOffer.Offered)offer).Manifest;
+        var read = ReadChecked(folder, manifest.Templates, dataVersion);
+        if (read.Problem is { } problem)
+        {
+            return problem switch
+            {
+                PositionsLoad.None none => new HaulingLoad.None(none.Reason),
+                _ => new HaulingLoad.UnknownFormat(((PositionsLoad.UnknownFormat)problem).Reason),
+            };
+        }
+
+        List<string> skipped = [.. first.Skipped];
+        try
+        {
+            var templates = ReadTemplates(read.Bytes!, manifest.SchemaVersion, first.Positions, first.UnknownPlaces, skipped);
+            return new HaulingLoad.Loaded(new HaulingData(templates, first.Positions), skipped);
+        }
+        catch (Exception ex) when (ex is JsonException or ArgumentException)
+        {
+            return new HaulingLoad.UnknownFormat($"{manifest.Templates.File}: {ex.Message}");
+        }
+    }
+
+    // One file of the delivery, read and checked against the manifest; the problem as the first stage's case.
+    private static (byte[]? Bytes, PositionsLoad? Problem) ReadChecked(string folder, ReleaseAsset asset, string dataVersion)
+    {
+        byte[] bytes;
+        try
+        {
+            bytes = File.ReadAllBytes(Path.Combine(folder, asset.File));
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            // An install whose hauling download failed keeps the ships (T13.2): the files simply aren't there.
+            return (null, new PositionsLoad.None($"{asset.File} of {dataVersion} is not installed"));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return (null, new PositionsLoad.UnknownFormat($"{asset.File} can't be read: {ex.Message}"));
+        }
+
+        return asset.Matches(bytes)
+            ? (bytes, null)
+            : (null, new PositionsLoad.UnknownFormat($"{asset.File} doesn't match its length and hash in manifest.json"));
     }
 
     // Positions of a system this app doesn't know are left out; their names, so a pool naming one skips its template.
@@ -116,7 +192,7 @@ public static class HaulingFiles
         return (new Positions(positions), unknownPlaces);
     }
 
-    private static List<HaulTemplate> ReadTemplates(byte[] json, int schemaVersion, Positions positions, HashSet<string> unknownPlaces, List<string> skipped)
+    private static List<HaulTemplate> ReadTemplates(byte[] json, int schemaVersion, Positions positions, IReadOnlySet<string> unknownPlaces, List<string> skipped)
     {
         using var document = JsonDocument.Parse(json);
         SchemaVersion.Check(document.RootElement, schemaVersion);

@@ -94,9 +94,12 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
     // The four Stanton hubs in board order (Stanton1–4): the recipe's start (routes.hub).
     private static readonly (string AreaKey, string Name)[] Hubs = [.. BoardHubs.ByArea.OrderBy(h => h.Key, StringComparer.Ordinal).Select(h => (h.Key, h.Value))];
 
-    private readonly IReadOnlyList<HaulTemplate> _templates;
+    // The hauling data: none until Load, after the overlay's first frame (T13.9).
+    private IReadOnlyList<HaulTemplate> _templates = [];
 
-    private readonly Positions _positions;
+    private Positions _positions = Positions.Empty;
+
+    private readonly ShipDataVersion _version;
 
     private readonly Action<RoutesSettings>? _save;
 
@@ -179,10 +182,18 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
     /// <param name="runs">The finished runs in routes.json (T13.6c): the loops' measured times; none without.</param>
     public RoutesViewModel(
         HaulingLoad load, ShipDataVersion version, RoutesSettings settings, Action<RoutesSettings>? save, ObservedEdges? observed = null, IReadOnlyList<RouteRun>? runs = null)
+        : this(version, settings, save, runs) => Load(load, observed ?? ObservedEdges.Empty);
+
+    /// <summary>
+    /// The tab before its hauling data (T13.9): one line instead of the matrix, no loops asked for, until
+    /// <see cref="Load"/>. The filter's rank, faction, hub and sort are the settings' at once.
+    /// </summary>
+    public RoutesViewModel(ShipDataVersion version, RoutesSettings settings, Action<RoutesSettings>? save, IReadOnlyList<RouteRun>? runs = null)
     {
+        _version = version;
         _settings = settings;
         _save = save;
-        _observed = observed ?? ObservedEdges.Empty;
+        _observed = ObservedEdges.Empty;
         _runs = runs ?? [];
         // Core's default filter (Stanton, stellar, T13.2 picture gate); rank and faction from settings.json.
         var start = RouteFilter.Default;
@@ -194,17 +205,35 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
         _system = Array.FindIndex(Systems, s => s.Value == start.System);
         _hub = Math.Max(0, Array.FindIndex(Hubs, h => h.Name == settings.Hub));
         _sort = Math.Max(0, Array.FindIndex(Sorts, s => s.Value == settings.Sort));
+    }
+
+    /// <summary>The Plan tab's line while its hauling data load, after the overlay's first frame (T13.9).</summary>
+    public const string LoadingText = "Loading hauling data …";
+
+    /// <summary>
+    /// The hauling data and what the scans in routes.json add (T13.3), once, after the first frame (T13.9): the matrix,
+    /// and the first loops for the overlay's ship. Failed data say why instead, as a start without them (K2).
+    /// </summary>
+    public void Load(HaulingLoad load, ObservedEdges observed)
+    {
+        _observed = observed;
         (_templates, _positions, StatusText) = load switch
         {
             HaulingLoad.Loaded loaded => (loaded.Data.Templates, loaded.Data.Positions, (string?)null),
-            HaulingLoad.UnknownFormat => ([], Positions.Empty, $"The hauling data in ship data {version.Display} can't be used by this app – see cargoplan.log"),
-            _ => ([], Positions.Empty, $"No hauling data in ship data {version.Display} – update ship data"),
+            HaulingLoad.UnknownFormat => ([], Positions.Empty, $"The hauling data in ship data {_version.Display} can't be used by this app – see cargoplan.log"),
+            _ => ([], Positions.Empty, $"No hauling data in ship data {_version.Display} – update ship data"),
         };
+        AskForLoops();
         Rebuild();
     }
 
-    /// <summary>Instead of the matrix when there are no hauling data (K2: in the tab, never as a notice); null with data.</summary>
-    public string? StatusText { get; }
+    /// <summary>
+    /// Instead of the matrix: "Loading hauling data …" until <see cref="Load"/>, then why there are no hauling data (K2: in the
+    /// tab, never as a notice); null with data.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasData), nameof(OffersStart), nameof(ShowsMatrix), nameof(ShowsRecipe), nameof(ShowsLoops), nameof(ShowsMap))]
+    public partial string? StatusText { get; private set; } = LoadingText;
 
     public bool HasData => StatusText is null;
 

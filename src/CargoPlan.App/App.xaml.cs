@@ -89,6 +89,11 @@ public partial class App : Application
 
     private readonly CancellationTokenSource _closing = new();
 
+    // The hauling templates come after the overlay's first frame (T13.9): done once they are in the Plan tab and the active
+    // route, or failed; a scan waits for it (ScanRunner). The data for the scan's observation line, null until then.
+    private readonly TaskCompletionSource _haulingReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private HaulingData? _hauling;
+
     /// <summary>Update.exe started this process, after a swap or after a failed one (Program, VelopackApp.OnRestarted).</summary>
     internal bool RestartedByUpdate { get; init; }
 
@@ -129,8 +134,9 @@ public partial class App : Application
         // in use bring their own (T12.3).
         var outlines = ShipOutlineLoader.Load(data.OutlinesPath);
 
-        // Templates and positions for the Plan tab (T13.2): once per start, like the ships; never a reason to stop (K2).
-        var hauling = LoadHauling(data);
+        // The hauling data (T13.2), once per start like the ships, never a reason to stop (K2). Their positions before the
+        // first frame: the Cargo tab names places by them. The templates after it (T13.9, ComposeLateHauling).
+        var positions = LoadPositions(data);
 
         // The measuring tool instead of the overlay (Phase 8): before settings and plan, so it touches neither.
         if (options.MeasureFrames is { } measured)
@@ -138,7 +144,7 @@ public partial class App : Application
             // With the engine warming from the first frame like the overlay's (Gate 3); its notices go to the log only.
             var holoFolder = HoloSource.CacheFolder(HoloSource.DefaultCacheRoot, data.Version);
             var routes = measured is Diagnostics.FrameMeasureWindow.Routes or Diagnostics.FrameMeasureWindow.Map
-                ? new RoutesViewModel(hauling, data.Version, RoutesSettings.Default, null)
+                ? new RoutesViewModel(LoadTemplates(data, positions), data.Version, RoutesSettings.Default, null)
                 : null;
             var measuring = new Diagnostics.FrameMeasureWindow(ships, holoFolder, measured, options.OverGame, routes) { ScanLoad = options.ScanLoad };
             var scanner = measuring.Scanner = CreateScanner(notice: _ => { }, options.ScanLoad ? ProbeTarget() : null);
@@ -154,7 +160,8 @@ public partial class App : Application
 
         var loaded = SettingsStore.Load(SettingsStore.DefaultPath);
         var settings = loaded.Settings;
-        var parts = ComposeOverlay(ships, outlines, options, loaded, hauling, data);
+        var parts = ComposeOverlay(ships, outlines, options, loaded, positions, data);
+        ComposeLateHauling(parts, positions, data);
         ComposeHotkeys(parts, settings);
         ComposeStartPlan(parts, options);
         ComposeSettingsFollowers(parts);
@@ -287,20 +294,28 @@ public partial class App : Application
 
     private const string ShipDataLog = "Ship data";
 
-    /// <summary>
-    /// The hauling files of the data in use (T13.2): one log line with the counts and how long it took (TASKS.md asks for
-    /// the start's time), one per entry left out. No notice whatever comes (K2); the Plan tab says it.
-    /// </summary>
-    private static HaulingLoad LoadHauling(ActiveShipData data)
+    /// <summary>The hauling data's first stage (T13.9): positions.json, before the first frame, with how long it took.</summary>
+    private static (PositionsLoad Load, long Ms) LoadPositions(ActiveShipData data)
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        var load = HaulingFiles.Load(data);
+        var load = HaulingFiles.LoadPositions(data);
+        return (load, watch.ElapsedMilliseconds);
+    }
+
+    /// <summary>
+    /// The hauling files' second stage (T13.2, T13.9): one log line with the counts and both stages' times (TASKS.md asks for
+    /// the start's time), one per entry left out. No notice whatever comes (K2); the Plan tab says it. Any thread.
+    /// </summary>
+    private static HaulingLoad LoadTemplates(ActiveShipData data, (PositionsLoad Load, long Ms) positions)
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var load = HaulingFiles.LoadTemplates(data, positions.Load);
         var ms = watch.ElapsedMilliseconds;
         switch (load)
         {
             case HaulingLoad.Loaded loaded:
                 AppLog.Write("Hauling", FormattableString.Invariant(
-                    $"{loaded.Data.Templates.Count} templates, {loaded.Data.Positions.All.Count} positions, {loaded.Skipped.Count} left out, {ms} ms ({data.Version})"));
+                    $"{loaded.Data.Templates.Count} templates, {loaded.Data.Positions.All.Count} positions, {loaded.Skipped.Count} left out, positions {positions.Ms} ms, templates {ms} ms ({data.Version})"));
                 foreach (var line in loaded.Skipped)
                 {
                     AppLog.Write("Hauling", $"left out: {line}");
@@ -380,7 +395,7 @@ public partial class App : Application
 
     /// <summary>What the later steps of the start wire together.</summary>
     private sealed record OverlayParts(
-        Ship Ship, OverlayViewModel ViewModel, SettingsSession Session, OverlayWindow Overlay, ContractScanner Scanner, ScanRunner Scan);
+        Ship Ship, OverlayViewModel ViewModel, SettingsSession Session, OverlayWindow Overlay, ContractScanner Scanner, ScanRunner Scan, RoutesBook Routes);
 
     /// <summary>
     /// The view model, the settings session, the scanner with its runner and the overlay window, placed but not shown. The
@@ -388,34 +403,38 @@ public partial class App : Application
     /// warm-up, which waits for the first frame, a scan key being set or the first scan (D108).
     /// </summary>
     private OverlayParts ComposeOverlay(
-        ShipCatalog ships, ShipOutlineCatalog outlines, StartOptions options, SettingsLoad loaded, HaulingLoad hauling, ActiveShipData data)
+        ShipCatalog ships, ShipOutlineCatalog outlines, StartOptions options, SettingsLoad loaded, (PositionsLoad Load, long Ms) positions, ActiveShipData data)
     {
         var settings = loaded.Settings;
         // The settings' ship, else the start plan's, else the Hull A; one that doesn't load never stops the start (T7.2).
         var (ship, shipNotice) = ShipChoices.Resolve(ships, settings.Ship, PlanStore.PeekShipId(options.PlanPath ?? PlanStore.DefaultPath));
 
-        // The observations of routes.json, folded and named as the positions name the places (E3 of T13.3a), matched to the
-        // templates (T13.3): the Plan tab shows their edges.
-        var routesBook = RoutesBook.Load(RoutesBook.DefaultPath, hauling is HaulingLoad.Loaded { Data: var haulingAtStart } ? haulingAtStart.Positions : Positions.Empty);
-        var observed = ObserveAtStart(routesBook, hauling);
+        // The observations of routes.json, folded and named as the positions name the places (E3 of T13.3a); the route and the
+        // runs. Before the first frame with the positions (T13.9, P2): the Cargo tab shows the route's block and bar at once.
+        // Matched to the templates after it (ComposeLateHauling).
+        var places = positions.Load.PositionsOrEmpty;
+        var routesWatch = System.Diagnostics.Stopwatch.StartNew();
+        var routesBook = RoutesBook.Load(RoutesBook.DefaultPath, places);
+        AppLog.Write("Hauling", FormattableString.Invariant(
+            $"before the first frame: positions {positions.Ms} ms, routes.json {routesWatch.ElapsedMilliseconds} ms (read {routesBook.LoadMilliseconds} ms)"));
 
         // The session comes after the view model (it applies the look to it); the Plan tab saves rank and faction through it,
         // never the tab, which the overlay's own handler below keeps.
         SettingsSession? sessionForRoutes = null;
-        var routes = new RoutesViewModel(hauling, data.Version, settings.Routes, changed =>
+        var routes = new RoutesViewModel(data.Version, settings.Routes, changed =>
             sessionForRoutes?.ChangeRoutes(sessionForRoutes.Current.Routes with
             {
                 Rank = changed.Rank,
                 Faction = changed.Faction,
                 Hub = changed.Hub,
                 LoopsSort = changed.LoopsSort,
-            }), observed, routesBook.Runs);
+            }), routesBook.Runs);
         // The loops (T13.4) off the UI thread: the load planner takes a few hundred ms; a result for old inputs is dropped.
         routes.LoopInputsChanged += (_, inputs) => _ = ComputeLoopsAsync(routes, inputs);
-        // After each scan, on its pool thread: match anew there, show on the UI thread.
+        // After each scan, on its pool thread: match anew there, show on the UI thread. A scan waits for the templates (T13.9).
         routesBook.Recorded += (all, entry) =>
         {
-            if (hauling is HaulingLoad.Loaded { Data: var haulingData })
+            if (_hauling is { } haulingData)
             {
                 AppLog.Write("Routes", $"observed {Describe(entry.Key)}: {Describe(TemplateMatch.Find(entry, haulingData.Templates, haulingData.Positions))}");
                 var edges = ObservedEdges.From(all, haulingData.Templates, haulingData.Positions);
@@ -425,7 +444,7 @@ public partial class App : Application
         // The route (T13.6, D125): routes.json's at the start, saved by the book with the observations (one writer).
         // The block "Plan" folded or open (gate 6b) is kept in settings.json, through the session like rank and hub.
         // A finished run is kept, and the loops rank by it at once (T13.6c): Finish plan runs on the UI thread.
-        var activeRoute = new ActiveRouteViewModel(routesBook.Route, routesBook.SetRoute, hauling, run =>
+        var activeRoute = new ActiveRouteViewModel(routesBook.Route, routesBook.SetRoute, places, run =>
             {
                 routesBook.AddRun(run);
                 routes.ShowRuns(routesBook.Runs);
@@ -443,7 +462,7 @@ public partial class App : Application
             IsPlanTabWanted = settings.Routes.IsPlanTabShown,
             Routes = routes,
             ActiveRoute = activeRoute,
-            PlaceShort = hauling is HaulingLoad.Loaded { Data.Positions: var shortPositions } ? name => PlaceNames.ShortOf(name, shortPositions) : null,
+            PlaceShort = positions.Load is PositionsLoad.Loaded { Positions: var shortPositions } ? name => PlaceNames.ShortOf(name, shortPositions) : null,
             RecentShips = settings.RecentShips ?? [],
             Cameras = settings.ShipView.Cameras ?? new Dictionary<string, ShipCamera>(),
             Outlines = outlines,
@@ -516,7 +535,7 @@ public partial class App : Application
         // Every scan read whole is an observation in routes.json, whatever tab is selected (T13.1, U3).
         var scan = new ScanRunner(
             () => scanner.ScanAsync(), viewModel, new ScanLog(ScanLog.DefaultPath), action => Dispatcher.InvokeAsync(action).Task,
-            pictures: pictures, routes: routesBook);
+            pictures: pictures, routes: routesBook, ready: _haulingReady.Task);
         var overlay = new OverlayWindow(
             viewModel,
             session,
@@ -541,7 +560,50 @@ public partial class App : Application
         // The saver's Closed handler goes first and hands over pending bounds; Flush then writes a pending look change.
         _boundsSaver = new WindowBoundsSaver(overlay, session.ChangeBounds);
         overlay.Closed += (_, _) => session.Flush();
-        return new OverlayParts(ship, viewModel, session, overlay, scanner, scan);
+        return new OverlayParts(ship, viewModel, session, overlay, scanner, scan, routesBook);
+    }
+
+    /// <summary>
+    /// The hauling templates after the overlay's first frame (T13.9): read and matched with routes.json's observations on the
+    /// pool, then on the UI thread into the active route (scans, Start and Finish plan) and the Plan tab, which leaves its
+    /// loading line and asks for the first loops. A scan waits until then (<see cref="_haulingReady"/>), done whatever
+    /// happens; a failure goes to the log, the tab says the data can't be used.
+    /// </summary>
+    private void ComposeLateHauling(OverlayParts parts, (PositionsLoad Load, long Ms) positions, ActiveShipData data)
+    {
+        var overlay = parts.Overlay;
+
+        // Once: ContentRendered follows the first frame. An event handler, so async void is allowed (CLAUDE.md); the load
+        // ends every failure in a log line.
+        // Source: https://learn.microsoft.com/dotnet/api/system.windows.window.contentrendered
+        async void Load(object? sender, EventArgs e)
+        {
+            overlay.ContentRendered -= Load;
+            try
+            {
+                var (hauling, edges) = await Task.Run(() =>
+                {
+                    var load = LoadTemplates(data, positions);
+                    return (load, ObserveAtStart(parts.Routes, load));
+                });
+
+                _hauling = hauling is HaulingLoad.Loaded { Data: var loaded } ? loaded : null;
+                parts.ViewModel.ActiveRoute?.UseTemplates(_hauling?.Templates ?? []);
+                parts.ViewModel.Routes?.Load(hauling, edges);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Write("Hauling", ex);
+                parts.ViewModel.ActiveRoute?.UseTemplates([]);
+                parts.ViewModel.Routes?.Load(new HaulingLoad.UnknownFormat(ex.Message), ObservedEdges.Empty);
+            }
+            finally
+            {
+                _haulingReady.TrySetResult();
+            }
+        }
+
+        overlay.ContentRendered += Load;
     }
 
     /// <summary>
