@@ -186,6 +186,20 @@ public sealed class RouteMapTests
 
         map.Focus.Should().BeNull();
         map.Edges.Should().OnlyContain(e => map.IsLit(e));
+        map.Dims.Should().BeFalse("nothing lights a part, so the map is at rest");
+    }
+
+    [Fact]
+    public void A_focus_a_route_or_a_draft_dims_the_rest_and_without_them_the_map_is_at_rest()
+    {
+        // K19c.1: at rest every edge is faint, lit by a focus, a route or a draft the rest at 25 %; the view tells them apart.
+        var matrix = PortMatrix.Build([T([Everus], [L1]), T([L1], [Everus]), T([Everus], [L5])], All);
+        var route = Ring([L1], new Placeholder(1, RecipeKind.Bulk, "a", "To L1", 1, [Leg()], [L1]));
+
+        Map(matrix).Dims.Should().BeFalse();
+        Map(matrix, focus: Everus).Dims.Should().BeTrue();
+        Map(matrix, route: route).Dims.Should().BeTrue();
+        Map(matrix, draft: Draft([L5], new MapContract(null, [], [L5]))).Dims.Should().BeTrue();
     }
 
     [Fact]

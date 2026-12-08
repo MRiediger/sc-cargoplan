@@ -123,6 +123,12 @@ public sealed class RouteMap
     /// </summary>
     public bool IsLit(MapEdge edge) => _lit is null || _lit.Contains((edge.From, edge.To));
 
+    /// <summary>
+    /// A focus, the active route or a draft lights a part of the edges (<see cref="IsLit"/>) and dims the rest; false when
+    /// nothing does and the map is at rest (K19c.1: there every edge is faint until the pointer lights it).
+    /// </summary>
+    public bool Dims => _lit is not null;
+
     /// <param name="nodeOf">Every place of the system to its node (<see cref="MapNodes.For"/>); a place without is left out.</param>
     /// <param name="focus">A node's key; ignored when no edge of the filter touches it.</param>
     /// <param name="route">The active route (T13.6); only one of <paramref name="system"/> is drawn.</param>

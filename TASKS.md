@@ -107,8 +107,10 @@ Reihenfolge (Startprompt Martin, 07.12.2026): Shipdata-Session `ships-2026.12.1`
 [`sc-cargoplan-shipdata`](https://github.com/MRiediger/sc-cargoplan-shipdata), nicht Teil dieses Blocks) → **B21**
 Loader-Duplikat (bis 17.12.2026) → **T13.9** Hauling-Daten nach dem ersten Frame, danach Dependabot-PR #37 → **K19**
 Karte: Panel-Farben und Zoom (F18, F19) → **K19b** Bogenkanten (F19, vor K21b, Martin 08.12.2026; vorgezogen, Startprompt
-08.12.2026) → **K20** Pendel-Loops (F20, D135) → **K21a** Planetary im Planer (F21, D136) → **K21b** Planetary auf der
-Karte → **Release v0.10.0**. Ein Task pro Session, A7-Stopp ab drei Dateien, Merge `--no-ff`
+08.12.2026) → **K19c** Semantisches Zoom (F19-Folge, Martin 08.12.2026: c.1 Fokus-Dimmen, c.1b Lock-Fallback nur bei
+Bedarf, c.2 Cluster-Ebene, c.3 Ports optional) → **K20** Pendel-Loops (F20, D135) → **K21a** Planetary im Planer (F21,
+D136) → **K21b** Planetary auf der Karte (hinter K19c: K19c ändert die Fit-Ansicht, K21b verlangt „Karte bitgleich“) →
+**Release v0.10.0**. Ein Task pro Session, A7-Stopp ab drei Dateien, Merge `--no-ff`
 erst nach Abnahme. **Version 0.10.0 (Minor, Martin 07.12.2026) ohne Schema-Bump:** routes.json und settings.json bleiben
 Schema 3, alles Neue additiv (D105-Muster); Minor wegen der zwei Planer-Klassen und des neuen `kind`-Worts `shuttle`, das
 v0.9.2 nicht liest. Nächste freie D-Nummer: **D135** (K20), D136 (K21a). Die Abschluss-Session archiviert nach
@@ -392,6 +394,76 @@ Präzisierungen in der Planphase, ratifiziert durch Freigabe:
   Stanton 1,23 ms, Pyro 2,24 ms (K19: 1,20 / 2,03 / 1,25 / 2,27). Max-Ausreißer bis 10,1 ms (wie K19).
 - Gate-Material: vorher (`main`) `map-Stanton.png`, `-focus`, `-tressler-6x/24x.png`; nachher dieselben und
   `-tressler-1x/8x.png`.
+
+### [ ] K19c Karte: Semantisches Zoom (F19-Folge, Lesbarkeit)
+
+**Befund (Martin, 08.12.2026):** Mit Bögen sind die Kanten einzeln treffbar, aber die Karte bleibt bei Fit ein Knäuel
+(~30 Knoten, jede Kante gleich präsent, dicke Ring-Routen über allem). **Ziel:** jede Zoomstufe zeigt nur, was auf ihr
+entscheidbar ist. Drei Teiltasks, je eigene Session und Freigabe (A7):
+
+- **K19c.1 Fokus-Dimmen als Default.** Standard: alle Kanten dünn und ≈ 40 % Deckung; Hover auf Knoten oder Kante hebt
+  ihn mit seinen direkten Nachbarn auf 100 %, der Rest bleibt blass; Klick-Fokus (25 %) wie heute. Nur RouteMapView,
+  kein Layout, kein Setting. Bild-Gate: Stanton bei Fit vorher/nachher.
+- **K19c.1b Lock-Fallback (nur bei Bedarf, vor c.2):** gesperrt ohne Fokus = Stärkestufen bei 40 %. Auslöser: Martin
+  vermisst im Gate von c.1 die Stärken im gesperrten Ruhebild (E1 c.1).
+- **K19c.2 Cluster-Ebene.** Unter einer Zoomschwelle (Vorschlag ≈ 2×, mit Hysterese gegen Flackern am Rad) wird jeder
+  Planet ein Cluster-Knoten „microTech · 6“ (Zahl = Stationen; Pyro-Stationen und Stellar-Orte ohne Planet bleiben
+  einzeln); Kanten zwischen Clustern = eine Bündelkante (Dicke Σ aUEC, beobachtet-Punkt wenn eine Kante beobachtet ist),
+  Panel listet alle Missionen des Bündels. Über der Schwelle: aufgeklappt wie heute, Bögen aus K19b. A1: `MapLayout` kennt
+  die Planetenzuordnung schon (polar, Spreizung um den Hub) – Cluster-Mitte = Planetposition. Tests: Clusterbildung aus
+  dem Pin (4 Stanton-Cluster, Zählung), Σ der Bündelkante = Σ ihrer Kanten, Hysterese (eine Raste hoch/runter um die
+  Schwelle wechselt nicht hin und her). Bild-Gate: Fit, 2×, 3× auf Stanton.
+- **K19c.3 Ports am Cluster-Rand** (optional, erst nach dem Gate von c.2): im aufgeklappten Cluster enden Außenkanten
+  gebündelt am Cluster-Rand mit Beschriftung „→ ArcCorp · 12“, Panel wie in c.2. Entfällt, wenn c.2 im Gate schon reicht.
+
+#### [ ] K19c.1 Fokus-Dimmen als Default
+
+**Plan (08.12.2026, Branch `feat/k19c1-focus-dim` ab `4900ef2`, Freigabe mit E1, E2):**
+
+1. Vorher-Bilder auf `main` (`CARGOPLAN_MAP_PNG`): `map-Stanton.png`, `map-Stanton-focus.png`.
+2. Tests zuerst rot: Ruhe 40 %/1 px; Hover Knoten (hin und weg 100 % in Stärke), Hover Kante (nur diese gerichtete);
+   freie Fläche und Maus raus = Ruhe; Fokus-Rest 25 %/1 px, Hover hebt eine 25-%-Kante; Route ohne Fokus; gehobene oben;
+   Hover-Wechsel genau ein `Redraw`; Core `RouteMap.Dims`; Legendenzeile.
+3. Core `RouteMap.Dims` (eine Eigenschaft).
+4. App `RouteMapView`: `RestOpacity` 0,4, `RestThickness` 1, `_lift` per Schlüssel, `HoverAt`, Neuzeichnen bei Wechsel
+   und beim Verlassen; `RoutesViewModel.MapLegend` neu.
+5. Mutationen, Messung `RouteMapTimingTests` gegen K19b.
+6. Bild-Gate-Material: Ruhe, Hover auf Everus Harbor, Klick-Fokus plus Hover auf einen gedimmten Knoten.
+7. Doku: D128-Addendum K19c.1, CLAUDE.md, Wiki `Plan-tab.md` (Branch `v0.10.0`, lokal).
+
+Präzisierungen in der Planphase, ratifiziert durch Freigabe:
+- P1 „dünn“ = 1 px für jede nicht gehobene Kante (Ruhe 40 %, Fokus-Rest 25 %); gehobene in ihrer Stärkestufe. Das
+  Fokusbild ändert sich dadurch (Rest dünner).
+- P2 Hover hebt in jedem Zustand, auch über Fokus und Route; Maus weg = Fokusbild.
+- P3 Knoten, Labels und Pillen bleiben immer 100 %; nur Kanten werden blass.
+- P4 Hover auf eine Kante hebt nur diese gerichtete Kante (Zweiweg-Partner nicht); auf einen Knoten alle Kanten hin und
+  weg. „Direkte Nachbarn“ = die Endknoten, die ohnehin 100 % sind. Extras heben nichts.
+- P5 Eine Zeile Core (`RouteMap.Dims`) statt „nur RouteMapView“: sonst müsste die View die Lit-Regel aus
+  `RouteMap.Build` nachbauen (A1). Kein Layout, kein Setting.
+- P6 Planlinien (aktive Route, Entwurf, Extras, Flugfolge) bleiben wie heute über allem; „dicke Ring-Routen“ im Befund =
+  Stärke-3-Kanten der Ring-Templates.
+- P7 D128-Addendum statt neuer D-Nummer (D135/D136 bleiben für K20/K21a).
+- P8 Legendenzeile: Linienstärke nur noch beim Zeigen.
+- E1 Gesperrtes Ruhebild ist Gate-Punkt (Overlay sperren, Plan-Reiter → Map, Blick aus zwei Metern); das Ruhebild ist
+  bewusst der Default; reicht es nicht, kommt K19c.1b vor c.2.
+- E2 Legendenzeile kurz: „Line: contracts there · point at it: lights up, thicker = more aUEC · solid ●: seen in your
+  scans · dashed: game data only · click a station: from there“; Test: „point at“ drin, „· thicker:“ raus.
+
+**Stand (08.12.2026, vor dem Bild-Gate):**
+- Tests zuerst rot (Compile-Fehler an `HoverAt` und `RouteMap.Dims`), danach grün. Mutationen: Knoten hebt nur
+  ausgehende Kanten → 2 rot; `RestOpacity` 1 → 4 rot; Fokus-Rest in Stärkestufe → 3 rot; Hover ohne Neuzeichnen → 5 rot.
+- Fund beim Gate-Material: Die Datei nach den Mutationen per `Copy-Item` zurückgelegt behielt den alten Zeitstempel, der
+  inkrementelle Build hielt die Mutante M4 für aktuell; die Hover-Bilder zeigten das Ruhebild. Datei neu gestempelt,
+  `--no-incremental`, Bilder und Messung wiederholt. Lehre: nach einer Mutation die Datei neu stempeln (oder `git
+  stash`), nie per Kopie mit altem Zeitstempel zurücklegen.
+- Rad-Raste (`RouteMapTimingTests`, Release, Median aus 3): ab Fit Stanton 1,15 ms, Pyro 2,13 ms; um 24× Stanton
+  1,21 ms, Pyro 2,25 ms (K19b: 1,21 / 2,12 / 1,23 / 2,24).
+- Gate-Material (`CARGOPLAN_MAP_PNG`, Pin, Senior, 1100 × 700): vorher (`main`) `map-Stanton.png`, `-focus.png`; nachher
+  `map-Stanton.png` (Ruhe), `-hover-start.png` (Zeiger auf Everus Harbor), `-focus.png`, `-focus-hover.png` (Fokus
+  Everus Harbor, Zeiger auf Seraphim Station, alle Kanten dort gedimmt). Pyro hat unter dem Fokus Ruin Station keinen
+  ganz gedimmten Knoten, dort kein Fokus-Hover-Bild.
+- Doku: D128-Addendum K19c.1, CLAUDE.md (Zeile Karte), Wiki `Plan-tab.md` (Branch `v0.10.0`, lokal), SHOTLIST P4.
+- Offen: Bild-Gate Martin inkl. E1 (gesperrt, Plan-Reiter → Map, aus zwei Metern).
 
 ---
 

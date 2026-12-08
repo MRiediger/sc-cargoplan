@@ -33,6 +33,9 @@ public sealed class RoutesMapViewModelTests
         model.Map.Should().NotBeNull();
         model.WithoutPlaceText.Should().Be("1 template not shown: the game data name no pickup or destination for it.", "the map draws the matrix, its lines hold");
         model.MapLegend.Should().Contain("dashed: game data only");
+
+        // K19c.1 (E2): at rest every line is thin, its strength shows where the pointer lights it.
+        model.MapLegend.Should().Contain("point at it: lights up, thicker = more aUEC").And.NotContain("· thicker:");
     }
 
     [Fact]

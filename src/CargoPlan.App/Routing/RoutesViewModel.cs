@@ -282,9 +282,12 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
     /// <summary>The map: with hauling data, in the map view.</summary>
     public bool ShowsMap => HasData && IsMap;
 
-    /// <summary>The map's help line; "violet: your plan" while it draws an active route (gate finding 7a/7b, D128 addendum).</summary>
+    /// <summary>
+    /// The map's help line; "violet: your plan" while it draws an active route (gate finding 7a/7b, D128 addendum). At rest
+    /// every line is thin, its strength shows where the pointer lights it (K19c.1).
+    /// </summary>
     public string MapLegend =>
-        "Line: contracts there · thicker: more aUEC · solid ●: seen in your scans · dashed: game data only · click a station: from there"
+        "Line: contracts there · point at it: lights up, thicker = more aUEC · solid ●: seen in your scans · dashed: game data only · click a station: from there"
         + (Map?.Graph.Active.Legs.Count > 0 ? " · violet: your plan" : "");
 
     /// <summary>What the map draws; null outside the map view or without a system.</summary>

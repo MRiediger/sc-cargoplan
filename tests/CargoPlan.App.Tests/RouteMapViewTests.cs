@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CargoPlan.App.Routing;
@@ -54,11 +55,29 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
         Rect[] boxes = [.. view.Labels.Values.Where(b => b.Visibility == Visibility.Visible).Select(Box)];
         boxes.SelectMany((a, i) => boxes.Skip(i + 1).Where(b => a.IntersectsWith(b) && Rect.Intersect(a, b) is { Width: > 0, Height: > 0 })).Should().BeEmpty();
         Picture(view, $"map-{system}.png");
+        var pictures = Environment.GetEnvironmentVariable("CARGOPLAN_MAP_PNG") is { Length: > 0 };
+        var start = system == StarSystem.Stanton ? Everus : "Ruin Station";
+        if (pictures)
+        {
+            // K19c.1 gate: the pointer on the start at rest.
+            view.HoverAt(Screen(view, start));
+            Picture(view, $"map-{system}-hover-start.png");
+            view.HoverAt(new Point(5, 5));
+        }
 
-        model.FocusCommand.Execute(system == StarSystem.Stanton ? Everus : "Ruin Station");
+        model.FocusCommand.Execute(start);
         view.Scene = model.Map;
         view.UpdateLayout();
         Picture(view, $"map-{system}-focus.png");
+        var graph = model.Map!.Graph;
+        if (pictures && graph.Nodes.FirstOrDefault(n => n.Key != start && graph.Edges.Where(e => e.From == n.Key || e.To == n.Key).All(e => !graph.IsLit(e)))?.Key is { } dimmed)
+        {
+            // K19c.1 gate: with the focus, the pointer on a node all of whose edges are dimmed (Pyro's focus touches every node).
+            output.WriteLine($"{system}: focus {start}, pointer on {dimmed}");
+            view.HoverAt(Screen(view, dimmed));
+            Picture(view, $"map-{system}-focus-hover.png");
+            view.HoverAt(new Point(5, 5));
+        }
 
         if (system == StarSystem.Stanton && Environment.GetEnvironmentVariable("CARGOPLAN_MAP_PNG") is { Length: > 0 })
         {
@@ -94,7 +113,8 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
         all.Where(l => l.Halo).Select(l => (l.From, l.To)).Should().Equal([(Everus, L5), (L5, Everus)], "the order's halo");
         lines.Single(l => l.From == Everus && l.To == L1).Should().BeEquivalentTo(new { Dashed = false, Dimmed = false }, "seen in a scan: solid");
         lines.Single(l => l.From == Everus && l.To == L5 && !l.Route).Should().BeEquivalentTo(new { Dashed = true, Dimmed = false }, "the pools only: dashed");
-        lines.Single(l => l.From == Baijini).Dimmed.Should().BeTrue("the focus is Everus");
+        lines.Single(l => l.From == Baijini).Should().BeEquivalentTo(new { Opacity = 0.25, Thickness = 1.0 }, "the focus is Everus: the rest at a quarter, thin (K19c.1)");
+        lines.Single(l => l.From == Everus && l.To == L1).Thickness.Should().Be(2, "lit in its strength: 100,000 aUEC");
         lines.Where(l => l.Route && !l.Dashed).Select(l => (l.From, l.To, l.Thickness)).Should().Equal([(Everus, L5, 3.0)], "the contract, solid");
         lines.Where(l => l.Route && l.Dashed).Select(l => (l.From, l.To, l.Thickness)).Should().Equal([(Everus, L5, 2.0), (L5, Everus, 2.0)], "the order, dotted");
         view.Badges.Should().ContainSingle().Which.Key.Should().Be(L5);
@@ -109,9 +129,96 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
         model.ShowRoute(Ring([L1], Out(1, L1)));
         var view = Shown(model.Map!);
 
-        Lines(view).Where(l => !l.Route && !l.Halo).Select(l => (l.From, l.To, l.Dimmed)).Should().BeEquivalentTo(
-            [(Everus, L1, false), (Everus, Baijini, true), (Baijini, L1, true)]);
+        Lines(view).Where(l => !l.Route && !l.Halo).Select(l => (l.From, l.To, l.Opacity, l.Thickness)).Should().BeEquivalentTo(
+            [(Everus, L1, 1.0, 2.0), (Everus, Baijini, 0.25, 1.0), (Baijini, L1, 0.25, 1.0)]);
         model.MapLegend.Should().EndWith(" · violet: your plan");
+    });
+
+    [Fact]
+    public void At_rest_every_edge_is_thin_and_faint_and_no_node_or_label_fades() => Sta.Run(() =>
+    {
+        // K19c.1: no focus, no route, no pointer: every edge at 40 % and 1 px, whatever its aUEC; nodes and labels full.
+        var view = Shown(Model([T([Everus], [L1]), T([Everus], [Baijini]), T([Baijini], [L1])]).Map!);
+        view.Project(2, default);
+
+        Lines(view).Select(l => (l.From, l.To, l.Opacity, l.Thickness)).Should().BeEquivalentTo(
+            [(Everus, L1, 0.4, 1.0), (Everus, Baijini, 0.4, 1.0), (Baijini, L1, 0.4, 1.0)]);
+        HeadGeometries(view).Should().HaveCount(3, "the heads in the same faint groups");
+        view.Labels.Values.Should().OnlyContain(l => l.Opacity == 1);
+    });
+
+    [Fact]
+    public void Pointing_at_a_node_lights_its_edges_both_ways_in_their_strength_over_the_rest() => Sta.Run(() =>
+    {
+        var view = Shown(Model([T([Everus], [L1]), T([L1], [Everus]), T([Baijini], [L1]), T([Everus], [Baijini])]).Map!);
+
+        view.HoverAt(Screen(view, L1));
+
+        var lines = Lines(view);
+        lines.Select(l => (l.From, l.To, l.Opacity, l.Thickness)).Should().BeEquivalentTo(
+            [(Everus, L1, 1.0, 2.0), (L1, Everus, 1.0, 2.0), (Baijini, L1, 1.0, 2.0), (Everus, Baijini, 0.4, 1.0)], "to and from HUR-L1");
+        lines.FindIndex(l => l.Opacity == 1).Should().BeGreaterThan(lines.FindLastIndex(l => l.Opacity < 1), "the lit over the faint");
+        view.Labels.Values.Should().OnlyContain(l => l.Opacity == 1, "no node fades");
+    });
+
+    [Fact]
+    public void Pointing_at_an_edge_lights_that_edge_only_not_its_way_back() => Sta.Run(() =>
+    {
+        var view = Shown(Model([T([Everus], [L1]), T([L1], [Everus]), T([Everus], [Baijini])]).Map!);
+        view.Project(3, default);
+        var there = Lines(view).Single(l => l.From == Everus && l.To == L1);
+
+        view.HoverAt(there.Mid);
+
+        Lines(view).Select(l => (l.From, l.To, l.Opacity)).Should().BeEquivalentTo(
+            [(Everus, L1, 1.0), (L1, Everus, 0.4), (Everus, Baijini, 0.4)]);
+    });
+
+    [Fact]
+    public void Free_room_and_leaving_the_map_go_back_to_rest() => Sta.Run(() =>
+    {
+        var view = Shown(Model([T([Everus], [L1]), T([Everus], [Baijini])]).Map!);
+
+        view.HoverAt(Screen(view, Everus));
+        Lines(view).Should().OnlyContain(l => l.Opacity == 1);
+        view.HoverAt(new Point(5, 5));
+        Lines(view).Should().OnlyContain(l => l.Opacity == 0.4, "free room");
+
+        view.HoverAt(Screen(view, Everus));
+        view.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = Mouse.MouseLeaveEvent });
+        Lines(view).Should().OnlyContain(l => l.Opacity == 0.4, "the pointer left the map");
+    });
+
+    [Fact]
+    public void With_a_focus_pointing_lights_a_dimmed_node_and_away_brings_the_focus_back() => Sta.Run(() =>
+    {
+        // K19c.1 (P2): the pointer lights in every state, over a focus and a route too; away, the focus's picture again.
+        var model = Model([T([Everus], [L1]), T([Baijini], [L1]), T([L5], [Baijini])]);
+        model.FocusCommand.Execute(Everus);
+        var view = Shown(model.Map!);
+        (string?, string?, double, double)[] focus = [(Everus, L1, 1.0, 2.0), (Baijini, L1, 0.25, 1.0), (L5, Baijini, 0.25, 1.0)];
+        Lines(view).Select(l => (l.From, l.To, l.Opacity, l.Thickness)).Should().BeEquivalentTo(focus);
+
+        view.HoverAt(Screen(view, Baijini));
+        Lines(view).Select(l => (l.From, l.To, l.Opacity, l.Thickness)).Should().BeEquivalentTo(
+            [(Everus, L1, 1.0, 2.0), (Baijini, L1, 1.0, 2.0), (L5, Baijini, 1.0, 2.0)]);
+
+        view.HoverAt(new Point(5, 5));
+        Lines(view).Select(l => (l.From, l.To, l.Opacity, l.Thickness)).Should().BeEquivalentTo(focus);
+    });
+
+    [Fact]
+    public void The_pointer_redraws_once_when_what_it_lights_changes() => Sta.Run(() =>
+    {
+        var view = Shown(Model([T([Everus], [L1]), T([Everus], [Baijini])]).Map!);
+        var (at, redraws) = (Screen(view, Everus), view.Redraws);
+
+        view.HoverAt(at);
+        view.HoverAt(new Point(at.X + 1, at.Y));
+        view.Redraws.Should().Be(redraws + 1, "within one node nothing changes");
+        view.HoverAt(new Point(5, 5));
+        view.HoverAt(new Point(6, 5));
+        view.Redraws.Should().Be(redraws + 2);
     });
 
     [Fact]
@@ -445,6 +552,13 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
         return view;
     }
 
+    // A node where the view draws it.
+    private static Point Screen(RouteMapView view, string key)
+    {
+        var at = view.Layout!.Project(view.Layout.Points[key], view.Zoom, view.Pan);
+        return new Point(at.X, at.Y);
+    }
+
     // One node in the middle of the view at zoom: at = c + zoom (p − c) + pan.
     private static void CentreOn(RouteMapView view, string key, double zoom)
     {
@@ -500,10 +614,13 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
 
     /// <param name="Period">The pen's dash pattern in pixels (its lengths are in the thickness); 0 for a solid line.</param>
     /// <param name="Control">The arc's control point (K19b): a quadratic Bézier from A to B.</param>
+    /// <param name="Opacity">The product of the opacities it is drawn under (K19c.1: 1, 0.4 at rest, 0.25 dimmed).</param>
     private sealed record Line(
-        string? From, string? To, bool Dashed, bool Dimmed, bool Route, Brush Brush, double Thickness, Point A = default, Point B = default, bool Halo = false, double Period = 0,
-        Point Control = default)
+        string? From, string? To, bool Dashed, bool Route, Brush Brush, double Thickness, Point A = default, Point B = default, bool Halo = false, double Period = 0,
+        Point Control = default, double Opacity = 1)
     {
+        public bool Dimmed => Opacity < 1;
+
         public MapArc Arc => new(new(A.X, A.Y), new(Control.X, Control.Y), new(B.X, B.Y));
 
         /// <summary>The arc's middle, its vertex: where its arrow and its observed mark sit.</summary>
@@ -540,14 +657,14 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
         var points = view.Layout!.Points.ToDictionary(p => p.Key, p => view.Layout.Project(p.Value, view.Zoom, view.Pan));
         string? Near(Point p) => points.MinBy(kv => (Math.Pow(kv.Value.X - p.X, 2) + Math.Pow(kv.Value.Y - p.Y, 2))).Key;
         List<Line> lines = [];
-        void Walk(Drawing d, bool dimmed)
+        void Walk(Drawing d, double opacity)
         {
             switch (d)
             {
                 case DrawingGroup g:
                     foreach (var child in g.Children)
                     {
-                        Walk(child, dimmed || g.Opacity < 1);
+                        Walk(child, opacity * g.Opacity);
                     }
 
                     break;
@@ -560,12 +677,12 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
                     var dashed = pen.DashStyle is { } style && style != DashStyles.Solid && style.Dashes.Count > 0;
                     var period = dashed ? pen.DashStyle!.Dashes.Sum() * pen.Thickness : 0;
                     lines.Add(new Line(
-                        Near(figure.StartPoint), Near(curve.Point2), dashed, dimmed, route, pen.Brush, pen.Thickness, figure.StartPoint, curve.Point2, halo, period, curve.Point1));
+                        Near(figure.StartPoint), Near(curve.Point2), dashed, route, pen.Brush, pen.Thickness, figure.StartPoint, curve.Point2, halo, period, curve.Point1, opacity));
                     break;
             }
         }
 
-        Walk(drawing, false);
+        Walk(drawing, 1);
         return lines;
     }
 
