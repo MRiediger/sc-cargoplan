@@ -101,17 +101,77 @@ Regeln aus Fehlern, die durchgerutscht sind. Gelten für jeden Task.
 
 ---
 
-## Als Nächstes (aus Release v0.9.2, 05.12.2026)
+## Backlog V – v0.10.0 (08.12.2026)
 
-Reihenfolge: Punkt 1 vor allem anderen (E6, Martin); 2 hängt an 1 (Termin); 3 und 4 Vorschlag CC, offen für Martins Wort.
+Reihenfolge (Startprompt Martin, 07.12.2026): Shipdata-Session `ships-2026.12.1` (im Repo
+[`sc-cargoplan-shipdata`](https://github.com/MRiediger/sc-cargoplan-shipdata), nicht Teil dieses Blocks) → **B21**
+Loader-Duplikat (bis 17.12.2026) → **T13.9** Hauling-Daten nach dem ersten Frame, danach Dependabot-PR #37 → **K19**
+Karte: Panel-Farben und Zoom (F18, F19) → **K20** Pendel-Loops (F20, D135) → **K21a** Planetary im Planer (F21, D136) →
+**K21b** Planetary auf der Karte → **Release v0.10.0**. Ein Task pro Session, A7-Stopp ab drei Dateien, Merge `--no-ff`
+erst nach Abnahme. **Version 0.10.0 (Minor, Martin 07.12.2026) ohne Schema-Bump:** routes.json und settings.json bleiben
+Schema 3, alles Neue additiv (D105-Muster); Minor wegen der zwei Planer-Klassen und des neuen `kind`-Worts `shuttle`, das
+v0.9.2 nicht liest. Nächste freie D-Nummer: **D135** (K20), D136 (K21a). Die Abschluss-Session archiviert nach
+`docs/tasks-archive/backlog-v.md` (K11).
 
-1. **Shipdata-Session `ships-2026.12.1`** in [`sc-cargoplan-shipdata`](https://github.com/MRiediger/sc-cargoplan-shipdata)
-   (deren `TASKS.md`): Hyun-Duplikat. Kriterium aus Halt 1 v0.9.1 (H2): zuerst prüfen, ob der Motherlode-Export neben dem
-   Slug eine stabile Id führt (dann ist sie der Schlüssel); sonst `modelKey` plus normalisierter Name; eine erkannte
-   Umbenennung meldet und stoppt die Pipeline, statt still zu löschen. Danach die Wiki-Zeile „GAMA Hyun“ entfernen (H3).
-2. **Loader-Duplikat** (Backlog-Zeile „Doppelte Schiffsdatei im Loader“) bis **17.12.2026**.
-3. **T13.8** Hauling-Daten und `routes.json` nach dem ersten Frame laden (Backlog, Auslöser eingetreten).
-4. Dependabot-PR #37 (coverlet, nur Testprojekte).
+Stand 08.12.2026: `ships-2026.12.1` ist nicht veröffentlicht (Latest `ships-2026.12`), B21 wartet; der Block beginnt mit
+T13.9 (Startprompt: „sonst mit T13.8 beginnen und B21 nachziehen“).
+
+### [ ] T13.9 Hauling-Daten nach dem ersten Frame laden (08.12.2026)
+
+**Warum:** v0.8.0 zeichnet den ersten Frame im Median 79 ms später als v0.7.0 (785 zu 706 ms, Hauling allein 39 ms),
+v0.9.1 kalt 1 432 ms (Auslöser der Backlog-Zeile, Release v0.9.2 Halt 3). Vor dem Fenster laufen heute synchron Hauling
+(38–48 ms), routes.json lesen (17–20 ms) und das Matching (9–10 ms), und der Loops-Startlauf (≈ 260 ms auf dem Pool)
+startet beim Aufbau des Overlays; in Martins Log vom 07.12. endet er in allen drei Starts 9–25 ms vor dem ersten Frame.
+
+**Akzeptanz:**
+- Erster Frame im Median im Bereich von v0.7.0 (706 ms) bei leerem Datenordner, über dem Spiel, abwechselnd gegen
+  v0.7.0 und v0.9.2; Martins Datenordner als zweite Zeile. Tabelle vorher/nachher unten.
+- Cargo-Reiter im ersten Frame bildgleich zu v0.9.2 (Kurznamen, Plan-Block, Stationsleiste einer laufenden Route):
+  Sichtprüfung Martin über dem Spiel.
+- Plan-Reiter zeigt bis zum Laden eine Zeile „Loading hauling data …“ (kein Spinner), danach Matrix, Recipe, Loops, Map
+  wie heute; genau ein Loops-Lauf nach dem Laden.
+- Ein Scan kurz nach dem Start füllt bzw. markiert wie heute (der Scan wartet auf die Templates).
+- `tools/measure-first-frame.ps1` im Repo; Messtabellen in diesem Abschnitt.
+
+**Plan (08.12.2026, Branch `perf/t13-9-late-load` ab `dd6c681`, Freigabe mit K1, K2, E1):**
+
+1. Basislinie vor dem Code mit `tools/measure-first-frame.ps1` (Build-Ordner, Datenordner, Starts; wartet auf
+   `Start: overlay first frame`, beendet den Prozess, Median; erster Start der Serie getrennt ausgewiesen = kalt).
+2. Tests zuerst rot: `HaulingFiles` in zwei Stufen, `RoutesViewModel`-Ladezustand mit genau einem `LoopInputsChanged`
+   nach `Load`, Plan-Block mit Positionen allein, `ScanRunner` wartet auf `ready`.
+3. Core: `HaulingFiles.LoadPositions` (sync) und `LoadTemplates` (spät); `Load` = beide Stufen.
+4. App: `RoutesViewModel` ohne Daten im Ladezustand + `Load`; `ActiveRouteViewModel` mit Positionen, `UseTemplates`;
+   `ScanRunner` mit `ready`; `App.xaml.cs` lädt Stufe 2, Matching und den ersten Loops-Lauf nach `ContentRendered`.
+5. Halt 1 (Messpunkt, K1): Stufe 1 (Positionen + routes.json), drei Starts, Median, beide Datenordner; Stopp nur bei
+   Regression gegen den heutigen synchronen Anteil derselben Lesevorgänge.
+6. Halt 2 (Gate): erster Frame, Sichtprüfung Cargo-Reiter mit laufender Route.
+7. D118-Addendum T13.9, `docs/hauling-data-format.md`, CLAUDE.md; danach Dependabot #37 bei grünen Checks auf Martins
+   Wort.
+
+Befunde vor dem Code (Auflagen a–c, Freigabe):
+- a) Der Plan-Block braucht keine Templates: `Placeholder` trägt Titel, Reward, Legs und Ziele aus routes.json;
+  `ActiveRouteViewModel` zeichnet mit `_positions` allein, Templates nur in `Route.Adopt`, `Route.Finish`, `Match`.
+- b) routes.json lesen kostet heute schon 17–20 ms synchron (56 KB, 91 Beobachtungen). Halt 1 ist deshalb ein
+  Messpunkt, kein Stopp (K1).
+- c) Leser beim Start: `HaulingFiles.Load` (Startpfad), `RoutesBook.Load` (Positionen), `ObserveAtStart` (Templates),
+  `RoutesViewModel`-ctor (Matrix), `OverlayViewModel.Routes` init → `ShowShip` → `AskForLoops` (Loops-Startlauf E1
+  T13.4), Wiederherstellung Rang/Fraktion/Hub/Sort aus settings.json (keine Hauling-Daten), `ActiveRouteViewModel`-ctor,
+  `PlaceShort` (Positionen), `routesBook.Recorded` und der Scan (`FitOf`, `See`, `Fill`: Templates); `--measure-frames`
+  bleibt bei `HaulingFiles.Load`.
+
+Präzisierungen in der Planphase, ratifiziert durch Freigabe:
+- P1 Task-ID T13.9 statt T13.8 (T13.8 = Release v0.8.0; die Backlog-Zeile nannte den Fundort). K19–K21 behalten ihre
+  Nummern.
+- P2 Cargo-Reiter exakt wie heute: `positions.json` und `routes.json` bleiben vor dem ersten Frame; Templates, Matching,
+  Matrix und Loops-Lauf danach.
+- P3 Das späte Laden startet bei `ContentRendered`, nicht parallel zum Start (keine Konkurrenz mit dem Fensteraufbau;
+  Matrix ≈ 50 ms später sichtbar).
+- P4 Randfall: `hauling-templates.json` kaputt, `positions.json` gut → Kurznamen im Cargo-Reiter bleiben, der
+  Plan-Reiter sagt „can't be used“ wie heute.
+- P5 Entscheidung als D118-Addendum T13.9, D135/D136 bleiben für K20/K21a.
+- K1 Halt 1 ohne Stopp (siehe b); einzige Stoppbedingung: Regression der Stufe 1.
+- K2 Messskript `tools/measure-first-frame.ps1` im Repo, Scratchpad nur für Publish-Ausgaben und ZIPs.
+- E1 Backlog-Zeile „routes.json-Lesen“ (unten).
 
 ---
 
@@ -138,7 +198,11 @@ Kein Plan, sondern Reaktion: wird erst zum Task, wenn der Anlass eintritt.
   liegengeblieben (Latest weiterhin `ships-2026.12`); sie ist jetzt der nächste Task vor allem anderen, der 17.12. hängt
   daran („Als Nächstes“).
 
-- Hauling-Daten und `routes.json` erst nach dem ersten Frame laden (T13.8, Halt 3): v0.8.0 zeigt den ersten Frame im
+- routes.json-Lesen beim Start (T13.9, E1): 17–20 ms für 56 KB / 91 Beobachtungen ist hoch, vermutlich die
+  Schlüsselauflösung der Beobachtungen; bleibt synchron vor dem ersten Frame (P2 T13.9), nicht in T13.9 angefasst.
+  **Auslöser:** routes.json-Lesen > 50 ms im Log (`Routes: … read N ms`) oder > 300 Beobachtungen.
+
+- → **T13.9** (Backlog V). Hauling-Daten und `routes.json` erst nach dem ersten Frame laden (T13.8, Halt 3): v0.8.0 zeigt den ersten Frame im
   Median 79 ms später als v0.7.0 (785 zu 706 ms, abwechselnd je 3 Starts aus den veröffentlichten ZIPs; Hauling allein
   39 ms), von Martin akzeptiert. Gegen: ohne Umbau wird jeder Start mit jeder Schicht ein Stück langsamer; mit Umbau
   muss der Plan-Reiter einen Ladezustand zeigen. **Auslöser:** Nutzer-Report über einen langsamen Start oder ein erster

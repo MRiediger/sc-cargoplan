@@ -1170,13 +1170,13 @@
                                     </Style>
                                 </DockPanel.Resources>
 
-                                <TextBlock DockPanel.Dock="Top" Text="{Binding StatusText, Mode=OneTime}" Style="{StaticResource BlockIfTextStyle}" />
+                                <TextBlock DockPanel.Dock="Top" Text="{Binding StatusText}" Style="{StaticResource BlockIfTextStyle}" />
 
                                 <!-- Filter (one model for matrix and map, T13.7): rank, faction and hub are kept in settings.json. The
                                      view button switches matrix, recipe (T13.3b), loops (T13.4) and map (T13.7); the hub only counts
                                      for the recipe, the sort and the times for the loops, the filters from area on for the matrix and
                                      the map, which draws the matrix's cells, so each shows with its view. -->
-                                <WrapPanel DockPanel.Dock="Top" Visibility="{Binding HasData, Converter={StaticResource BooleanToVisibilityConverter}, Mode=OneTime}">
+                                <WrapPanel DockPanel.Dock="Top" Visibility="{Binding HasData, Converter={StaticResource BooleanToVisibilityConverter}}">
                                     <Button Command="{Binding NextCommand}" CommandParameter="view" Style="{StaticResource FilterButtonStyle}">
                                         <Button.InputBindings>
                                             <MouseBinding Gesture="RightClick" Command="{Binding PreviousCommand}" CommandParameter="view" />

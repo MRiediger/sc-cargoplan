@@ -137,4 +137,29 @@ public sealed class ScanRunnerTests : IDisposable
         _overlay.Missions.Should().BeEmpty();
         _overlay.Notices.Should().NotContain(n => n.StartsWith("Scanned #1", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public async Task A_scan_waits_for_the_hauling_data_and_then_runs_as_ever()
+    {
+        // T13.9: the templates come after the first frame; a scan before them would match against none (Fit, See, Fill).
+        var ready = new TaskCompletionSource();
+        var scanned = 0;
+        var runner = new ScanRunner(
+            () =>
+            {
+                scanned++;
+                return Task.FromResult(Attempt(ScanAttemptOutcome.Read, Complete));
+            },
+            _overlay, new ScanLog(Path.Combine(_folder, "scans.log")), Ui, _ => Task.CompletedTask, ready: ready.Task);
+
+        var run = runner.RunAsync();
+
+        (scanned, run.IsCompleted, _overlay.IsScanning).Should().Be((0, false, true));
+        ready.SetResult();
+        await run;
+
+        scanned.Should().Be(1);
+        _overlay.Notices.Should().Contain(n => n.StartsWith("Scanned #1", StringComparison.Ordinal));
+        _overlay.IsScanning.Should().BeFalse();
+    }
 }

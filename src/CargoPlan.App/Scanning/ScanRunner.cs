@@ -15,6 +15,8 @@ namespace CargoPlan.App.Scanning;
 /// <param name="delay">The wait before a second read; <see cref="Task.Delay(TimeSpan)"/> in the app.</param>
 /// <param name="pictures">With <c>--keep-scans</c>: keeps each run's picture (T10.5); null = none.</param>
 /// <param name="routes">Takes every scan read as an observation into routes.json (T13.1, U3); null = none.</param>
+/// <param name="ready">Done once the hauling templates are there (T13.9, after the first frame): a scan matches against
+/// them (fit, placeholder), so it waits; null = at once. Never fails: a failed load completes it too.</param>
 internal sealed class ScanRunner(
     Func<Task<ScanAttempt>> scan,
     OverlayViewModel overlay,
@@ -22,7 +24,8 @@ internal sealed class ScanRunner(
     Func<Action, Task> ui,
     Func<TimeSpan, Task>? delay = null,
     ScanPictures? pictures = null,
-    RoutesBook? routes = null)
+    RoutesBook? routes = null,
+    Task? ready = null)
 {
     private readonly ScanIntake _intake = new(
         scan,
@@ -51,6 +54,11 @@ internal sealed class ScanRunner(
         try
         {
             await ShowRunning().ConfigureAwait(false);
+            if (ready is not null)
+            {
+                await ready.ConfigureAwait(false);
+            }
+
             await _intake.RunAsync().ConfigureAwait(false);
         }
         catch (Exception ex)

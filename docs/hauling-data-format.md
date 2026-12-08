@@ -334,3 +334,14 @@ changed.
 | Data test | No B1 key names two places of one system over the full name, the name without code, without code and "Station", and `contractNames` (`ships-2026.11.2`: none). Every place of the RawText fixtures resolves, except names the capture tore ("HUR-L1 Green Gle"). |
 | Matching | A scan is the template of its contractor, rank, size and direct (where the card tells it), Covalex also of its reward, then of its commodities, SCU bands, stop count and places; Red Wind never by reward. `ships-2026.11.2`: Covalex fixtures 5 of 7, scans.log of 19–20 Nov 44 of 46 scans (the rest: torn place names); each Red Wind fixture matches the HH and CFP twins. |
 | Boards | `Board.For`: Everus 92 (23 local), Seraphim 88 (19), Baijini 91 (22), Port Tressler 89 (20) for a Senior; Pyro `Solar` 31 per faction. |
+
+## Addendum T13.9
+
+The app reads the two files in two stages (8 Dec 2026, D118 addendum T13.9); nothing in the format changed.
+
+| Point | What the app does |
+|---|---|
+| Before the first frame | `positions.json` (`HaulingFiles.LoadPositions`): the Cargo tab names places by it (short names, the plan's block and station bar), and routes.json's observations are named by it. |
+| After the first frame | `hauling-templates.json` (`HaulingFiles.LoadTemplates`) on the thread pool, then the matching of the observations; the Plan tab shows "Loading hauling data …" until then, and a scan waits for it. |
+| Cases | As above, per file: positions that fail end both stages with their reason; templates that fail or are missing after good positions are the case "unknown format" or "missing" for the Plan tab, and the Cargo tab keeps the short names. |
+| Checks | The same loader checks; a position of a system this app doesn't know still costs the templates naming it. `HaulingFiles.Load` reads both stages at once (CLI, measuring window, tests). |
