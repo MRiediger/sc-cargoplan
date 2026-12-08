@@ -207,6 +207,23 @@ public sealed class RouteMap
         Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2) + Math.Pow(a.Z - b.Z, 2)) / 1e9;
 }
 
+/// <summary>
+/// A line of the map between two nodes (K19b): a quadratic Bézier from <see cref="A"/> through the pull of
+/// <see cref="Control"/> to <see cref="B"/>, in pixels, y down. A straight line has its control point in the middle.
+/// </summary>
+public readonly record struct MapArc(MapPoint A, MapPoint Control, MapPoint B)
+{
+    /// <summary>The point at t = ½, its vertex: half way from the chord's middle to the control point. The arrow and the observed mark sit here.</summary>
+    public MapPoint Mid => At(0.5);
+
+    /// <summary>The point at <paramref name="t"/> (0 = A, 1 = B): (1 − t)² A + 2 (1 − t) t C + t² B.</summary>
+    public MapPoint At(double t)
+    {
+        var (a, c, b) = ((1 - t) * (1 - t), 2 * (1 - t) * t, t * t);
+        return new((a * A.X) + (c * Control.X) + (b * B.X), (a * A.Y) + (c * Control.Y) + (b * B.Y));
+    }
+}
+
 /// <summary>The map's lines in pixels (T13.7): where an edge is drawn, and which a pointer hits. Pure, for drawing and hit test alike.</summary>
 public static class MapGeometry
 {
@@ -216,30 +233,69 @@ public static class MapGeometry
     /// <summary>A two-way pair's edges lie this far to the right of their way, so both show.</summary>
     public const double TwoWayOffsetPx = 3;
 
-    /// <summary>The edge from <paramref name="from"/> to <paramref name="to"/>, from rim to rim; a two-way one to the right of its way (y down).</summary>
-    public static (MapPoint A, MapPoint B) Line(MapPoint from, MapPoint to, double fromRadius, double toRadius, bool twoWay)
+    /// <summary>
+    /// An arc bends this many pixels per pixel of its length on the screen up to <see cref="BendKneePx"/> (K19b): flat, a
+    /// 100 px edge 10 px, so collinear edges of different length come apart by a tenth of the difference.
+    /// </summary>
+    public const double BendPerPx = 0.1;
+
+    /// <summary>
+    /// From this bend on an arc bends only a quarter as fast (K19b, Martin): the map at fit stays calm, and two long collinear
+    /// edges still differ at 24×, which a hard clamp would lay on top of each other again.
+    /// </summary>
+    public const double BendKneePx = 40;
+
+    /// <summary>The hit test follows an arc along this many chords.</summary>
+    public const int ArcSegments = 16;
+
+    // Two ends whose squared distances to the star differ by less than this share are as near (Inner).
+    private const double TieTolerance = 1e-9;
+
+    /// <summary>How far an edge <paramref name="lengthPx"/> long bends in its middle: k · length up to the knee, then k/4 more per pixel.</summary>
+    public static double Bend(double lengthPx)
+    {
+        var knee = BendKneePx / BendPerPx;
+        return lengthPx <= knee ? BendPerPx * lengthPx : BendKneePx + (BendPerPx / 4 * (lengthPx - knee));
+    }
+
+    /// <summary>
+    /// The edge from <paramref name="from"/> to <paramref name="to"/> as an arc from rim to rim (K19b). It bends by
+    /// <see cref="Bend"/> of the length between the nodes, to the right of the way out from the <paramref name="star"/>
+    /// (from the nearer end; as near: the smaller x, then y), so both orders of the ends give the same arc and collinear
+    /// edges of one direction bend to one side, apart by their length. A two-way one lies <see cref="TwoWayOffsetPx"/> to
+    /// the right of its own way. Nodes closer than their radii: a straight line from centre to centre.
+    /// </summary>
+    public static MapArc Arc(MapPoint from, MapPoint to, double fromRadius, double toRadius, bool twoWay, MapPoint star)
     {
         var (dx, dy) = (to.X - from.X, to.Y - from.Y);
         var length = Math.Sqrt((dx * dx) + (dy * dy));
         if (length <= fromRadius + toRadius)
         {
-            return (from, to);
+            return new(from, Middle(from, to), to);
         }
 
         var (ux, uy) = (dx / length, dy / length);
-        // The right of the way with y down: (-uy, ux).
+
+        // The right of a way with y down: (-uy, ux); the way out from the star is this one or its reverse.
+        var side = Inner(from, to, star) ? 1 : -1;
         var (ox, oy) = twoWay ? (-uy * TwoWayOffsetPx, ux * TwoWayOffsetPx) : (0, 0);
-        return (new(from.X + (ux * fromRadius) + ox, from.Y + (uy * fromRadius) + oy), new(to.X - (ux * toRadius) + ox, to.Y - (uy * toRadius) + oy));
+        var a = new MapPoint(from.X + (ux * fromRadius) + ox, from.Y + (uy * fromRadius) + oy);
+        var b = new MapPoint(to.X - (ux * toRadius) + ox, to.Y - (uy * toRadius) + oy);
+
+        // The vertex lies half way to the control point: twice the bend off the chord's middle.
+        var pull = 2 * Bend(length) * side;
+        var middle = Middle(a, b);
+        return new(a, new(middle.X - (uy * pull), middle.Y + (ux * pull)), b);
     }
 
-    /// <summary>The index of the segment nearest to <paramref name="point"/> within <paramref name="maxPx"/>; null if none.</summary>
-    public static int? Nearest(MapPoint point, IReadOnlyList<(MapPoint A, MapPoint B)> segments, double maxPx)
+    /// <summary>The index of the arc nearest to <paramref name="point"/> within <paramref name="maxPx"/>; null if none.</summary>
+    public static int? Nearest(MapPoint point, IReadOnlyList<MapArc> arcs, double maxPx)
     {
         int? best = null;
         var bestDistance = maxPx;
-        for (var i = 0; i < segments.Count; i++)
+        for (var i = 0; i < arcs.Count; i++)
         {
-            var distance = Distance(point, segments[i].A, segments[i].B);
+            var distance = Distance(point, arcs[i]);
             if (distance <= bestDistance)
             {
                 (best, bestDistance) = (i, distance);
@@ -247,6 +303,21 @@ public static class MapGeometry
         }
 
         return best;
+    }
+
+    /// <summary>From a point to an arc: to the nearest of its <see cref="ArcSegments"/> chords.</summary>
+    public static double Distance(MapPoint p, MapArc arc)
+    {
+        var nearest = double.MaxValue;
+        var before = arc.A;
+        for (var i = 1; i <= ArcSegments; i++)
+        {
+            var next = arc.At(i / (double)ArcSegments);
+            nearest = Math.Min(nearest, Distance(p, before, next));
+            before = next;
+        }
+
+        return nearest;
     }
 
     /// <summary>From a point to a segment: to its nearest point, an end beyond the ends.</summary>
@@ -258,4 +329,17 @@ public static class MapGeometry
         var (x, y) = (a.X + (t * dx), a.Y + (t * dy));
         return Math.Sqrt(Math.Pow(p.X - x, 2) + Math.Pow(p.Y - y, 2));
     }
+
+    private static MapPoint Middle(MapPoint a, MapPoint b) => new((a.X + b.X) / 2, (a.Y + b.Y) / 2);
+
+    // True when the way out from the star runs from a to b: a is nearer, or as near and first by x, then y. "As near" up
+    // to a relative TieTolerance: an L3 lies opposite its planet at the same distance, and the projection's rounding must
+    // not choose the side anew at each zoom (K19b).
+    private static bool Inner(MapPoint a, MapPoint b, MapPoint star)
+    {
+        var (da, db) = (Squared(a, star), Squared(b, star));
+        return Math.Abs(da - db) > TieTolerance * Math.Max(da, db) ? da < db : a.X != b.X ? a.X < b.X : a.Y <= b.Y;
+    }
+
+    private static double Squared(MapPoint p, MapPoint q) => ((p.X - q.X) * (p.X - q.X)) + ((p.Y - q.Y) * (p.Y - q.Y));
 }

@@ -14,10 +14,11 @@ namespace CargoPlan.App.Routing;
 /// <see cref="DrawingVisual"/> draws edges, nodes, rings and the route; <see cref="TextBlock"/>s in the legend's style carry
 /// the labels and the route's numbers. A new scene builds the labels anew; zoom and pan only project (K4): the drawing is
 /// redrawn from the cached layout and the labels move, text and lines keep their size.
-/// Wheel = zoom about the pointer (0.5× to 6×), drag on free room = pan (it takes the left button, so free room here
+/// Wheel = zoom about the pointer (0.5× to 24×), drag on free room = pan (it takes the left button, so free room here
 /// doesn't move the window), double click on free room = fit, click on a node = <see cref="FocusCommand"/>; with a
 /// click on an edge = <see cref="EdgeCommand"/> (its panel of missions, T13.7c), on free room = <see cref="FreeCommand"/>, a
-/// right click on an edge = <see cref="RemoveEdgeCommand"/> (T13.7b). A plan (gate finding 7a/7b): its contracts solid, its extras dashed, its order dotted, its stations in
+/// right click on an edge = <see cref="RemoveEdgeCommand"/> (T13.7b). Every line between two nodes is a flat arc
+/// (<see cref="MapGeometry.Arc"/>, K19b), so collinear edges come apart. A plan (gate finding 7a/7b): its contracts solid, its extras dashed, its order dotted, its stations in
 /// numbered pills; the active route in its violet (MapRouteBrush), the custom route in the line's; a tool tip
 /// for the node or edge under the pointer. Locked, the window is click-through and none of this reaches it (D11).
 /// </summary>
@@ -113,7 +114,7 @@ public sealed class RouteMapView : Canvas
     private readonly DispatcherTimer _tipDelay;
 
     // The edges and the active route's extras as drawn, for the hit test (MapGeometry.Nearest): a MapEdge or a MapExtraEdge.
-    private readonly List<(object Target, MapPoint A, MapPoint B)> _lines = [];
+    private readonly List<(object Target, MapArc Arc)> _lines = [];
 
     private MapLayout? _layout;
     private IReadOnlyList<MapNode>? _laidOut;
@@ -431,6 +432,9 @@ public sealed class RouteMapView : Canvas
 
     private MapPoint At(string key) => _layout!.Project(_layout.Points[key], Zoom, _pan);
 
+    // The star where it is drawn: the layout's centre, zoomed about itself, then panned.
+    private MapPoint Star => _layout!.Project(_layout.Centre, Zoom, _pan);
+
     // Zoom and pan: draw anew from the layout, move the labels; nothing is built.
     private void Redraw()
     {
@@ -457,8 +461,8 @@ public sealed class RouteMapView : Canvas
                     continue;
                 }
 
-                var (a, b) = MapGeometry.Line(At(edge.From), At(edge.To), MapLayout.Radius(kinds[edge.From]), MapLayout.Radius(kinds[edge.To]), edge.TwoWay);
-                _lines.Add((edge, a, b));
+                var arc = MapGeometry.Arc(At(edge.From), At(edge.To), MapLayout.Radius(kinds[edge.From]), MapLayout.Radius(kinds[edge.To]), edge.TwoWay, Star);
+                _lines.Add((edge, arc));
                 var brush = Frozen(new SolidColorBrush(Palette.ColorOf((int)edge.TopRank)));
                 var pen = Frozen(new Pen(brush, Thickness[edge.Strength - 1]) { DashStyle = edge.Observed ? DashStyles.Solid : Dashed });
                 var lit = graph.IsLit(edge);
@@ -467,11 +471,11 @@ public sealed class RouteMapView : Canvas
                     dc.PushOpacity(DimmedOpacity);
                 }
 
-                dc.DrawLine(pen, P(a), P(b));
-                Arrow(dc, a, b, brush);
+                DrawArc(dc, pen, arc);
+                Arrow(dc, arc, brush);
                 if (edge.Observed)
                 {
-                    dc.DrawEllipse(brush, null, new Point((a.X + b.X) / 2, (a.Y + b.Y) / 2), ObservedMarkRadius, ObservedMarkRadius);
+                    dc.DrawEllipse(brush, null, P(arc.Mid), ObservedMarkRadius, ObservedMarkRadius);
                 }
 
                 if (!lit)
@@ -481,42 +485,43 @@ public sealed class RouteMapView : Canvas
             }
 
             // The plans (gate finding 7a/7b): the draft (T13.7b) in the line's colour under the active route in its own; the
-            // contracts solid on their edge's line, the extras dashed, then the order dotted over all of them.
+            // contracts solid on their edge's line, the extras dashed, then the order dotted over all of them. Each on its
+            // edge's arc (K19b), the order between a two-way pair's, so its dots stay on the contract.
             bool Drawn((string From, string To) l) => layout.Points.ContainsKey(l.From) && layout.Points.ContainsKey(l.To);
-            (MapPoint A, MapPoint B) Segment((string From, string To) l, bool onEdge) =>
-                MapGeometry.Line(At(l.From), At(l.To), MapLayout.Radius(kinds[l.From]), MapLayout.Radius(kinds[l.To]), onEdge && graph.Edge(l.From, l.To) is { TwoWay: true });
+            MapArc Segment((string From, string To) l, bool onEdge) =>
+                MapGeometry.Arc(At(l.From), At(l.To), MapLayout.Radius(kinds[l.From]), MapLayout.Radius(kinds[l.To]), onEdge && graph.Edge(l.From, l.To) is { TwoWay: true }, Star);
 
             foreach (var (lines, brush) in new[] { (graph.Draft, line), (graph.Active, route) })
             {
                 var pen = Frozen(new Pen(brush, RouteThickness));
-                foreach (var (a, b) in lines.Edges.Where(Drawn).Select(l => Segment(l, onEdge: true)))
+                foreach (var arc in lines.Edges.Where(Drawn).Select(l => Segment(l, onEdge: true)))
                 {
-                    dc.DrawLine(pen, P(a), P(b));
-                    Arrow(dc, a, b, brush);
+                    DrawArc(dc, pen, arc);
+                    Arrow(dc, arc, brush);
                 }
             }
 
             var extraPen = Frozen(new Pen(route, ExtraThickness) { DashStyle = ExtraDashes });
             foreach (var extra in graph.Extras.Where(x => Drawn((x.From, x.To))))
             {
-                var (a, b) = Segment((extra.From, extra.To), onEdge: true);
+                var arc = Segment((extra.From, extra.To), onEdge: true);
                 if (graph.Edge(extra.From, extra.To) is null)
                 {
                     // On an edge of the filter its tool tip names the extra; else the extra takes the pointer itself.
-                    _lines.Add((extra, a, b));
+                    _lines.Add((extra, arc));
                 }
 
-                dc.DrawLine(extraPen, P(a), P(b));
-                Arrow(dc, a, b, route);
+                DrawArc(dc, extraPen, arc);
+                Arrow(dc, arc, route);
             }
 
             foreach (var (lines, brush) in new[] { (graph.Draft, line), (graph.Active, route) })
             {
                 var (haloPen, dotPen) = (Dotted(halo, DotThickness + (2 * HaloPx)), Dotted(brush, DotThickness));
-                foreach (var (a, b) in lines.Legs.Where(Drawn).Select(l => Segment(l, onEdge: false)))
+                foreach (var arc in lines.Legs.Where(Drawn).Select(l => Segment(l, onEdge: false)))
                 {
-                    dc.DrawLine(haloPen, P(a), P(b));
-                    dc.DrawLine(dotPen, P(a), P(b));
+                    DrawArc(dc, haloPen, arc);
+                    DrawArc(dc, dotPen, arc);
                 }
             }
 
@@ -575,11 +580,27 @@ public sealed class RouteMapView : Canvas
         EndLineCap = PenLineCap.Round,
     });
 
-    // The arrow's head in the middle of a → b, pointing to b; from ArrowsFromZoom on (gate finding 7b, Martin: below it,
-    // too much). The way back is the line beside (two-way offset), the route's order its numbers. It covers an observed
-    // edge's mark at the middle; the solid line still says observed.
-    private void Arrow(DrawingContext dc, MapPoint a, MapPoint b, Brush brush)
+    // One line between two nodes as its arc (K19b): a stroked quadratic Bézier, frozen. A straight one is an arc too.
+    // Source: https://learn.microsoft.com/dotnet/api/system.windows.media.streamgeometrycontext.quadraticbezierto
+    private static void DrawArc(DrawingContext dc, Pen pen, MapArc arc)
     {
+        var geometry = new StreamGeometry();
+        using (var g = geometry.Open())
+        {
+            g.BeginFigure(P(arc.A), false, false);
+            g.QuadraticBezierTo(P(arc.Control), P(arc.B), true, false);
+        }
+
+        geometry.Freeze();
+        dc.DrawGeometry(null, pen, geometry);
+    }
+
+    // The arrow's head in the middle of the arc, pointing to its end; from ArrowsFromZoom on (gate finding 7b, Martin:
+    // below it, too much). The way back is the line beside (two-way offset), the route's order its numbers. It covers an
+    // observed edge's mark at the middle; the solid line still says observed.
+    private void Arrow(DrawingContext dc, MapArc arc, Brush brush)
+    {
+        var (a, b) = (arc.A, arc.B);
         var (dx, dy) = (b.X - a.X, b.Y - a.Y);
         var length = Math.Sqrt((dx * dx) + (dy * dy));
         if (Zoom < ArrowsFromZoom || length < ArrowLength)
@@ -587,9 +608,10 @@ public sealed class RouteMapView : Canvas
             return;
         }
 
-        // In the middle of the line (gate finding 7b, Martin): the tip half a head ahead of it, the base half behind.
+        // In the middle of the arc (gate finding 7b, Martin): the tip half a head ahead of its vertex, the base half
+        // behind. A quadratic Bézier's tangent at t = ½ runs along its chord (B'(½) = B − A), so the head points as before.
         var (ux, uy) = (dx / length, dy / length);
-        var (mx, my) = ((a.X + b.X) / 2, (a.Y + b.Y) / 2);
+        var (mx, my) = (arc.Mid.X, arc.Mid.Y);
         var tip = new Point(mx + (ux * ArrowLength / 2), my + (uy * ArrowLength / 2));
         var (bx, by) = (mx - (ux * ArrowLength / 2), my - (uy * ArrowLength / 2));
         var head = new StreamGeometry();
@@ -626,7 +648,7 @@ public sealed class RouteMapView : Canvas
             }
         }
 
-        return MapGeometry.Nearest(p, [.. _lines.Select(l => (l.A, l.B))], MapGeometry.HitPx) is { } index ? _lines[index].Target : null;
+        return MapGeometry.Nearest(p, [.. _lines.Select(l => l.Arc)], MapGeometry.HitPx) is { } index ? _lines[index].Target : null;
     }
 
     private void Hover(Point at)

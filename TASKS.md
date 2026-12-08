@@ -106,8 +106,9 @@ Regeln aus Fehlern, die durchgerutscht sind. Gelten für jeden Task.
 Reihenfolge (Startprompt Martin, 07.12.2026): Shipdata-Session `ships-2026.12.1` (im Repo
 [`sc-cargoplan-shipdata`](https://github.com/MRiediger/sc-cargoplan-shipdata), nicht Teil dieses Blocks) → **B21**
 Loader-Duplikat (bis 17.12.2026) → **T13.9** Hauling-Daten nach dem ersten Frame, danach Dependabot-PR #37 → **K19**
-Karte: Panel-Farben und Zoom (F18, F19) → **K20** Pendel-Loops (F20, D135) → **K21a** Planetary im Planer (F21, D136) →
-**K19b** Bogenkanten (F19, vor K21b, Martin 08.12.2026) → **K21b** Planetary auf der Karte → **Release v0.10.0**. Ein Task pro Session, A7-Stopp ab drei Dateien, Merge `--no-ff`
+Karte: Panel-Farben und Zoom (F18, F19) → **K19b** Bogenkanten (F19, vor K21b, Martin 08.12.2026; vorgezogen, Startprompt
+08.12.2026) → **K20** Pendel-Loops (F20, D135) → **K21a** Planetary im Planer (F21, D136) → **K21b** Planetary auf der
+Karte → **Release v0.10.0**. Ein Task pro Session, A7-Stopp ab drei Dateien, Merge `--no-ff`
 erst nach Abnahme. **Version 0.10.0 (Minor, Martin 07.12.2026) ohne Schema-Bump:** routes.json und settings.json bleiben
 Schema 3, alles Neue additiv (D105-Muster); Minor wegen der zwei Planer-Klassen und des neuen `kind`-Worts `shuttle`, das
 v0.9.2 nicht liest. Nächste freie D-Nummer: **D135** (K20), D136 (K21a). Die Abschluss-Session archiviert nach
@@ -286,7 +287,7 @@ Präzisierungen in der Planphase, ratifiziert durch Freigabe:
   starts with defaults (your file is kept as settings.json.bak), and refuses a look file exported with them; reset the
   "Plan tab" colours before going back.*
 
-### [ ] K19b Karte: Bogenkanten (F19) (08.12.2026)
+### [x] K19b Karte: Bogenkanten (F19) (08.12.2026)
 
 **Warum:** K19 hat gemessen, dass kollineare Kanten zoomunabhängig übereinanderliegen: MIC-L1/L2/L3 liegen auf der
 Geraden Stern–microTech, Port Tressler dicht daran; die vier Achsenkanten um Port Tressler sind mit ±2 px Zieltoleranz
@@ -316,6 +317,81 @@ anklickbar; Stanton gesamt bei Fit nicht unruhiger als heute. Fallback bei Ableh
 Backlog mit Auslöser.
 
 Branch `feat/k19b-arc-edges` ab `main` nach dem K19-Merge; Plan zur Freigabe (A7).
+
+**Plan (08.12.2026, Branch `feat/k19b-arc-edges` ab `1674b44`, Freigabe mit E1, E2):**
+
+0. Vorher-Bilder auf `main` (`CARGOPLAN_MAP_PNG`), fürs Gate „nicht unruhiger als heute“.
+1. Tests zuerst rot: Core `Bend` (0, 40, 80, 400, 800 px), Martins 24×-Fall, Seite unabhängig von der Reihenfolge,
+   Zweiweg ±3 px, Ränder, `Nearest` über Bögen; App Achsen-Test (K19-Maß), Helfer auf Bögen, Scheitel statt Sehnenmitte.
+2. Core `MapGeometry`: `MapArc`, `Bend`, `Arc` (ersetzt `Line`), `Nearest`/`Distance` über Bögen.
+3. App `RouteMapView`: jede Linie zwischen zwei Knoten als Bogen, Pfeil und Beobachtungspunkt am Scheitel, Treffertest am Bogen.
+4. Messung `RouteMapTimingTests` gegen K19.
+5. Doku: D128-Addendum K19b, CLAUDE.md, Wiki `Plan-tab.md` (Branch `v0.10.0`, lokal), TASKS.md.
+6. Bild-Gate (Martin).
+
+Präzisierungen in der Planphase, ratifiziert durch Freigabe:
+- P1 Knick statt harter Klemme: h = k · Länge bis zum Knick, darüber Knick + (k/4) · (Länge − Knick/k); zwei benannte
+  Konstanten `BendPerPx` k = 0,1 und `BendKneePx` = 40 px, k/4 abgeleitet. Test: zwei kollineare Kanten mit gleicher Mitte
+  und Längenverhältnis 2 trennen sich bei 24× um ≥ 8 px in der Mitte (der Fall, den die harte Klemme reißt).
+- P2 Unten stetig: keine Klemme auf 8 px, k · Länge erreicht 8 px ab 80 px; kein Sprung beim Zoomen.
+- P3 Alle Linien zwischen zwei Knoten folgen dem Bogen ihrer Kante: Verträge von Route und Entwurf, Extras, Flugfolge
+  (ohne Zweiweg-Versatz), damit die Punkte der Folge auf dem Vertrag bleiben (Bedingung 1 aus 7a/7b).
+- P4 „Sternnäher“ in der Lage, wie gezeichnet; Gleichstand: kleineres x, dann y. Gleich gerichtete kollineare Kanten
+  bekommen absichtlich dieselbe Seite (Trennung über die Länge, nicht über Alternieren).
+- P5 Achsenkanten = alle gerichteten Kanten der K19-Zeile unter Senior/Stanton (10 statt „vier“).
+- P6 `MapGeometry.Line` und Segment-`Nearest` ersetzt, nicht daneben gebaut (A1).
+- P7 K19b vor K20/K21a (Startprompt), Reihenfolge-Zeile oben.
+- P8 Wiki: auch „0.5× to 6×“ → „0.5× to 24×“ (Rest aus K19).
+- E1 Achsen-Test hart bei 6× und 24×, bei 1× nur ausgegeben; bei Fit sind die L-Punkte zum Auswählen zu dicht, zoomen.
+- E2 „≤ 40 px bei Fit“ ist Gate-Richtschnur; Halt nur bei einer längsten Kante über ~800 px; k nicht verkleinern.
+- E3 (Rückfrage nach der Messung, Martin): Tressler → MIC-L1 ist bei 6× und 7× nicht einzeln treffbar (das MIC-L3-Paar
+  liegt 4–6 px daneben), hart erst ab 8×; alle übrigen Achsenkanten hart bei 6×, alle bei 24×.
+- E4 Gleichstand mit relativer Toleranz 1e-9: MIC-L3 liegt exakt gespiegelt zu Port Tressler, ohne Toleranz entschiede
+  das Rundungsrauschen der Projektion die Seite je Zoom neu (Test `Ends_as_far_from_the_star_up_to_rounding_keep_one_side`).
+- E5 Die px-Tabelle des Achsen-Tests nur mit `CARGOPLAN_MAP_PNG` (Handlauf, ≈ 10 s); im Standardlauf bricht er je Kante am
+  ersten eigenen Punkt ab (1 s).
+
+**Abnahme (08.12.2026, Martin): Bild-Gate bestanden, F19 geschlossen.**
+
+| Kriterium | Ergebnis |
+|---|---|
+| Port Tressler bei 6× und 24×: Achsenkanten unterscheidbar und einzeln anklickbar | **bestanden:** 24× alle 10 (219–764 px), 6× 9 von 10 (40–477 px), Tressler → MIC-L1 ab 8× (E3); Test `The_axis_edges_about_Port_Tressler_are_hit_one_by_one_at_6x_and_24x`; Bild-Gate Martin |
+| Port Tressler bei 1× | **erfüllt nach E1:** nur ausgegeben, nicht schlechter als K19 (dort 0 px); MIC-L1 → MIC-L3 328 px, Tressler → MIC-L3 148 px |
+| Stanton gesamt bei Fit nicht unruhiger als heute | **bestanden:** Bild-Gate Martin, vorher/nachher; längste Kante 584 px, Wölbung 44,8 px (E2) |
+| Bogen degeneriert bei kurzen Kanten zur Geraden, Wölbung ≥ 8 px erst ab Mindestlänge | **erfüllt:** `A_very_short_edge_is_a_straight_line`, `The_bend_grows_…` (0 / 4 / 8 / 40 / 50 px), `The_bend_grows_strictly_with_the_length` |
+| Zwei kollineare Kanten gleicher Mitte, Längenverhältnis 2, ≥ 8 px in der Mitte bei 24× | **erfüllt:** `Two_collinear_edges_…(zoom: 1 / 24)`; Mutation harte Klemme → rot |
+| Seite unabhängig von der Reihenfolge der Endpunkte | **erfüllt:** `The_side_is_right_of_the_way_out_from_the_star_…`, `Ends_as_far_from_the_star_up_to_rounding_keep_one_side`; Mutation eigene Richtung → 2 rot |
+| Pfeile, Route, Fokus-Dimmung folgen der Kurve | **erfüllt:** Pfeil am Scheitel (`An_arrow_head_sits_in_the_middle_…`), Route/Extras/Flugfolge auf dem Bogen (Route-, Halo- und Extra-Tests), Dimmung je Kante unverändert |
+| Treffertest am Bogen, `NodeHitPx` unverändert | **erfüllt:** `An_arc_is_hit_on_its_curve_not_on_its_chord`; Mutation Sehne → 3 rot |
+| Rad-Raste im 5-ms-Budget | **erfüllt:** Stanton 1,21 / 1,23 ms, Pyro 2,12 / 2,24 ms (ab Fit / um 24×) |
+| Doku | **erfüllt:** D128-Addendum K19b, CLAUDE.md, Wiki `Plan-tab.md` (Branch `v0.10.0`, lokal, `2306c4b`) |
+
+**Stand (08.12.2026, vor dem Bild-Gate):**
+- Tests zuerst rot (Compile-Fehler an `MapArc` in beiden Testprojekten). Mutationen: Seite nach eigener Richtung → 2 rot;
+  harte Klemme 40 px → 3 rot (der 24×-Fall darunter); Treffertest auf der Sehne → 3 rot.
+- Längste Stanton-Kante bei Fit: MIC-L2 → MIC-L3, 584 px Rand zu Rand, Wölbung 44,8 px (E2: unter 800 px, kein Halt).
+- Achsenkanten, eigene Pixel nach dem K19-Maß (±2 px quer, je Achsenknoten in der Mitte, das Beste; Pin, Senior,
+  1100 × 700); K19: 0 px bei 6× und 24× für alle:
+
+  | Kante | 1× | 6× | 8× | 24× |
+  |---|---|---|---|---|
+  | Tressler → MIC-L1 | 0 | 0 | 57 | 237 |
+  | Tressler → MIC-L2 | 0 | 40 | 68 | 250 |
+  | Tressler → MIC-L3 | 148 | 406 | 451 | 345 |
+  | MIC-L1 → Tressler | 0 | 54 | 84 | 235 |
+  | MIC-L1 → MIC-L2 | 0 | 159 | 214 | 528 |
+  | MIC-L1 → MIC-L3 | 328 | 434 | 433 | 428 |
+  | MIC-L2 → Tressler | 0 | 60 | 94 | 252 |
+  | MIC-L2 → MIC-L1 | 0 | 90 | 141 | 425 |
+  | MIC-L2 → MIC-L3 | 4 | 477 | 606 | 764 |
+  | MIC-L3 → Tressler | 0 | 375 | 422 | 660 |
+
+  Tressler → MIC-L1 je Zoom: 6× 0, 7× 0, 8× 57, 9× 90, 10× 97, 12× 105, 20× 186 px; mit Zweiweg-Abstand 4 px statt 3
+  erst ab 9× (verworfen).
+- Rad-Raste (`RouteMapTimingTests`, Release, Median aus 3 Läufen): ab Fit Stanton 1,21 ms, Pyro 2,12 ms; um 24×
+  Stanton 1,23 ms, Pyro 2,24 ms (K19: 1,20 / 2,03 / 1,25 / 2,27). Max-Ausreißer bis 10,1 ms (wie K19).
+- Gate-Material: vorher (`main`) `map-Stanton.png`, `-focus`, `-tressler-6x/24x.png`; nachher dieselben und
+  `-tressler-1x/8x.png`.
 
 ---
 
