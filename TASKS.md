@@ -287,7 +287,7 @@ Präzisierungen in der Planphase, ratifiziert durch Freigabe:
   starts with defaults (your file is kept as settings.json.bak), and refuses a look file exported with them; reset the
   "Plan tab" colours before going back.*
 
-### [ ] K19b Karte: Bogenkanten (F19) (08.12.2026)
+### [x] K19b Karte: Bogenkanten (F19) (08.12.2026)
 
 **Warum:** K19 hat gemessen, dass kollineare Kanten zoomunabhängig übereinanderliegen: MIC-L1/L2/L3 liegen auf der
 Geraden Stern–microTech, Port Tressler dicht daran; die vier Achsenkanten um Port Tressler sind mit ±2 px Zieltoleranz
@@ -350,6 +350,21 @@ Präzisierungen in der Planphase, ratifiziert durch Freigabe:
   das Rundungsrauschen der Projektion die Seite je Zoom neu (Test `Ends_as_far_from_the_star_up_to_rounding_keep_one_side`).
 - E5 Die px-Tabelle des Achsen-Tests nur mit `CARGOPLAN_MAP_PNG` (Handlauf, ≈ 10 s); im Standardlauf bricht er je Kante am
   ersten eigenen Punkt ab (1 s).
+
+**Abnahme (08.12.2026, Martin): Bild-Gate bestanden, F19 geschlossen.**
+
+| Kriterium | Ergebnis |
+|---|---|
+| Port Tressler bei 6× und 24×: Achsenkanten unterscheidbar und einzeln anklickbar | **bestanden:** 24× alle 10 (219–764 px), 6× 9 von 10 (40–477 px), Tressler → MIC-L1 ab 8× (E3); Test `The_axis_edges_about_Port_Tressler_are_hit_one_by_one_at_6x_and_24x`; Bild-Gate Martin |
+| Port Tressler bei 1× | **erfüllt nach E1:** nur ausgegeben, nicht schlechter als K19 (dort 0 px); MIC-L1 → MIC-L3 328 px, Tressler → MIC-L3 148 px |
+| Stanton gesamt bei Fit nicht unruhiger als heute | **bestanden:** Bild-Gate Martin, vorher/nachher; längste Kante 584 px, Wölbung 44,8 px (E2) |
+| Bogen degeneriert bei kurzen Kanten zur Geraden, Wölbung ≥ 8 px erst ab Mindestlänge | **erfüllt:** `A_very_short_edge_is_a_straight_line`, `The_bend_grows_…` (0 / 4 / 8 / 40 / 50 px), `The_bend_grows_strictly_with_the_length` |
+| Zwei kollineare Kanten gleicher Mitte, Längenverhältnis 2, ≥ 8 px in der Mitte bei 24× | **erfüllt:** `Two_collinear_edges_…(zoom: 1 / 24)`; Mutation harte Klemme → rot |
+| Seite unabhängig von der Reihenfolge der Endpunkte | **erfüllt:** `The_side_is_right_of_the_way_out_from_the_star_…`, `Ends_as_far_from_the_star_up_to_rounding_keep_one_side`; Mutation eigene Richtung → 2 rot |
+| Pfeile, Route, Fokus-Dimmung folgen der Kurve | **erfüllt:** Pfeil am Scheitel (`An_arrow_head_sits_in_the_middle_…`), Route/Extras/Flugfolge auf dem Bogen (Route-, Halo- und Extra-Tests), Dimmung je Kante unverändert |
+| Treffertest am Bogen, `NodeHitPx` unverändert | **erfüllt:** `An_arc_is_hit_on_its_curve_not_on_its_chord`; Mutation Sehne → 3 rot |
+| Rad-Raste im 5-ms-Budget | **erfüllt:** Stanton 1,21 / 1,23 ms, Pyro 2,12 / 2,24 ms (ab Fit / um 24×) |
+| Doku | **erfüllt:** D128-Addendum K19b, CLAUDE.md, Wiki `Plan-tab.md` (Branch `v0.10.0`, lokal, `2306c4b`) |
 
 **Stand (08.12.2026, vor dem Bild-Gate):**
 - Tests zuerst rot (Compile-Fehler an `MapArc` in beiden Testprojekten). Mutationen: Seite nach eigener Richtung → 2 rot;
