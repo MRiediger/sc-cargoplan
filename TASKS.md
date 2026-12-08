@@ -211,7 +211,7 @@ Ergebnis gegen das Ziel: leerer Ordner −58 ms gegen `main` (767 zu 825), +38 m
 Doku: D118-Addendum T13.9, `docs/hauling-data-format.md` (Addendum T13.9), CLAUDE.md (Struktur, Befehle).
 
 
-### [ ] K19 Karte: Panel-Farben und Zoom (F18, F19) (08.12.2026)
+### [x] K19 Karte: Panel-Farben und Zoom (F18, F19) (08.12.2026)
 
 **Warum:** Das Missions-Panel der Karte (`EdgePanel`, T13.7c) hat keine eigene Farbe: Hintergrund ist der
 Fensterhintergrund auf 100 % Deckkraft (`WindowOpaqueBackgroundBrush`, bei Martins Look cyan), Rand und Text die
@@ -253,6 +253,8 @@ Präzisierungen in der Planphase, ratifiziert durch Freigabe:
   Textfarbe (`TemplateBinding Foreground`, alle anderen Buttons unverändert). Sonst verschwinden sie bei eigenen Farben.
 - P8 F19 bleibt offen: Kollineare Kanten sind zoomunabhängig (Befund unten); K19 behält 24× für Knoten und die übrigen
   Kanten, die Trennung kommt mit K19b (Bogenkanten), kein Bündel-Panel.
+
+**Abnahme (08.12.2026, Martin):** Bild-Gate der Farben bestanden; F19 bleibt offen (P8 → K19b).
 
 **Stand (08.12.2026, vor dem Bild-Gate):**
 - Tests zuerst rot: 26 Compile-Fehler (`MapAppearance`, `Map`, `EffectiveMap`, Theme-Keys); der 24×-Test fiel zur
