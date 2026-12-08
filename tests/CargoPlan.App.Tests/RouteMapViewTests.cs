@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -8,6 +9,7 @@ using CargoPlan.App.Settings;
 using CargoPlan.Core.Models;
 using CargoPlan.Core.Routing;
 using CargoPlan.Core.ShipData;
+using Xunit.Abstractions;
 
 namespace CargoPlan.App.Tests;
 
@@ -17,8 +19,12 @@ namespace CargoPlan.App.Tests;
 /// <see cref="Sta.Run"/>, in software (A12). The pin's data only where the pin is the test (A10): the label overlap.
 /// Env CARGOPLAN_MAP_PNG = a folder: the pin's maps as PNG there, for the picture by hand.
 /// </summary>
-public sealed class RouteMapViewTests
+public sealed class RouteMapViewTests(ITestOutputHelper output)
 {
+    private const string Tressler = "Port Tressler";
+    private const string MicL1 = "MIC-L1 Shallow Frontier Station";
+    private const string MicL2 = "MIC-L2 Long Forest Station";
+    private const string MicL3 = "MIC-L3 Endless Odyssey Station";
     private const string Everus = "Everus Harbor";
     private const string L1 = "HUR-L1 Green Glade Station";
     private const string L5 = "HUR-L5 High Course Station";
@@ -173,11 +179,10 @@ public sealed class RouteMapViewTests
         var map = model.Map!;
         var view = Shown(map);
 
-        Lines(view).Where(l => l.Route && l.Dashed && l.Thickness == 2.5).Select(l => (l.From, l.To)).Should().BeEquivalentTo([(Baijini, L5), (Everus, Baijini)]);
-        var (b, l5) = (view.Layout!.Points[Baijini], view.Layout.Points[L5]);
-        view.ToolTipAt(new Point((b.X + l5.X) / 2, (b.Y + l5.Y) / 2)).Should().Be("Baijini Point → HUR-L5 High Course Station: not in your plan\n+ #4 extra · 160,250 aUEC");
-        var e = view.Layout.Points[Everus];
-        view.ToolTipAt(new Point((e.X + b.X) / 2, (e.Y + b.Y) / 2)).Should().StartWith("Everus Harbor → Baijini Point: not in your plan\n+ #5 extra\nEverus Harbor → Baijini Point · ",
+        var extras = Lines(view).Where(l => l.Route && l.Dashed && l.Thickness == 2.5).ToList();
+        extras.Select(l => (l.From, l.To)).Should().BeEquivalentTo([(Baijini, L5), (Everus, Baijini)]);
+        view.ToolTipAt(extras.Single(l => l.From == Baijini).Mid).Should().Be("Baijini Point → HUR-L5 High Course Station: not in your plan\n+ #4 extra · 160,250 aUEC");
+        view.ToolTipAt(extras.Single(l => l.From == Everus).Mid).Should().StartWith("Everus Harbor → Baijini Point: not in your plan\n+ #5 extra\nEverus Harbor → Baijini Point · ",
             "on an edge of the filter the extra comes first, then the edge");
     });
 
@@ -260,10 +265,7 @@ public sealed class RouteMapViewTests
     public void At_24x_Port_Tressler_and_its_L_stations_are_hit_on_their_discs_and_nothing_grows() => Sta.Run(() =>
     {
         // K19 (F19, E1): the zoom ends at 24x, where the pin's Port Tressler, MIC-L1 and MIC-L2 lie far apart; discs, labels
-        // and the hit radius stay in screen pixels. With CARGOPLAN_MAP_PNG the pictures at 6x and 24x for the gate.
-        const string Tressler = "Port Tressler";
-        const string MicL1 = "MIC-L1 Shallow Frontier Station";
-        const string MicL2 = "MIC-L2 Long Forest Station";
+        // and the hit radius stay in screen pixels. Their edges: the next test (K19b).
         string[] three = [Tressler, MicL1, MicL2];
         var model = PinModel(StarSystem.Stanton);
         var scene = model.Map!;
@@ -273,14 +275,6 @@ public sealed class RouteMapViewTests
         RouteMapView.MaxZoom.Should().Be(24);
         RouteMapView.ArrowsFromZoom.Should().BeApproximately(Math.Sqrt(3), 1e-9, "P2: the arrows still come at the 4th notch from fit");
 
-        // One node in the middle of the view at zoom: at = c + zoom (p − c) + pan.
-        void CentreOn(string key, double zoom)
-        {
-            var (c, p) = (layout.Centre, layout.Points[key]);
-            view.Project(zoom, new MapPoint(-zoom * (p.X - c.X), -zoom * (p.Y - c.Y)));
-            view.UpdateLayout();
-        }
-
         Point Screen(string key)
         {
             var at = layout.Project(layout.Points[key], view.Zoom, view.Pan);
@@ -289,22 +283,79 @@ public sealed class RouteMapViewTests
 
         double[] Discs() => [.. Geometries(view).OfType<EllipseGeometry>().Select(e => Math.Round(e.Bounds.Width, 3)).Distinct().Order()];
 
-        // Each node in the middle at 24x is hit on its disc. Whether its edges come apart is the picture gate's: the axis
-        // MIC-L2 – Port Tressler – MIC-L1 – MIC-L3 is nearly one line, which no zoom separates (measured 08.12.2026).
+        // Each node in the middle at 24x is hit on its disc.
         foreach (var key in three)
         {
-            CentreOn(key, RouteMapView.MaxZoom);
+            CentreOn(view, key, RouteMapView.MaxZoom);
             view.ToolTipAt(Screen(key)).Should().Be(scene.NodeToolTip(nodes[key]), $"{key} at 24x");
         }
 
-        CentreOn(Tressler, 6);
+        CentreOn(view, Tressler, 6);
         var (label, discs) = (view.Labels[MicL1].DesiredSize, Discs());
-        Picture(view, "map-Stanton-tressler-6x.png");
-        CentreOn(Tressler, 24);
-        Picture(view, "map-Stanton-tressler-24x.png");
+        CentreOn(view, Tressler, 24);
         view.Zoom.Should().Be(24);
         view.Labels[MicL1].DesiredSize.Should().Be(label, "text keeps its size at every zoom");
         Discs().Should().Equal(discs, "a node's disc keeps its size at every zoom");
+    });
+
+    [Fact]
+    public void The_axis_edges_about_Port_Tressler_are_hit_one_by_one_at_6x_and_24x() => Sta.Run(() =>
+    {
+        // K19b (F19): MIC-L2 – Port Tressler – MIC-L1 – MIC-L3 is nearly one line; the K19 table had 0 px for every edge on it
+        // at 6x and 24x. Now each edge has pixels of its own arc in the view where all five offsets across it, −2 to +2 px,
+        // take its tool tip (K19's measure). At fit (1x) printed only (E1: the L stations are 30 px apart there, zoom to pick).
+        // Tressler → MIC-L1 from 8x (Martin, 08.12.2026): MIC-L3 lies opposite Tressler as far from the star, so the L3 pair
+        // bends to the side of Tressler ↔ MIC-L1 and runs 4–6 px beside it at 6x and 7x (measured: 0, 0, 57 px at 6x, 7x, 8x).
+        string[] axis = [Tressler, MicL1, MicL2, MicL3];
+        var scene = PinModel(StarSystem.Stanton).Map!;
+        var view = Shown(scene);
+        MapEdge[] edges = [.. scene.Graph.Edges.Where(e => axis.Contains(e.From) && axis.Contains(e.To))];
+        edges.Should().NotBeEmpty("the K19 table's axis edges under senior");
+
+        // E2: the longest edge at fit and its bend, for the picture gate (halt above ~800 px).
+        var longest = Lines(view).Where(l => !l.Route && !l.Halo).MaxBy(l => (l.B - l.A).Length)!;
+        output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"Longest Stanton edge at fit: {longest.From} → {longest.To}, {(longest.B - longest.A).Length:0} px rim to rim, bend {(longest.Mid - new Point((longest.A.X + longest.B.X) / 2, (longest.A.Y + longest.B.Y) / 2)).Length:0.0} px"));
+
+        // The full table in pixels only by hand with the pictures (it costs seconds); else each edge's first own point.
+        var table = Environment.GetEnvironmentVariable("CARGOPLAN_MAP_PNG") is { Length: > 0 };
+        double[] zooms = [1, 6, 8, 24];
+        Dictionary<MapEdge, int[]> own = edges.ToDictionary(e => e, _ => new int[zooms.Length]);
+
+        // As K19 measured, by node: each axis node in the middle in turn, every axis edge measured there, the best taken.
+        for (var z = 0; z < zooms.Length; z++)
+        {
+            foreach (var node in axis)
+            {
+                CentreOn(view, node, zooms[z]);
+                if (node == Tressler)
+                {
+                    Picture(view, string.Create(CultureInfo.InvariantCulture, $"map-Stanton-tressler-{zooms[z]}x.png"));
+                }
+
+                var drawn = Lines(view).Where(l => !l.Route && !l.Halo).ToList();
+                foreach (var edge in edges)
+                {
+                    var arc = drawn.Single(l => l.From == edge.From && l.To == edge.To).Arc;
+                    if (table || own[edge][z] == 0)
+                    {
+                        own[edge][z] = Math.Max(own[edge][z], OwnPx(view, arc, scene.EdgeToolTip(edge), firstOnly: !table));
+                    }
+                }
+            }
+        }
+
+        output.WriteLine("| Edge | 1x | 6x | 8x | 24x |");
+        output.WriteLine("|---|---|---|---|---|");
+        foreach (var (edge, px) in own)
+        {
+            output.WriteLine($"| {Short(edge.From)} → {Short(edge.To)} | {string.Join(" | ", px.Select(p => $"{p} px"))} |");
+        }
+
+        static bool Late(MapEdge e) => e.From == Tressler && e.To == MicL1;
+        own.Where(o => o.Value[3] == 0).Select(o => $"{o.Key.From} → {o.Key.To}").Should().BeEmpty("every axis edge is hit on its own at 24x");
+        own.Where(o => o.Value[1] == 0 && !Late(o.Key)).Select(o => $"{o.Key.From} → {o.Key.To}").Should().BeEmpty("and at 6x");
+        own.Where(o => Late(o.Key)).Should().ContainSingle().Which.Value[2].Should().BePositive("Tressler → MIC-L1 from 8x");
     });
 
     [Fact]
@@ -314,9 +365,11 @@ public sealed class RouteMapViewTests
         var view = Shown(Model([T([Everus], [Baijini])]).Map!);
         view.Project(RouteMapView.MaxZoom, default);
 
+        // K19b: the middle of the arc, its vertex; the head points along the chord (the tangent there).
         var line = Lines(view).Single();
-        var head = Geometries(view).OfType<StreamGeometry>().Single().Bounds;
-        var middle = new Point((line.A.X + line.B.X) / 2, (line.A.Y + line.B.Y) / 2);
+        var head = HeadGeometries(view).Single().Bounds;
+        var middle = line.Mid;
+        (middle - new Point((line.A.X + line.B.X) / 2, (line.A.Y + line.B.Y) / 2)).Length.Should().BeGreaterThan(3, "an arc, not the chord");
 
         (head.X + (head.Width / 2) - middle.X).Should().BeInRange(-3, 3);
         (head.Y + (head.Height / 2) - middle.Y).Should().BeInRange(-3, 3);
@@ -344,10 +397,10 @@ public sealed class RouteMapViewTests
     {
         var map = Model([T([Everus], [Baijini])]).Map!;
         var view = Shown(map);
-        var (e, b) = (view.Layout!.Points[Everus], view.Layout.Points[Baijini]);
+        var e = view.Layout!.Points[Everus];
 
         view.ToolTipAt(new Point(e.X, e.Y)).Should().Be(map.NodeToolTip(map.Graph.Nodes.Single(n => n.Key == Everus)));
-        view.ToolTipAt(new Point((e.X + b.X) / 2, (e.Y + b.Y) / 2)).Should().Be(map.EdgeToolTip(map.Graph.Edge(Everus, Baijini)!));
+        view.ToolTipAt(Lines(view).Single().Mid).Should().Be(map.EdgeToolTip(map.Graph.Edge(Everus, Baijini)!), "on the arc's vertex");
         view.ToolTipAt(new Point(5, 5)).Should().BeNull();
     });
 
@@ -392,11 +445,70 @@ public sealed class RouteMapViewTests
         return view;
     }
 
+    // One node in the middle of the view at zoom: at = c + zoom (p − c) + pan.
+    private static void CentreOn(RouteMapView view, string key, double zoom)
+    {
+        var (c, p) = (view.Layout!.Centre, view.Layout.Points[key]);
+        view.Project(zoom, new MapPoint(-zoom * (p.X - c.X), -zoom * (p.Y - c.Y)));
+        view.UpdateLayout();
+    }
+
+    // K19's measure in pixels: how much of the arc, in the view, takes the pointer on its own (OneByOne), probed every 2 px
+    // along it. Its ends lie in the nodes' discs and take the node. With firstOnly it stops at the first such point (> 0).
+    private static int OwnPx(RouteMapView view, MapArc arc, string tip, bool firstOnly)
+    {
+        const int Steps = 4000;
+        const double ProbePx = 2;
+        var length = Enumerable.Range(1, Steps).Sum(i => Distance(arc.At((i - 1) / (double)Steps), arc.At(i / (double)Steps)));
+        var step = length / Steps;
+        var stride = Math.Max(1, (int)Math.Ceiling(ProbePx / step));
+        var hits = 0;
+        for (var i = 0; i <= Steps; i += stride)
+        {
+            hits += OneByOne(view, arc, i / (double)Steps, tip) ? 1 : 0;
+            if (firstOnly && hits > 0)
+            {
+                break;
+            }
+        }
+
+        return (int)Math.Round(hits * stride * step);
+    }
+
+    private static double Distance(MapPoint a, MapPoint b) => Math.Sqrt(Math.Pow(b.X - a.X, 2) + Math.Pow(b.Y - a.Y, 2));
+
+    // K19's measure: the point at t on the arc lies in the view, and all five offsets across the arc (−2 to +2 px) take
+    // the edge's tool tip, not a node's and not another edge's.
+    private static bool OneByOne(RouteMapView view, MapArc arc, double t, string tip)
+    {
+        var at = arc.At(t);
+        if (at.X < 0 || at.Y < 0 || at.X > view.ActualWidth || at.Y > view.ActualHeight)
+        {
+            return false;
+        }
+
+        // The tangent of a quadratic Bézier: 2 (1 − t) (C − A) + 2 t (B − C); across it, its normal.
+        var (tx, ty) = ((2 * (1 - t) * (arc.Control.X - arc.A.X)) + (2 * t * (arc.B.X - arc.Control.X)), (2 * (1 - t) * (arc.Control.Y - arc.A.Y)) + (2 * t * (arc.B.Y - arc.Control.Y)));
+        var length = Math.Sqrt((tx * tx) + (ty * ty));
+        var (nx, ny) = (-ty / length, tx / length);
+        return Enumerable.Range(-2, 5).All(o => view.ToolTipAt(new Point(at.X + (o * nx), at.Y + (o * ny))) == tip);
+    }
+
+    private static string Short(string station) => station.Split(' ')[0] == "Port" ? "Tressler" : station.Split(' ')[0];
+
     private static Rect Box(TextBlock block) => new(Canvas.GetLeft(block), Canvas.GetTop(block), block.ActualWidth, block.ActualHeight);
 
     /// <param name="Period">The pen's dash pattern in pixels (its lengths are in the thickness); 0 for a solid line.</param>
+    /// <param name="Control">The arc's control point (K19b): a quadratic Bézier from A to B.</param>
     private sealed record Line(
-        string? From, string? To, bool Dashed, bool Dimmed, bool Route, Brush Brush, double Thickness, Point A = default, Point B = default, bool Halo = false, double Period = 0);
+        string? From, string? To, bool Dashed, bool Dimmed, bool Route, Brush Brush, double Thickness, Point A = default, Point B = default, bool Halo = false, double Period = 0,
+        Point Control = default)
+    {
+        public MapArc Arc => new(new(A.X, A.Y), new(Control.X, Control.Y), new(B.X, B.Y));
+
+        /// <summary>The arc's middle, its vertex: where its arrow and its observed mark sit.</summary>
+        public Point Mid => new(Arc.Mid.X, Arc.Mid.Y);
+    }
 
     // Every geometry the drawing holds.
     private static List<Geometry> Geometries(RouteMapView view)
@@ -439,12 +551,16 @@ public sealed class RouteMapViewTests
                     }
 
                     break;
-                case GeometryDrawing { Geometry: LineGeometry line, Pen: { } pen }:
+                // K19b: every line between two nodes is a stroked quadratic Bézier, one figure of one segment.
+                case GeometryDrawing { Geometry: StreamGeometry geometry, Pen: { } pen }:
+                    var figure = PathGeometry.CreateFromGeometry(geometry).Figures.Single();
+                    var curve = (QuadraticBezierSegment)figure.Segments.Single();
                     var route = pen.Brush == view.TryFindResource("MapRouteBrush");
                     var halo = pen.Brush == view.TryFindResource("MapHaloBrush");
                     var dashed = pen.DashStyle is { } style && style != DashStyles.Solid && style.Dashes.Count > 0;
                     var period = dashed ? pen.DashStyle!.Dashes.Sum() * pen.Thickness : 0;
-                    lines.Add(new Line(Near(line.StartPoint), Near(line.EndPoint), dashed, dimmed, route, pen.Brush, pen.Thickness, line.StartPoint, line.EndPoint, halo, period));
+                    lines.Add(new Line(
+                        Near(figure.StartPoint), Near(curve.Point2), dashed, dimmed, route, pen.Brush, pen.Thickness, figure.StartPoint, curve.Point2, halo, period, curve.Point1));
                     break;
             }
         }
@@ -453,17 +569,29 @@ public sealed class RouteMapViewTests
         return lines;
     }
 
-    // The arrow heads: filled geometries that are no line and no disc.
-    private static int Heads(RouteMapView view)
-    {
-        static int Count(Drawing d) => d switch
-        {
-            DrawingGroup g => g.Children.Sum(Count),
-            GeometryDrawing { Geometry: StreamGeometry } => 1,
-            _ => 0,
-        };
+    private static int Heads(RouteMapView view) => HeadGeometries(view).Count;
 
-        return Count(VisualTreeHelper.GetDrawing(Host(view)) ?? new DrawingGroup());
+    // The arrow heads: filled stream geometries without a pen (the lines are stroked ones, K19b), no disc.
+    private static List<Geometry> HeadGeometries(RouteMapView view)
+    {
+        List<Geometry> heads = [];
+        void Walk(Drawing d)
+        {
+            if (d is DrawingGroup g)
+            {
+                foreach (var child in g.Children)
+                {
+                    Walk(child);
+                }
+            }
+            else if (d is GeometryDrawing { Geometry: StreamGeometry head, Pen: null })
+            {
+                heads.Add(head);
+            }
+        }
+
+        Walk(VisualTreeHelper.GetDrawing(Host(view)) ?? new DrawingGroup());
+        return heads;
     }
 
     private static Visual Host(RouteMapView view) =>

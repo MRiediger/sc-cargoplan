@@ -18,6 +18,9 @@ public sealed class RouteMapTests
 
     private static readonly RouteFilter All = RouteFilter.Everything(StarSystem.Stanton);
 
+    // A star left of the geometry tests' edges along +x (K19b).
+    private static readonly MapPoint Inward = new(-500, 0);
+
     private static readonly Positions Places = new(
     [
         P("Hurston", "Planet", 12.85, 0), P(Everus, "Manmade", 12.849, 0.001), P(L1, "Manmade_VisibleOnInteraction", 11.56, 0),
@@ -239,23 +242,112 @@ public sealed class RouteMapTests
     [Fact]
     public void The_nearest_edge_within_six_pixels_is_hit_and_none_at_seven()
     {
-        (MapPoint, MapPoint)[] segments = [(new(0, 0), new(100, 0)), (new(0, 20), new(100, 20))];
+        // Straight arcs (the control point in the middle) behave as the segments did.
+        MapArc[] arcs = [Straight(new(0, 0), new(100, 0)), Straight(new(0, 20), new(100, 20))];
 
-        MapGeometry.Nearest(new MapPoint(50, 6), segments, MapGeometry.HitPx).Should().Be(0);
-        MapGeometry.Nearest(new MapPoint(50, 14), segments, MapGeometry.HitPx).Should().Be(1, "6 px from the second, 14 from the first");
-        MapGeometry.Nearest(new MapPoint(50, 7), segments.Take(1).ToList(), MapGeometry.HitPx).Should().BeNull();
-        MapGeometry.Nearest(new MapPoint(-5, 0), segments, MapGeometry.HitPx).Should().Be(0, "beyond an end the distance is to that end");
+        MapGeometry.Nearest(new MapPoint(50, 6), arcs, MapGeometry.HitPx).Should().Be(0);
+        MapGeometry.Nearest(new MapPoint(50, 14), arcs, MapGeometry.HitPx).Should().Be(1, "6 px from the second, 14 from the first");
+        MapGeometry.Nearest(new MapPoint(50, 7), arcs.Take(1).ToList(), MapGeometry.HitPx).Should().BeNull();
+        MapGeometry.Nearest(new MapPoint(-5, 0), arcs, MapGeometry.HitPx).Should().Be(0, "beyond an end the distance is to that end");
     }
 
     [Fact]
-    public void An_edges_line_ends_at_its_nodes_rims_and_a_two_way_one_moves_to_the_right_of_its_way()
+    public void An_arc_is_hit_on_its_curve_not_on_its_chord()
     {
-        var (a, b) = MapGeometry.Line(new MapPoint(0, 0), new MapPoint(100, 0), 6, 4, twoWay: false);
-        (a, b).Should().Be((new MapPoint(6, 0), new MapPoint(96, 0)));
+        // K19b: 100 px bend 10 px; the chord's middle lies 10 px from the curve.
+        var arc = MapGeometry.Arc(new(0, 0), new(100, 0), 0, 0, twoWay: false, star: Inward);
 
-        var (c, d) = MapGeometry.Line(new MapPoint(0, 0), new MapPoint(100, 0), 6, 4, twoWay: true);
-        (c.Y, d.Y).Should().Be((MapGeometry.TwoWayOffsetPx, MapGeometry.TwoWayOffsetPx), "right of the way along +x with y down");
+        arc.Mid.Should().Be(new MapPoint(50, 10));
+        MapGeometry.Nearest(arc.Mid, [arc], MapGeometry.HitPx).Should().Be(0);
+        MapGeometry.Nearest(new MapPoint(50, 0), [arc], MapGeometry.HitPx).Should().BeNull("the chord is not the edge");
     }
+
+    [Fact]
+    public void An_edges_arc_ends_at_its_nodes_rims_and_a_two_way_one_moves_to_the_right_of_its_way()
+    {
+        var arc = MapGeometry.Arc(new(0, 0), new(100, 0), 6, 4, twoWay: false, star: Inward);
+        (arc.A, arc.B).Should().Be((new MapPoint(6, 0), new MapPoint(96, 0)));
+
+        var two = MapGeometry.Arc(new(0, 0), new(100, 0), 6, 4, twoWay: true, star: Inward);
+        (two.A.Y, two.B.Y).Should().Be((MapGeometry.TwoWayOffsetPx, MapGeometry.TwoWayOffsetPx), "right of the way along +x with y down");
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(40, 4)]
+    [InlineData(80, 8)]
+    [InlineData(400, 40)]
+    [InlineData(800, 50)]
+    public void The_bend_grows_with_the_length_from_a_straight_line_and_a_quarter_as_fast_past_the_knee(double lengthPx, double bendPx) =>
+        MapGeometry.Bend(lengthPx).Should().BeApproximately(bendPx, 1e-9);
+
+    [Fact]
+    public void The_bend_grows_strictly_with_the_length()
+    {
+        double[] bends = [.. Enumerable.Range(0, 200).Select(i => MapGeometry.Bend(i * 50.0))];
+
+        bends.Zip(bends.Skip(1)).Should().OnlyContain(p => p.Second > p.First);
+    }
+
+    [Fact]
+    public void A_very_short_edge_is_a_straight_line()
+    {
+        var arc = MapGeometry.Arc(new(0, 0), new(8, 0), 4, 4, twoWay: true, star: Inward);
+
+        arc.Should().Be(Straight(new(0, 0), new(8, 0)), "no room between the rims: centre to centre, no bend, no offset");
+        MapGeometry.Arc(new(0, 0), new(20, 0), 4, 4, twoWay: false, star: Inward).Mid.Y.Should().BeApproximately(2, 1e-9, "20 px bend 2");
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(24)]
+    public void Two_collinear_edges_with_one_middle_and_twice_the_length_lie_apart_by_eight_pixels_in_the_middle(double zoom)
+    {
+        // Martin's case (K19b): a hard clamp at 40 px tears it at 24x, both would bend 40.
+        var shorter = MapGeometry.Arc(new(-100 * zoom, 0), new(100 * zoom, 0), 4, 4, twoWay: false, star: new(-1e6, 0));
+        var longer = MapGeometry.Arc(new(-200 * zoom, 0), new(200 * zoom, 0), 4, 4, twoWay: false, star: new(-1e6, 0));
+
+        (longer.Mid.Y - shorter.Mid.Y).Should().BeGreaterThanOrEqualTo(8);
+        (shorter.Mid.X, longer.Mid.X).Should().Be((0, 0));
+    }
+
+    [Fact]
+    public void The_side_is_right_of_the_way_out_from_the_star_whichever_end_comes_first()
+    {
+        MapPoint a = new(0, 0), b = new(100, 0);
+
+        MapGeometry.Arc(a, b, 0, 0, twoWay: false, star: Inward).Mid.Should().Be(new MapPoint(50, 10), "a is nearer: right of a → b, y down");
+        MapGeometry.Arc(b, a, 0, 0, twoWay: false, star: Inward).Mid.Should().Be(new MapPoint(50, 10), "the same arc from the other end");
+        MapGeometry.Arc(b, a, 0, 0, twoWay: false, star: new(600, 0)).Mid.Should().Be(new MapPoint(50, -10), "b is nearer: right of b → a");
+
+        // As far from the star: the smaller x is the inner end, in both orders.
+        MapGeometry.Arc(a, b, 0, 0, twoWay: false, star: new(50, -1000)).Mid.Should().Be(new MapPoint(50, 10));
+        MapGeometry.Arc(b, a, 0, 0, twoWay: false, star: new(50, -1000)).Mid.Should().Be(new MapPoint(50, 10));
+    }
+
+    [Fact]
+    public void Ends_as_far_from_the_star_up_to_rounding_keep_one_side()
+    {
+        // An L3 lies opposite its planet's station at the same distance (the pin: MIC-L3 and Port Tressler); the
+        // projection's last bits must not choose the side anew at each zoom.
+        MapPoint star = new(0, 0), station = new(100, 0);
+
+        var nearer = MapGeometry.Arc(station, new(-100 + 1e-12, 0), 0, 0, twoWay: false, star);
+        var farther = MapGeometry.Arc(station, new(-100 - 1e-12, 0), 0, 0, twoWay: false, star);
+
+        Math.Sign(nearer.Mid.Y).Should().Be(Math.Sign(farther.Mid.Y)).And.NotBe(0);
+    }
+
+    [Fact]
+    public void A_two_way_pair_shares_its_arc_three_pixels_either_side()
+    {
+        MapPoint a = new(0, 0), b = new(100, 0);
+
+        MapGeometry.Arc(a, b, 0, 0, twoWay: true, star: Inward).Mid.Y.Should().BeApproximately(10 + MapGeometry.TwoWayOffsetPx, 1e-9);
+        MapGeometry.Arc(b, a, 0, 0, twoWay: true, star: Inward).Mid.Y.Should().BeApproximately(10 - MapGeometry.TwoWayOffsetPx, 1e-9);
+    }
+
+    private static MapArc Straight(MapPoint a, MapPoint b) => new(a, new((a.X + b.X) / 2, (a.Y + b.Y) / 2), b);
 
     private static RouteMap Map(PortMatrix matrix, string? focus = null, Route? route = null, MapPlan? draft = null, IReadOnlyList<MapExtra>? extras = null)
     {
