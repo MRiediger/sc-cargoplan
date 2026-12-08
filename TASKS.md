@@ -173,6 +173,31 @@ Präzisierungen in der Planphase, ratifiziert durch Freigabe:
 - K2 Messskript `tools/measure-first-frame.ps1` im Repo, Scratchpad nur für Publish-Ausgaben und ZIPs.
 - E1 Backlog-Zeile „routes.json-Lesen“ (unten).
 
+**Umsetzung (08.12.2026, `7c9dd77`):** Tests zuerst rot (Compile-Fehler in allen fünf Testdateien an den neuen APIs),
+danach grün; Mutation: ohne `await ready`, ohne `AskForLoops` in `Load` und „Finish“ ohne Template-Bedingung werden genau
+die drei neuen Tests rot. Fund: Ladezeile und Filterzeile des Plan-Reiters waren `Mode=OneTime` gebunden und wären dem
+späten Laden nie gefolgt; jetzt `OneWay`.
+
+**Messung (08.12.2026, über dem Spiel, SC vorne, `tools/measure-first-frame.ps1`, je Start frischer Datenordner,
+Builds abwechselnd je Runde; `main` und Branch als Release-Publish self-contained, v0.7.0 und v0.9.2 aus den ZIPs):**
+
+| Serie | Build | Starts (ms) | kalt (1.) | Median |
+|---|---|---|---|---|
+| A, leerer Datenordner | v0.7.0 | 984, 722, 729 | 984 | **729** |
+| A | v0.9.2 | 1 088, 829, 826 | 1 088 | **829** |
+| A | `main` (`dd6c681`) | 838, 825, 821 | 838 | **825** |
+| A | Branch (`7c9dd77`) | 942, 767, 766 | 942 | **767** |
+| B, Martins Datenordner (Plan-Reiter gewählt, 91 Beobachtungen, 3 Missionen, `ships-2026.12`) | `main` | 1 542, 1 505, 1 501 | 1 542 | **1 505** |
+| B | Branch | 1 075, 1 087, 1 057 | 1 075 | **1 075** |
+
+Halt 1 (Messpunkt, K1), synchrone Stufe des Branch in Serie B: Positionen 15 / 18 / 16 ms, routes.json 30 / 33 / 30 ms
+(davon Lesen 26 / 29 / 26), Median **16 + 30 = 46 ms**; `main` davor synchron: Hauling 50 / 54 / 59 ms + routes.json
+lesen ≈ 26 ms + Matching ≈ 10 ms. Keine Regression, kein Stopp. Serie A: Positionen 17 / 11 / 11 ms (leere
+routes.json 0–1 ms). Die Positionen tragen jetzt den Kaltstart des JSON-Lesens, der vorher im Hauling-Block steckte.
+
+Ergebnis gegen das Ziel: leerer Ordner −58 ms gegen `main` (767 zu 825), +38 ms gegen v0.7.0 (729, heute gemessen;
+706 in Halt 3 v0.8.0); Martins Ordner −430 ms (1 075 zu 1 505), dort bleibt der erste Frame über 1 s.
+
 ---
 
 ## Backlog (nur bei Bedarf)
