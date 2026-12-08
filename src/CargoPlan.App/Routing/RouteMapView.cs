@@ -25,16 +25,18 @@ public sealed class RouteMapView : Canvas
 {
     public const double MinZoom = 0.5;
 
-    public const double MaxZoom = 6;
+    /// <summary>24× since K19 (F19): Port Tressler and its two L stations lie a few pixels apart at 6× and come apart only here.</summary>
+    public const double MaxZoom = 24;
 
     /// <summary>One notch of the wheel zooms by this factor.</summary>
     public const double ZoomStep = 1.2;
 
     /// <summary>
-    /// Arrow heads show from here on (gate finding 7b, Martin): half the wheel's notches between all out and all in. The
-    /// wheel zooms by a factor, so half the notches is the geometric mean, √(0.5 · 6) ≈ 1.73×.
+    /// Arrow heads show from here on (gate finding 7b, Martin): half the wheel's notches between all out and all in while the
+    /// zoom ended at 6×, the geometric mean √(0.5 · 6) ≈ 1.73×. Kept there when the zoom went to 24× (K19, P2): the arrows
+    /// still come at the 4th notch from fit, not at √12 ≈ 3.5×.
     /// </summary>
-    public static readonly double ArrowsFromZoom = Math.Sqrt(MinZoom * MaxZoom);
+    public static readonly double ArrowsFromZoom = Math.Sqrt(3);
 
     /// <summary>A press that moves less than this is a click, more is a pan.</summary>
     private const double DragPx = 4;

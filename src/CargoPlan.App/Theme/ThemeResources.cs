@@ -46,6 +46,8 @@ public static class ThemeResources
         public const string PlanOpenBrush = nameof(PlanOpenBrush);
         public const string PlanSeenBrush = nameof(PlanSeenBrush);
         public const string PlanFilledBrush = nameof(PlanFilledBrush);
+        public const string MapPanelBackgroundBrush = nameof(MapPanelBackgroundBrush);
+        public const string MapPanelForegroundBrush = nameof(MapPanelForegroundBrush);
 
         public static IReadOnlyList<string> All { get; } =
         [
@@ -56,6 +58,7 @@ public static class ThemeResources
             CratesSelectionPen, CratesSelectionOutlinePen,
             ButtonsBackgroundBrush, ButtonsBorderBrush, ButtonsBorderThickness, ButtonsCornerRadius, ButtonsHaloEffect,
             PlanOpenBrush, PlanSeenBrush, PlanFilledBrush,
+            MapPanelBackgroundBrush, MapPanelForegroundBrush,
         ];
     }
 
@@ -117,6 +120,11 @@ public static class ThemeResources
         resources[Keys.PlanOpenBrush] = Brush(plan.OpenForeground);
         resources[Keys.PlanSeenBrush] = Brush(plan.SeenForeground);
         resources[Keys.PlanFilledBrush] = Brush(plan.FilledForeground);
+
+        // The map's panel, and the text of the bar below the map (K19, F18).
+        var map = appearance.EffectiveMap;
+        resources[Keys.MapPanelBackgroundBrush] = Brush(map.PanelBackground);
+        resources[Keys.MapPanelForegroundBrush] = Brush(map.PanelForeground);
     }
 
     /// <summary>

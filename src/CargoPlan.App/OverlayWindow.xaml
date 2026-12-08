@@ -413,7 +413,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border Background="{DynamicResource ButtonsBackgroundBrush}"
-                                BorderBrush="{DynamicResource LegendForegroundBrush}"
+                                BorderBrush="{TemplateBinding Foreground}"
                                 BorderThickness="1" CornerRadius="{DynamicResource ButtonsCornerRadius}" Padding="8,2">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
                                               Effect="{DynamicResource ButtonsHaloEffect}" />
@@ -1083,6 +1083,17 @@
                                         <Setter Property="TextWrapping" Value="NoWrap" />
                                         <Setter Property="Effect" Value="{x:Null}" />
                                     </Style>
+                                    <!-- K19 (F18, K1): the map's panel and the bar below the map in appearance.map's text colour;
+                                         the legend's styles otherwise. -->
+                                    <Style x:Key="MapTextStyle" TargetType="TextBlock" BasedOn="{StaticResource LegendTextStyle}">
+                                        <Setter Property="Foreground" Value="{DynamicResource MapPanelForegroundBrush}" />
+                                    </Style>
+                                    <Style x:Key="MapLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource FilterLabelStyle}">
+                                        <Setter Property="Foreground" Value="{DynamicResource MapPanelForegroundBrush}" />
+                                    </Style>
+                                    <Style x:Key="MapButtonStyle" TargetType="Button" BasedOn="{StaticResource FilterButtonStyle}">
+                                        <Setter Property="Foreground" Value="{DynamicResource MapPanelForegroundBrush}" />
+                                    </Style>
                                     <Style x:Key="SizeCheckBoxStyle" TargetType="CheckBox" BasedOn="{StaticResource NoticeCheckBoxStyle}">
                                         <Setter Property="Foreground" Value="{DynamicResource LegendForegroundBrush}" />
                                         <Setter Property="Margin" Value="0,0,8,4" />
@@ -1102,22 +1113,22 @@
                                         <Setter Property="ToolTip" Value="{Binding Pickup}" />
                                     </Style>
                                     <!-- A mission's row (T13.7c, D130): [+] where it can go into the plan, [−] where it is in, the
-                                         line in the legend's look, its state in the notice colour; commodities and bands in the tool tip. -->
+                                         line in the map's text colour (K19), its state in the notice colour; commodities and bands in the tool tip. -->
                                     <DataTemplate x:Key="MissionRowTemplate" DataType="{x:Type rt:MissionRowView}">
                                         <DockPanel Margin="0,0,0,2" ToolTip="{Binding ToolTip}">
-                                            <Button x:Name="AddMission" DockPanel.Dock="Left" Style="{StaticResource FilterButtonStyle}" ToolTip="Add to your plan"
+                                            <Button x:Name="AddMission" DockPanel.Dock="Left" Style="{StaticResource MapButtonStyle}" ToolTip="Add to your plan"
                                                     Margin="0,0,4,0" VerticalAlignment="Top" CommandParameter="{Binding}"
                                                     Command="{Binding DataContext.AddMissionCommand, ElementName=MapView}"
                                                     Visibility="{Binding CanAdd, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                                <TextBlock Text="+" Style="{StaticResource FilterLabelStyle}" />
+                                                <TextBlock Text="+" Style="{StaticResource MapLabelStyle}" />
                                             </Button>
-                                            <Button x:Name="RemoveMission" DockPanel.Dock="Left" Style="{StaticResource FilterButtonStyle}" ToolTip="Take out of your plan"
+                                            <Button x:Name="RemoveMission" DockPanel.Dock="Left" Style="{StaticResource MapButtonStyle}" ToolTip="Take out of your plan"
                                                     Margin="0,0,4,0" VerticalAlignment="Top" CommandParameter="{Binding}"
                                                     Command="{Binding DataContext.RemoveMissionCommand, ElementName=MapView}"
                                                     Visibility="{Binding CanRemove, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                                <TextBlock Text="−" Style="{StaticResource FilterLabelStyle}" />
+                                                <TextBlock Text="−" Style="{StaticResource MapLabelStyle}" />
                                             </Button>
-                                            <TextBlock Style="{StaticResource LegendTextStyle}" TextWrapping="Wrap"><Run Text="{Binding Text, Mode=OneWay}" /><Run Text="{Binding State, Mode=OneWay}" Foreground="{StaticResource NoticeForegroundBrush}" /></TextBlock>
+                                            <TextBlock Style="{StaticResource MapTextStyle}" TextWrapping="Wrap"><Run Text="{Binding Text, Mode=OneWay}" /><Run Text="{Binding State, Mode=OneWay}" Foreground="{StaticResource NoticeForegroundBrush}" /></TextBlock>
                                         </DockPanel>
                                     </DataTemplate>
                                     <!-- The matrix's scroll bars in both directions: the overlay's slim bar in the legend's colour. -->
@@ -1167,6 +1178,9 @@
                                                 <Setter Property="Visibility" Value="Collapsed" />
                                             </Trigger>
                                         </Style.Triggers>
+                                    </Style>
+                                    <Style x:Key="MapBlockIfTextStyle" TargetType="TextBlock" BasedOn="{StaticResource BlockIfTextStyle}">
+                                        <Setter Property="Foreground" Value="{DynamicResource MapPanelForegroundBrush}" />
                                     </Style>
                                 </DockPanel.Resources>
 
@@ -1334,14 +1348,14 @@
                                              missions with [+] (the focus filters the list, Martin's R3). -->
                                         <StackPanel x:Name="CustomBar">
                                             <DockPanel Visibility="{Binding HasCustom, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                                <Button x:Name="ClearCustomButton" DockPanel.Dock="Right" Command="{Binding ClearCustomCommand}" Style="{StaticResource FilterButtonStyle}"
+                                                <Button x:Name="ClearCustomButton" DockPanel.Dock="Right" Command="{Binding ClearCustomCommand}" Style="{StaticResource MapButtonStyle}"
                                                         ToolTip="Drop your plan; the station in focus stays" VerticalAlignment="Top">
-                                                    <TextBlock Text="Clear" Style="{StaticResource FilterLabelStyle}" />
+                                                    <TextBlock Text="Clear" Style="{StaticResource MapLabelStyle}" />
                                                 </Button>
-                                                <TextBlock Text="{Binding CustomSummary}" Style="{StaticResource BlockIfTextStyle}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                <TextBlock Text="{Binding CustomSummary}" Style="{StaticResource MapBlockIfTextStyle}" FontWeight="SemiBold" TextWrapping="Wrap" />
                                             </DockPanel>
                                             <ItemsControl x:Name="CustomRows" ItemsSource="{Binding CustomRows}" ItemTemplate="{StaticResource MissionRowTemplate}" Focusable="False" Margin="0,0,0,4" />
-                                            <TextBlock Text="{Binding FocusMissionsHeader}" Style="{StaticResource BlockIfTextStyle}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding FocusMissionsHeader}" Style="{StaticResource MapBlockIfTextStyle}" FontWeight="SemiBold" />
                                             <ItemsControl x:Name="FocusMissions" ItemsSource="{Binding FocusMissions}" ItemTemplate="{StaticResource MissionRowTemplate}" Focusable="False" />
                                         </StackPanel>
                                         </ScrollViewer>
@@ -1352,18 +1366,23 @@
                                             <!-- T13.7c (D130): the clicked edge's missions, pinned over the map's top right, in the
                                                  map's own window (no popup: no window of its own to take the focus or the click-through). -->
                                             <Border x:Name="EdgePanel" HorizontalAlignment="Right" VerticalAlignment="Top" MaxWidth="420" Margin="4" Padding="6,4"
-                                                    Background="{DynamicResource WindowOpaqueBackgroundBrush}" BorderBrush="{DynamicResource LegendForegroundBrush}" BorderThickness="1"
+                                                    Background="{DynamicResource MapPanelBackgroundBrush}" BorderBrush="{DynamicResource MapPanelForegroundBrush}" BorderThickness="1"
                                                     MaxHeight="{Binding ActualHeight, ElementName=RouteMap}" DataContext="{Binding EdgePanel}"
                                                     Visibility="{Binding DataContext.HasEdgePanel, ElementName=MapView, Converter={StaticResource BooleanToVisibilityConverter}}">
                                                 <DockPanel>
                                                     <DockPanel DockPanel.Dock="Top">
-                                                        <Button x:Name="ClosePanelButton" DockPanel.Dock="Right" Style="{StaticResource FilterButtonStyle}" ToolTip="Close" VerticalAlignment="Top"
+                                                        <Button x:Name="ClosePanelButton" DockPanel.Dock="Right" Style="{StaticResource MapButtonStyle}" ToolTip="Close" VerticalAlignment="Top"
                                                                 Command="{Binding DataContext.ClosePanelCommand, ElementName=MapView}">
-                                                            <TextBlock Text="×" Style="{StaticResource FilterLabelStyle}" />
+                                                            <TextBlock Text="×" Style="{StaticResource MapLabelStyle}" />
                                                         </Button>
-                                                        <TextBlock Text="{Binding Header}" Style="{StaticResource LegendTextStyle}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                        <TextBlock Text="{Binding Header}" Style="{StaticResource MapTextStyle}" FontWeight="SemiBold" TextWrapping="Wrap" />
                                                     </DockPanel>
                                                     <ScrollViewer Focusable="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                                        <ScrollViewer.Resources>
+                                                            <Style TargetType="ScrollBar" BasedOn="{StaticResource SlimScrollBarStyle}">
+                                                                <Setter Property="Foreground" Value="{DynamicResource MapPanelForegroundBrush}" />
+                                                            </Style>
+                                                        </ScrollViewer.Resources>
                                                         <ItemsControl x:Name="EdgePanelRows" ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource MissionRowTemplate}" Focusable="False" />
                                                     </ScrollViewer>
                                                 </DockPanel>

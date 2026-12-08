@@ -107,7 +107,7 @@ Reihenfolge (Startprompt Martin, 07.12.2026): Shipdata-Session `ships-2026.12.1`
 [`sc-cargoplan-shipdata`](https://github.com/MRiediger/sc-cargoplan-shipdata), nicht Teil dieses Blocks) → **B21**
 Loader-Duplikat (bis 17.12.2026) → **T13.9** Hauling-Daten nach dem ersten Frame, danach Dependabot-PR #37 → **K19**
 Karte: Panel-Farben und Zoom (F18, F19) → **K20** Pendel-Loops (F20, D135) → **K21a** Planetary im Planer (F21, D136) →
-**K21b** Planetary auf der Karte → **Release v0.10.0**. Ein Task pro Session, A7-Stopp ab drei Dateien, Merge `--no-ff`
+**K19b** Bogenkanten (F19, vor K21b, Martin 08.12.2026) → **K21b** Planetary auf der Karte → **Release v0.10.0**. Ein Task pro Session, A7-Stopp ab drei Dateien, Merge `--no-ff`
 erst nach Abnahme. **Version 0.10.0 (Minor, Martin 07.12.2026) ohne Schema-Bump:** routes.json und settings.json bleiben
 Schema 3, alles Neue additiv (D105-Muster); Minor wegen der zwei Planer-Klassen und des neuen `kind`-Worts `shuttle`, das
 v0.9.2 nicht liest. Nächste freie D-Nummer: **D135** (K20), D136 (K21a). Die Abschluss-Session archiviert nach
@@ -209,6 +209,113 @@ Ergebnis gegen das Ziel: leerer Ordner −58 ms gegen `main` (767 zu 825), +38 m
 | Messskript im Repo, Tabellen hier | **erfüllt:** `tools/measure-first-frame.ps1`, Tabelle oben |
 
 Doku: D118-Addendum T13.9, `docs/hauling-data-format.md` (Addendum T13.9), CLAUDE.md (Struktur, Befehle).
+
+
+### [x] K19 Karte: Panel-Farben und Zoom (F18, F19) (08.12.2026)
+
+**Warum:** Das Missions-Panel der Karte (`EdgePanel`, T13.7c) hat keine eigene Farbe: Hintergrund ist der
+Fensterhintergrund auf 100 % Deckkraft (`WindowOpaqueBackgroundBrush`, bei Martins Look cyan), Rand und Text die
+Legendenfarbe (F18). Kanten in ähnliche Richtung liegen bei 6× noch übereinander (Port Tressler, MIC-L1, MIC-L2), der
+Zoom endet zu früh (F19).
+
+**Akzeptanz (Bild-Gate, Martin):** Panel in beiden Extrem-Looks lesbar; Farben im Settings-Fenster ändern → Panel und
+Leiste unter der Karte folgen sofort; Port Tressler bei 24× – MIC-L1, MIC-L2 und die Fernkanten einzeln anklickbar;
+Neustart behält den Look. Gate-Material: Bild von Port Tressler bei 6× und 24× (Knoten und Labels konstant in
+Bildschirmpixeln, Pfeile ab √3); Rückweg auf v0.9.2 gemessen (settings.json und Look-Import).
+
+**Plan (08.12.2026, Branch `feat/k19-map-panel-zoom` ab `d93ef9d`, Freigabe mit K1, E1, E2):**
+
+1. Tests zuerst rot: `appearance.map` fehlend / Default / eigen / ungültig in settings.json und Look-Datei, Look-Gleichheit
+   Preset ↔ Custom, `ThemeResources` mit zwei Brushes, WCAG-Kontrast des Defaults ≥ 7:1, `MaxZoom` 24 mit Clamp,
+   `ArrowsFromZoom` = √3, Treffertest bei 24× um Port Tressler.
+2. App: `MapAppearance(PanelBackground, PanelForeground)` nach dem Muster `PlanAppearance` (`OwnOnly`, `EffectiveMap`,
+   `AppearanceRules`, `LookFile`, `ThemeResources`, zwei `ColourField`s, Reset im Abschnitt „Plan tab“).
+3. XAML: Panel-Hintergrund und -Rand aus `map`; Text der Missionszeilen, Kopf- und Summenzeilen in Panel und Leiste aus
+   `map.panelForeground`; Status-Run bleibt Notice-Farbe; Buttons in Panel und Leiste ebenfalls (P7).
+4. Zoom: `MaxZoom` 6 → 24, `ArrowsFromZoom` als Konstante √3; `RouteMapTimingTests` je Rad-Raste auch bei 24×.
+5. Doku: D128-Addendum K19 (mit D30), `docs/settings-format.md` (`appearance.map`, Rückweg), CLAUDE.md.
+6. Bild-Gate (Martin) mit Bildern bei 6× / 24× und Rückweg-Messung.
+
+Präzisierungen in der Planphase, ratifiziert durch Freigabe:
+- P1 (mit K1): `map.panelBackground` gilt nur für das Panel (deckend über der Karte); `map.panelForeground` für Panel
+  und Leiste unter der Karte. Die Leiste bleibt auf dem Fensterhintergrund wie die Legende; zeigt das Gate sie im
+  hellsten Look unlesbar, entscheidet Martin dort.
+- P2 `ArrowsFromZoom` fest √3 ≈ 1,73 (das geometrische Mittel ergäbe mit 24 3,46).
+- P3 `appearance.map` nur geschrieben, wenn nicht Default (v0.9.2 lehnt einen unbekannten Schlüssel in `appearance` ab,
+  `UnmappedMemberHandling.Disallow`).
+- P4 Reset im Abschnitt „Plan tab“ nimmt die Map-Farben mit (D30).
+- P5 WCAG-Kontrast ≥ 7:1 statt ΔE gegen die Stopfarben (der Text ist unbunt).
+- P6 D128-Addendum statt neuer D-Nummer (D135/D136 bleiben für K20/K21a).
+- E1 24× am gerenderten Bild: `RenderTargetBitmap` von Port Tressler bei 6× und 24× ins Gate-Material.
+- E2 Rückweg auch für die Look-Datei: v0.9.2 am Download, settings.json und Look-Import; die Zeile für die
+  v0.10.0-Notes nennt beides.
+- P7 [+], [−], × und „Clear“ in Panel und Leiste nehmen `map.panelForeground`; der Rahmen eines Text-Buttons folgt seiner
+  Textfarbe (`TemplateBinding Foreground`, alle anderen Buttons unverändert). Sonst verschwinden sie bei eigenen Farben.
+- P8 F19 bleibt offen: Kollineare Kanten sind zoomunabhängig (Befund unten); K19 behält 24× für Knoten und die übrigen
+  Kanten, die Trennung kommt mit K19b (Bogenkanten), kein Bündel-Panel.
+
+**Abnahme (08.12.2026, Martin):** Bild-Gate der Farben bestanden; F19 bleibt offen (P8 → K19b).
+
+**Stand (08.12.2026, vor dem Bild-Gate):**
+- Tests zuerst rot: 26 Compile-Fehler (`MapAppearance`, `Map`, `EffectiveMap`, Theme-Keys); der 24×-Test fiel zur
+  Laufzeit an `MaxZoom`. Mutationen: `ArrowsFromZoom` = √(Min · Max) → 2 rot; Map-Textfarbe = Legendenfarbe → 1 rot.
+- Buttons in Panel und Leiste: P7 (Präzisierung in der Planphase, ratifiziert durch Freigabe).
+- E1, gemessen (Pin, 1100 × 700, Rang senior, Stanton): Knoten je bei 24× zentriert auf der Scheibe getroffen;
+  Scheiben und Label-Größe bei 6× und 24× gleich. Bilder per `CARGOPLAN_MAP_PNG` (`map-Stanton-tressler-6x.png`,
+  `-24x.png`). **Befund (P8, F19 bleibt offen → K19b):** Kanten je Knoten mit ±2 px Zieltoleranz einzeln treffbar (Pixel der
+  eigenen Linie, alle 5 Querversätze treffen sie):
+
+  | Kanten | 6× | 24× |
+  |---|---|---|
+  | auf der Achse MIC-L2 – Port Tressler – MIC-L1 – MIC-L3 (Tressler ↔ L1, ↔ L2, ↔ L3, L1 ↔ L2, L1/L2 → L3) | 0 px | 0 px |
+  | Port Tressler → microTech (surface) | 143 px | 475 px |
+  | zu MIC-L4, MIC-L5 | 373–543 px | 373–546 px |
+
+  Die Lagrange-Punkte liegen auf der Linie Stern–Planet, Port Tressler fast darauf; Zoom spreizt Knoten, keine
+  kollinearen Linien (sie liegen 3 px versetzt übereinander, `TwoWayOffsetPx`). 24× löst F19 für diese Achse nicht.
+- Rad-Raste (`RouteMapTimingTests`, Release, Median aus 3 Läufen): ab Fit Stanton 1,20 ms, Pyro 2,03 ms; um 24×
+  Stanton 1,25 ms, Pyro 2,27 ms. Max-Ausreißer bis 12,6 ms auch ab Fit (150 Proben, nicht 24×-spezifisch).
+- **Rückweg v0.9.2 (Download `SC-CargoPlan-v0.9.2-win-x64.zip`):**
+
+  | Datei | ohne eigene Map-Farben | mit eigenen Map-Farben |
+  |---|---|---|
+  | settings.json (`--data-dir`) | liest wie bisher | „Settings not loaded, using defaults (The JSON property 'map' could not be mapped to any .NET member contained in type 'CargoPlan.App.Settings.AppearanceSettings'.)“, Defaults, `.bak` beim ersten Speichern |
+  | Look-Export (v0.9.2-`LookFile.Read` per Reflection) | importiert, keine Zeile | ganze Datei abgelehnt: „The JSON property 'map' could not be mapped to any .NET member contained in type 'CargoPlan.App.Settings.LookAppearance'.“ |
+
+  Zeile für die v0.10.0-Notes: *Going back to v0.9.2 with map panel colours of your own: v0.9.2 ignores settings.json and
+  starts with defaults (your file is kept as settings.json.bak), and refuses a look file exported with them; reset the
+  "Plan tab" colours before going back.*
+
+### [ ] K19b Karte: Bogenkanten (F19) (08.12.2026)
+
+**Warum:** K19 hat gemessen, dass kollineare Kanten zoomunabhängig übereinanderliegen: MIC-L1/L2/L3 liegen auf der
+Geraden Stern–microTech, Port Tressler dicht daran; die vier Achsenkanten um Port Tressler sind mit ±2 px Zieltoleranz
+bei 6× und 24× auf 0 px einzeln treffbar (Tabelle in K19). Vor K21b, das „Karte bitgleich“ verlangt: K19b ändert die
+Map-Bilder.
+
+**Auftrag (Martin, 08.12.2026):**
+- Kanten als flache Bögen statt Geraden (quadratische Bézier; Standard in Graphdarstellungen, z. B. D3 linkArc, Gephi).
+- Wölbung in Bildschirmpixeln, proportional zur Kantenlänge auf dem Bildschirm, geklemmt (Vorschlag 8–40 px; Bild-Gate
+  entscheidet). Kollineare Kanten verschiedener Länge bekommen verschiedene Bögen und trennen sich in der Mitte um die
+  Differenz – bei jedem Zoom.
+- Seite deterministisch: immer rechts in kanonischer Richtung (vom sternnäheren Knoten aus), damit das Bild stabil ist
+  und Hin/Rück nicht wandert. Beide Richtungen bleiben eine Kante mit Panel wie heute.
+- Pfeile, Route-Markierung (violett), Fokus-Dimmung folgen der Kurve (Tangente am Stützpunkt).
+- Treffertest: Abstand zum Bogen über ~16 Stützpunkte, `NodeHitPx` unverändert. Rad-Raste weiter im 5-ms-Budget,
+  Messung wie K19.
+- Tests zuerst (rot): Bogen degeneriert bei sehr kurzen Kanten zur Geraden (Wölbung ≥ Minimum erst ab Mindestlänge);
+  zwei kollineare Kanten verschiedener Länge haben in der Mitte ≥ 8 px Abstand bei 1× und bei 24×; Treffertest trifft
+  jede der vier Achsenkanten um Port Tressler einzeln (K19-Tabelle als Soll, 0 px → > 0 px); Seite der Wölbung
+  unabhängig von der Reihenfolge der Endpunkte.
+- Baselines: Map-Bilder ändern sich – neue Baselines, kein „bitgleich“ gegen heute.
+- Doku: D128-Addendum (Bogen statt Gerade; Gegenargument: Bögen suggerieren Flugbahnen, die es nicht gibt – Konsequenz:
+  Wölbung klein halten), CLAUDE.md Zeile Karte, Wiki „Plan tab“ ein Satz.
+
+**Akzeptanz (Bild-Gate, Martin):** Port Tressler bei 1×, 6×, 24× – vier Achsenkanten unterscheidbar und einzeln
+anklickbar; Stanton gesamt bei Fit nicht unruhiger als heute. Fallback bei Ablehnung: Gerade bleibt, F19 zurück ins
+Backlog mit Auslöser.
+
+Branch `feat/k19b-arc-edges` ab `main` nach dem K19-Merge; Plan zur Freigabe (A7).
 
 ---
 

@@ -88,6 +88,7 @@ public static class AppearanceRules
         var crates = appearance.Crates;
         var buttons = appearance.Buttons;
         var plan = appearance.EffectivePlan;
+        var map = appearance.EffectiveMap;
 
         AppearanceSettings normalized = new(
             window with
@@ -136,6 +137,12 @@ public static class AppearanceRules
                 OpenForeground = check.Colour("plan.openForeground", plan.OpenForeground, PlanAppearance.Default.OpenForeground),
                 SeenForeground = check.Colour("plan.seenForeground", plan.SeenForeground, PlanAppearance.Default.SeenForeground),
                 FilledForeground = check.Colour("plan.filledForeground", plan.FilledForeground, PlanAppearance.Default.FilledForeground),
+            },
+            map with
+            {
+                // No least alpha: the panel lies over the window's background, which takes the clicks already.
+                PanelBackground = check.Colour("map.panelBackground", map.PanelBackground, MapAppearance.Default.PanelBackground),
+                PanelForeground = check.Colour("map.panelForeground", map.PanelForeground, MapAppearance.Default.PanelForeground),
             });
 
         return (normalized, check.Problems);

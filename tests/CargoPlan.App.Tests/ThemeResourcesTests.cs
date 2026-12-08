@@ -73,6 +73,23 @@ public sealed class ThemeResourcesTests
     }
 
     [Fact]
+    public void The_map_panel_takes_the_map_colours_and_no_longer_the_windows()
+    {
+        // K19 (F18): the panel's own background, not the window's at full alpha; its text for panel and bar under the map.
+        var defaults = Applied(AppearanceSettings.Default);
+        var own = Applied(AppearanceSettings.Default with
+        {
+            Window = WindowAppearance.Default with { Background = "#A000C0C0" },
+            Map = new MapAppearance("#FFF0F0F0", "#FF202020"),
+        });
+
+        (ColorOf(defaults, Keys.MapPanelBackgroundBrush), ColorOf(defaults, Keys.MapPanelForegroundBrush)).Should().Be(
+            (Color.FromArgb(0xF0, 0x14, 0x14, 0x14), Color.FromRgb(0xE6, 0xE6, 0xE6)));
+        (ColorOf(own, Keys.MapPanelBackgroundBrush), ColorOf(own, Keys.MapPanelForegroundBrush)).Should().Be(
+            (Color.FromRgb(0xF0, 0xF0, 0xF0), Color.FromRgb(0x20, 0x20, 0x20)));
+    }
+
+    [Fact]
     public void A_font_size_overrides_the_windows_size()
     {
         var resources = Applied(AppearanceSettings.Default with { Legend = LegendAppearance.Default with { FontSize = 16 } });

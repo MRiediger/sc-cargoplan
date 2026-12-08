@@ -104,6 +104,42 @@ public class OverlayRouteXamlTests
     }
 
     [Fact]
+    public void The_map_panel_takes_the_map_colours_and_the_bar_below_the_map_only_their_text()
+    {
+        // K19 (F18, K1): the panel lies opaque over the map in appearance.map's background, framed in its text colour; the bar
+        // stays on the window's background like the legend. Text and buttons of both, the mission rows included, in the map's
+        // text colour; a row's state stays in the notice colour.
+        var root = Root();
+        var panel = Named(root, "EdgePanel");
+        ((string?)panel.Attribute("Background")).Should().Be("{DynamicResource MapPanelBackgroundBrush}");
+        ((string?)panel.Attribute("BorderBrush")).Should().Be("{DynamicResource MapPanelForegroundBrush}");
+
+        var bar = Named(root, "CustomBar");
+        new[] { bar, bar.Parent! }.Should().OnlyContain(e => e.Attribute("Background") == null, "the bar has no background of its own");
+
+        string[] windowLooks =
+        [
+            "{StaticResource LegendTextStyle}", "{StaticResource BlockIfTextStyle}", "{StaticResource FilterLabelStyle}",
+            "{StaticResource FilterButtonStyle}", "{DynamicResource LegendForegroundBrush}",
+        ];
+        foreach (var part in new[] { panel, bar, Keyed(root, "MissionRowTemplate") })
+        {
+            part.DescendantsAndSelf().SelectMany(e => e.Attributes()).Select(a => a.Value)
+                .Should().NotContain(v => windowLooks.Any(v.Contains), (string?)part.Attribute(X + "Name") ?? "MissionRowTemplate");
+        }
+
+        foreach (var key in new[] { "MapTextStyle", "MapBlockIfTextStyle", "MapLabelStyle", "MapButtonStyle" })
+        {
+            Keyed(root, key).Elements().Should().Contain(
+                e => (string?)e.Attribute("Property") == "Foreground" && (string?)e.Attribute("Value") == "{DynamicResource MapPanelForegroundBrush}", key);
+        }
+
+        // A text button's frame is its text colour, so the map's buttons are framed in the map's colour, every other as before.
+        Keyed(root, "TextButtonStyle").Descendants().Single(e => e.Name.LocalName == "Border").Attribute("BorderBrush")!.Value
+            .Should().Be("{TemplateBinding Foreground}");
+    }
+
+    [Fact]
     public void The_block_Plan_follows_the_station_bar_in_the_legends_scroll_so_it_scrolls_with_the_legend()
     {
         // U9.1: above the legend, in its look; "scrolls with the legend, not on its own" (startprompt 6a). Since B19 the
