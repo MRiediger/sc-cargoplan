@@ -116,7 +116,7 @@ v0.9.2 nicht liest. Nächste freie D-Nummer: **D135** (K20), D136 (K21a). Die Ab
 Stand 08.12.2026: `ships-2026.12.1` ist nicht veröffentlicht (Latest `ships-2026.12`), B21 wartet; der Block beginnt mit
 T13.9 (Startprompt: „sonst mit T13.8 beginnen und B21 nachziehen“).
 
-### [ ] T13.9 Hauling-Daten nach dem ersten Frame laden (08.12.2026)
+### [x] T13.9 Hauling-Daten nach dem ersten Frame laden (08.12.2026)
 
 **Warum:** v0.8.0 zeichnet den ersten Frame im Median 79 ms später als v0.7.0 (785 zu 706 ms, Hauling allein 39 ms),
 v0.9.1 kalt 1 432 ms (Auslöser der Backlog-Zeile, Release v0.9.2 Halt 3). Vor dem Fenster laufen heute synchron Hauling
@@ -198,6 +198,18 @@ routes.json 0–1 ms). Die Positionen tragen jetzt den Kaltstart des JSON-Lesens
 Ergebnis gegen das Ziel: leerer Ordner −58 ms gegen `main` (767 zu 825), +38 ms gegen v0.7.0 (729, heute gemessen;
 706 in Halt 3 v0.8.0); Martins Ordner −430 ms (1 075 zu 1 505), dort bleibt der erste Frame über 1 s.
 
+**Abnahme (Martin, 08.12.2026): Halt 2 bestanden, +38 ms gegen v0.7.0 akzeptiert.**
+
+| Kriterium | Ergebnis |
+|---|---|
+| Erster Frame im Bereich von v0.7.0 | **erfüllt (Martin):** 767 zu 729 ms Median, leerer Ordner, über dem Spiel; +38 ms akzeptiert |
+| Cargo-Reiter im ersten Frame bildgleich zu v0.9.2 | **bestanden:** Sichtprüfung Martin über dem Spiel mit laufender Route (Gate-Ordner, abwechselnd v0.9.2 und Branch); Test `The_block_and_the_bar_draw_from_the_positions_alone_before_the_templates_come` |
+| Plan-Reiter: Ladezeile, danach wie heute, genau ein Loops-Lauf | **bestanden:** Sichtprüfung Martin; Tests `Until_the_hauling_data_come_…`, `The_late_data_show_…_ask_for_the_loops_once` |
+| Scan kurz nach dem Start wie heute | **erfüllt:** `ScanRunner` wartet auf die Templates, Test `A_scan_waits_for_the_hauling_data_and_then_runs_as_ever` |
+| Messskript im Repo, Tabellen hier | **erfüllt:** `tools/measure-first-frame.ps1`, Tabelle oben |
+
+Doku: D118-Addendum T13.9, `docs/hauling-data-format.md` (Addendum T13.9), CLAUDE.md (Struktur, Befehle).
+
 ---
 
 ## Backlog (nur bei Bedarf)
@@ -226,6 +238,11 @@ Kein Plan, sondern Reaktion: wird erst zum Task, wenn der Anlass eintritt.
 - routes.json-Lesen beim Start (T13.9, E1): 17–20 ms für 56 KB / 91 Beobachtungen ist hoch, vermutlich die
   Schlüsselauflösung der Beobachtungen; bleibt synchron vor dem ersten Frame (P2 T13.9), nicht in T13.9 angefasst.
   **Auslöser:** routes.json-Lesen > 50 ms im Log (`Routes: … read N ms`) oder > 300 Beobachtungen.
+
+- Erster Frame mit Spielerdaten über 1 s (T13.9, Serie B): Martins Datenordner 1 075 ms gegen 767 ms leer, nach T13.9
+  ohne Hauling-Anteil; Ursache nicht untersucht (Kandidaten: heruntergeladener Datenstand mit 111 Schiffen, Plan mit
+  Missionen, Holo-Cache, Look). **Auslöser:** Nutzer-Report über einen langsamen Start oder Median über 1,2 s mit
+  Spielerdaten in einer Release-Prüfung; dann je Kandidat mit `tools/measure-first-frame.ps1 -DataTemplate` messen.
 
 - → **T13.9** (Backlog V). Hauling-Daten und `routes.json` erst nach dem ersten Frame laden (T13.8, Halt 3): v0.8.0 zeigt den ersten Frame im
   Median 79 ms später als v0.7.0 (785 zu 706 ms, abwechselnd je 3 Starts aus den veröffentlichten ZIPs; Hauling allein
