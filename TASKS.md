@@ -231,6 +231,16 @@ Zeile des Filters.
 - Release-Notes-Zeile dazu: *Loops: the Area button (Stellar, Planetary, All areas) now filters the loops too.*
 - Gate-Punkt: Area auf Planetary → nach einem Lorville-Scan erscheinen die Zeilen, auf Stellar verschwinden sie wieder.
 
+**E4 (Gate-Befund Martin zu E3, 09.12.2026, vor dem Merge):** Area „Planetary“ und „Local“ zeigten in Loops eine
+leere Fläche ohne Hinweis. Leerzustand je Area als Textzeile an der Stelle der Liste (`LoopsNote`, Muster „needs
+scans“, keine Notice): Planetary ohne Zeilen → „No planetary loops yet – scan offers at a surface location (Lorville,
+an outpost); loops appear from your scans.“; Local und Interstellar → „Loops plan stellar and planetary contracts;
+local and interstellar show in the matrix and on the map.“; Stellar und All areas unverändert (dort steht immer
+mindestens der LEO-Ring, bisher ohne eigenen Leertext). Vorrang wie bisher: kein Schiff, wird gerechnet, kein System.
+- Tests zuerst rot (1), danach grün: App `RoutesViewModelTests` (+1: Stellar ohne Zeile, Planetary leer mit Zeile,
+  nach dem Scan Zeile und keine Zeile Text, Local und Interstellar mit Zeile, All areas ohne). Golden unverändert.
+- Mutationen, je zurückgenommen: Planetary-Zeile auch mit Zeilen → 1 rot; Local/Interstellar ohne Zeile → 1 rot.
+
 ### [x] K20 Pendel-Loops (F20, D135) (09.12.2026)
 
 **Warum:** Martin will die besten Pendelrouten zwischen zwei Orten sehen, hin **und** zurück mit den Verträgen, die ins

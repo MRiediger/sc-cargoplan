@@ -1080,13 +1080,7 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
         }
 
         var system = Systems[_system].Value;
-        LoopsNote = (_ship, _loopsComputed, system) switch
-        {
-            (null, _, _) => "Loops: no ship",
-            (_, false, _) => "Loops: working them out …",
-            (_, _, null) => "No loops for this system.",
-            _ => null,
-        };
+
         // The switch lives here, not in Core: off, Rank gets no measurements and every row is the model's (T13.6c).
         var times = _settings.Times.Loop;
         var measured = _settings.UseMeasured ? _measured : null;
@@ -1094,6 +1088,18 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
             ? []
             : [.. Loops.Rank(_loops.Where(l => l.System == system && (Types[_type].Value is not { } type || l.Kind == type) && InArea(l)), Sorts[_sort].Value, times, measured)
                 .Select(l => Row(l, times, _measured, _settings.UseMeasured) is var row && IsChosen(row.Loop, row.Title) ? row with { Chosen = true } : row)];
+
+        // E4 of K21a (D136): an empty list says why, in its place; local and interstellar are not the planner's.
+        LoopsNote = (_ship, _loopsComputed, system, Areas[_area].Value) switch
+        {
+            (null, _, _, _) => "Loops: no ship",
+            (_, false, _, _) => "Loops: working them out …",
+            (_, _, null, _) => "No loops for this system.",
+            (_, _, _, HaulMissionType.Local or HaulMissionType.Interstellar) => "Loops plan stellar and planetary contracts; local and interstellar show in the matrix and on the map.",
+            (_, _, _, HaulMissionType.Planetary) when LoopRows.Count == 0 =>
+                "No planetary loops yet – scan offers at a surface location (Lorville, an outpost); loops appear from your scans.",
+            _ => null,
+        };
         BuildStart();
     }
 

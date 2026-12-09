@@ -508,6 +508,39 @@ public sealed class RoutesViewModelTests
         asked.Should().BeEmpty("the area only filters the loops worked out");
     }
 
+    [Fact]
+    public void An_empty_loop_list_says_why_for_its_area_and_the_line_goes_once_a_row_is_there()
+    {
+        // E4 of K21a: in place of the list, as the LEO ring's "needs scans", no notice.
+        var bulk = SeniorBulk with { Uuid = "bulk", DropoffPool = ["Lorville"] };
+        var model = Model([bulk, Quartz], positions: Hurston);
+        model.NextCommand.Execute("view");
+        model.NextCommand.Execute("view");
+        model.ShowShip(HullB);
+        Compute(model);
+        model.LoopsNote.Should().BeNull("Stellar has its rows");
+
+        model.PreviousCommand.Execute("area");
+        (model.AreaLabel, model.LoopRows.Count).Should().Be(("Planetary", 0));
+        model.LoopsNote.Should().Be("No planetary loops yet – scan offers at a surface location (Lorville, an outpost); loops appear from your scans.");
+
+        model.ShowObserved(SeenOnHurston(Quartz, "Lorville", "Ita"));
+        Compute(model);
+        model.LoopRows.Should().ContainSingle();
+        model.LoopsNote.Should().BeNull();
+
+        const string NotPlanned = "Loops plan stellar and planetary contracts; local and interstellar show in the matrix and on the map.";
+        model.PreviousCommand.Execute("area");
+        (model.AreaLabel, model.LoopRows.Count, model.LoopsNote).Should().Be(("Local", 0, NotPlanned));
+        model.NextCommand.Execute("area");
+        model.NextCommand.Execute("area");
+        model.NextCommand.Execute("area");
+        (model.AreaLabel, model.LoopRows.Count, model.LoopsNote).Should().Be(("Interstellar", 0, NotPlanned));
+        model.NextCommand.Execute("area");
+        model.AreaLabel.Should().Be("All areas");
+        model.LoopsNote.Should().BeNull();
+    }
+
     // --- Loops (T13.4, D124) ---
 
     private const string ArcL1 = "ARC-L1 Wide Forest Station";
