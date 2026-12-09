@@ -17,8 +17,10 @@ shows it in a translucent window next to the game.
 - Drag, turn, split and merge crates to match what the cargo elevator really did.
 - Mark each delivery loaded, then delivered at its stop; undo any step.
 - A **Plan** tab for the run before you fly it: the hauling contracts of your hub as a matrix, a recipe for your ship,
-  loops ranked by aUEC per hour or per crate, and a map. Start a plan; at the terminal F3 on an offer marks its line
-  seen, F3 on the accepted contract fills it, and a station bar takes you through the stops.
+  loops ranked by aUEC per hour or per crate (hub rings, direct runs, shuttles to one station and back, planetary and
+  local runs from your scans), and a map that folds each planet's board into one dot when zoomed out. Start a plan; at
+  the terminal F3 on an offer marks its line seen, F3 on the accepted contract fills it, and a station bar takes you
+  through the stops.
 - **VR mode** (Windows 11, SteamVR): the overlay mirrored into your headset, placed relative to your head; you still
   work it at the desktop window, and in the mobiGlas a key of yours unlocks it (VR edit). More:
   [VR mode](https://github.com/MRiediger/sc-cargoplan/wiki/VR-mode).
@@ -147,6 +149,16 @@ Seen lines in the plan are new in v0.9.2:
   plan, no observed contracts and no measured loop times. Click **End plan** first.
 - Going back to v0.9.1 after you changed the plan colours or the plan block: v0.9.1 starts with the default settings.
   Use **Reset to defaults** in the Plan tab section first.
+
+Shuttles, planetary and local contracts and the new map are new in v0.10.0:
+
+- Planetary and local loops come only from your scans: the game data leave one side of most of these contracts open.
+  Scan offers at a surface location first.
+- Going back to v0.9.2 while a shuttle plan runs: v0.9.2 can't read `routes.json` and shows no plan, no observed
+  contracts and no measured loop times. Click **End plan** first. v0.9.2 drops finished shuttle rounds.
+- Going back to v0.9.2 after you changed the loop list's **Type**, the time per surface landing or the map's lines or
+  panel colours: v0.9.2 starts with the default settings. Set **Type: all** and use **Reset to defaults** in the Plan
+  tab and Map sections first.
 
 All known issues: [Troubleshooting](https://github.com/MRiediger/sc-cargoplan/wiki/Troubleshooting#known-issues).
 
