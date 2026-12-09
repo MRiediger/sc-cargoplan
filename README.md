@@ -31,7 +31,7 @@ shows it in a translucent window next to the game.
 ![The MISC Hull B with its tilted racks in the ship's hologram](docs/images/ships-hull-b.png)
 <!-- SHOT: H15 -->
 
-![The Plan tab's map of Stanton zoomed in: stations around the star, contracts as faint arcs, dashed for game data only](docs/images/plan-map.png)
+![The Plan tab's map of Stanton at fit: one dot per planet with the contracts inside, bundled contracts between them as faint arcs](docs/images/plan-map.png)
 <!-- SHOT: P4 -->
 
 More: [Plan tab](https://github.com/MRiediger/sc-cargoplan/wiki/Plan-tab).

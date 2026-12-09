@@ -114,14 +114,14 @@ Pickup Lorville for every row, fill order Bow first. 29 of 64 SCU; rack 4 stays 
 ## Plan tab (v0.8.0, outside the game)
 
 All five: MISC Hull B, hub Everus Harbor, overlay about 1100 × 700, look preset **Default**, no game behind the overlay,
-started with `--data-dir` on a clean folder; the README shows P4 by its file in the main repo. Recorded by Martin on 26 Nov 2026 for v0.8.0 (Halt 1 of T13.8): P1 1163 × 712, P2 761 × 381, P3 561 × 892, P4 1074 × 798, P5 442 × 938 (the Cargo tab, narrow as at the elevator). Retaken by Martin on 9 Dec 2026 for v0.10.0 (Halt 1, E3), MISC Hull B, Rank ≤ Experienced, with his own scans: P3 756 × 993, P4 1056 × 1002.
+started with `--data-dir` on a clean folder; the README shows P4 by its file in the main repo. Recorded by Martin on 26 Nov 2026 for v0.8.0 (Halt 1 of T13.8): P1 1163 × 712, P2 761 × 381, P3 561 × 892, P4 1074 × 798, P5 442 × 938 (the Cargo tab, narrow as at the elevator). Retaken by Martin on 9 Dec 2026 for v0.10.0 (Halt 1, E3), MISC Hull B, Rank ≤ Experienced, with his own scans, from a copy of his data without the `ships-2026.12` download (no Hyun notice) and with the plan ended (Halt 2): P3 756 × 993, P4 768 × 856.
 
 | Id | Prio | File | Type | Page | What happens (start → end) | Max. | State |
 |---|---|---|---|---|---|---|---|
 | P1 | must | `plan-matrix.png` | PNG | Plan-tab | Plan tab, view **Matrix**, Stanton, Stellar: cells `n · aUEC`, short L-station names | – | Clean data folder, Rank ≤ Master |
 | P2 | nice | `plan-recipe.png` | PNG | Plan-tab | View **Recipe**, `Hub: Everus Harbor`: the lines, **Back**, the sum line `… fits MISC Hull B` | – | As P1 |
-| P3 | must | `plan-loops.png` | PNG | Plan-tab | View **Loops**, `Sort: ~aUEC/h`, `Type: direct`, `Stellar`: direct runs, each row with its type tag, `/crate` and its source (`templates`, `observed 1/2`); the filter row shows the **Type** and **Area** buttons (retaken for v0.10.0, K20) | – | As P1 |
-| P4 | must | `docs/images/plan-map.png` (main repo; the wiki shows it by its raw URL) | PNG | README, Plan-tab | View **Map**, Stanton, Stellar, zoomed in on Hurston and microTech: lines as flat arcs (K19b), faint at rest (K19c.1), dashed for game data only, solid for scanned; Everus Harbor in focus (retaken for v0.10.0) | – | As P1 |
+| P3 | must | `plan-loops.png` | PNG | Plan-tab | View **Loops**, `Sort: ~aUEC/h`, `Type: shuttle`, `Stellar`: shuttles, `Port Tressler ⇄ MIC-L2` on top, each row with its type tag, `/crate` and its source (`templates`, `observed 6/7`); the filter row shows the **Type** and **Area** buttons (retaken for v0.10.0, K20) | – | As P1 |
+| P4 | must | `docs/images/plan-map.png` (main repo; the wiki shows it by its raw URL) | PNG | README, Plan-tab | View **Map**, Stanton, Stellar, at fit with no plan and no focus: one cluster per planet (`microTech · 6 · 95 inside` and so on, K19c.2), bundled edges between them as flat arcs (K19b), faint at rest (K19c.1) (retaken for v0.10.0) | – | As P1 |
 | P5 | must | `plan-cargo-bar.png` | PNG | Plan-tab | Cargo tab after **Start plan** (Everus Harbor ring): the station bar `Start · Everus Harbor · …`, the block `▾ Plan: …` with its lines | – | As P1, then Start plan |
 
 **Total:** 36 shots, 17 GIF and 19 PNG; 19 must (8 GIF, 11 PNG), 17 nice. `legend-states.png` and

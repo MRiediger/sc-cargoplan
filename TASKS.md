@@ -219,6 +219,9 @@ gestrichen; K4 Pyro-Klammer gestrichen. Screenshots (E3): beide neu, Aufnahme Ma
 als Kopie von Martins Daten ohne Download `ships-2026.12` (nur Pin, keine Hyun-Notice), Plan beendet, Hull B,
 Update-Checks aus, `routes.loopsType` = shuttle; Probe am Pack: keine Notice, Loops zeigt `Port Tressler ⇄ MIC-L2`
 oben, Karte bei Fit vier Cluster (ArcCorp · 6 · 108, Crusader · 4 · 44, Hurston · 6 · 116, microTech · 6 · 95 inside).
+**Aufnahme Martin (09.12.2026, 17:04), E3 erfüllt, Abweichung aus Halt 1 erledigt:** P3 (756 × 993) `Type: shuttle`,
+Stellar, `Port Tressler ⇄ MIC-L2` oben; P4 (768 × 856) Karte bei Fit mit vier Clustern und Bündelkanten; beide ohne
+Notice. SHOTLIST, README- und Wiki-Alt-Texte auf die Bilder nachgezogen.
 
 **Vollständigkeit `git log --no-merges v0.9.2..main` (35 Commits) → Abschnitt der Notes:**
 
