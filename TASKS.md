@@ -121,7 +121,7 @@ Stand 08.12.2026: `ships-2026.12.1` ist nicht veröffentlicht (Latest `ships-202
 Planphase, ratifiziert durch Freigabe):** B21 wird in diesem Repo gebaut und gegen `ships-2026.12` getestet, ohne auf
 die Shipdata-Session zu warten; K20 kommt nach B21 auf `main`.
 
-### [ ] B21 Doppelte Schiffsdatei im Loader (09.12.2026)
+### [x] B21 Doppelte Schiffsdatei im Loader (09.12.2026)
 
 **Warum:** `ships-2026.12` liefert `hyun.json` („GAMA Hyun“) und `hy_n.json` („GAMA Hyūn“), beide `modelKey: gama-hyun`,
 gleiches Raster; die Schiffsliste zeigt die Hyun doppelt. Kriterium aus Halt 1 v0.9.1 (Backlog-Zeile unten): gleicher
@@ -178,6 +178,8 @@ der Planphase, ratifiziert durch Freigabe):**
   dann `ships-2026.12 (downloaded) …`. Präzisierung bei der Umsetzung: die CLI schreibt die Meldung ohne Präfix
   „Skipped: “, weil sie selbst mit „… skipped: …“ beginnt.
 - H3: `docs/nexus/description.bbcode` Zeile 36 („GAMA Hyun twice …“) bleibt bis zum Daten-Fix; Wiki nicht im Repo, nicht geprüft.
+
+**Abnahme (09.12.2026, Martin):** B21 abgenommen; CLI-Meldung ohne Präfix „Skipped: “ bestätigt. Danach K20.
 
 ### [x] T13.9 Hauling-Daten nach dem ersten Frame laden (08.12.2026)
 
