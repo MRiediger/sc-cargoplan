@@ -417,7 +417,7 @@ entscheidbar ist. Drei Teiltasks, je eigene Session und Freigabe (A7):
 - **K19c.3 Ports am Cluster-Rand** (optional, erst nach dem Gate von c.2): im aufgeklappten Cluster enden Außenkanten
   gebündelt am Cluster-Rand mit Beschriftung „→ ArcCorp · 12“, Panel wie in c.2. Entfällt, wenn c.2 im Gate schon reicht.
 
-#### [ ] K19c.1 Fokus-Dimmen als Default
+#### [x] K19c.1 Fokus-Dimmen als Default
 
 **Plan (08.12.2026, Branch `feat/k19c1-focus-dim` ab `4900ef2`, Freigabe mit E1, E2):**
 
@@ -469,7 +469,7 @@ Präzisierungen in der Planphase, ratifiziert durch Freigabe:
 **Gate K19c.1 (09.12.2026, Martin):** E1 nicht bestanden – 40 % / 1 px sind gesperrt über dem Spiel aus zwei Metern
 nicht lesbar. Entscheidung: kein fester Lock-Fallback, sondern K19c.1b (Regler); Abnahme von c.1 gemeinsam mit c.1b.
 
-#### [ ] K19c.1b Settings-Abschnitt Map mit Reglern
+#### [x] K19c.1b Settings-Abschnitt Map mit Reglern
 
 **Auftrag (Martin, 09.12.2026):** neuer Abschnitt „Map“ im Settings-Fenster; dorthin die beiden Panel-Farbwähler aus K19
 (bisher „Plan tab“), „Plan tab“ behält Plan-Farben und Plan-Block. Zwei Regler „Lines at rest“ (Ruhe ohne Fokus) und
@@ -525,7 +525,37 @@ Präzisierungen in der Planphase, ratifiziert durch Freigabe:
   kein Clamp → 3 rot.
 - Doku: D128-Addendum K19c.1b, `settings-format.md` (`map.restOpacity`, `map.dimOpacity`, Abschnitt „Map“), CLAUDE.md
   (Zeile Karte), Wiki `Preferences.md` (Abschnitt Map, auch die Panel-Farben aus K19 fehlten dort) und `Plan-tab.md`.
-- Offen: Schritt 7 (Gate Martin), Schritt 8.
+
+**Gate K19c.1b (09.12.2026, Martin):** gesperrt über dem Spiel aus zwei Metern ist 20 % bei beiden Reglern der niedrigste
+lesbare Wert. Entscheidung Martin: Funktion bleibt wie gebaut (10–100 %, 5er-Schritte), Default **40 % für beide**.
+Abgenommen (E1, E2).
+
+**Schritt 8 (09.12.2026):**
+- `MapAppearance.GateOpacity` = 0,4 für „at rest“ und „dimmed“; Test `The_map_colours_survive…` hält (0,4; 0,4) fest,
+  vorher rot (0,25).
+- `RouteMapViewTests` rechnen die Mechanik seither mit eigenen Werten 0,4 / 0,25 statt der Look-Defaults, gesetzt in
+  `Shown`: bei Ruhe = Dimmen fiele ein Zeiger, der den Rest nicht dimmt, sonst nicht mehr auf (wie A10 für Schiffe). Die
+  Gate-Bilder nehmen die Defaults; dass eine View ohne Look die Defaults hat, prüft
+  `The_opacities_at_rest_and_dimmed_come_from_the_look…` an einer frischen View.
+- Doku: D128-Addendum K19c.1b (Defaults statt TODO), `settings-format.md` (`dimOpacity` 0,4), CLAUDE.md, Wiki
+  `Preferences.md` und `Plan-tab.md` (bei 40/40 bleibt der Rest blass, nur das Gezeigte leuchtet; „the rest fades“ raus).
+- Desktop-Bilder mit den neuen Defaults (`CARGOPLAN_MAP_PNG`, Pin, Senior, 1100 × 700): `map-Stanton.png`,
+  `-hover-start.png`, `-focus.png`, `-focus-hover.png` (Fokus Everus Harbor, Zeiger auf Seraphim Station), Pyro dazu.
+
+**Abnahme K19c.1 + K19c.1b (09.12.2026, Martin):**
+- [x] In Ruhe jede Kante 1 px bei „Lines at rest“ (`At_rest_every_edge_is_thin_and_faint…`).
+- [x] Zeiger auf Knoten hebt alle Kanten hin und weg in Stärke, auf Kante nur diese gerichtete; der Rest auf „Lines
+  dimmed“ (`Pointing_at_a_node…`, `Pointing_at_an_edge…`).
+- [x] Freie Fläche und Maus raus = Ruhe; mit Fokus zurück ins Fokusbild (`Free_room…`, `With_a_focus_pointing…`).
+- [x] Klick-Fokus und Route: Rest auf „Lines dimmed“ in 1 px (`A_template_edge_is_dashed…`, `While_a_route_runs…`).
+- [x] Knoten, Labels, Pillen immer 100 %; ein Zeigerwechsel zeichnet genau einmal neu.
+- [x] Legendenzeile E2 (`RoutesMapViewModelTests`).
+- [x] Abschnitt „Map“ nach „Plan tab“ mit zwei Reglern (10–100 %, 5er), zwei Panel-Farben, eigenem Reset; „Plan tab“
+  ohne Map-Werte, Leistenhöhe bleibt dort (`SettingsWindowXamlTests`, `SettingsViewModelTests`).
+- [x] `appearance.map.restOpacity` / `dimOpacity`: Rundweg mit eins/beiden/keinem, fehlend = Default, Clamp 0,1–1 mit
+  Zeile, im Look wie die Farben (`SettingsStoreTests`, `LookFileTests`, `ThemeResourcesTests`).
+- [x] Reglerwechsel wirkt sofort (`The_opacities_at_rest_and_dimmed_come_from_the_look_and_a_change_redraws_at_once`).
+- [x] Gate gesperrt über dem Spiel (E1, E2), Defaults daraus (40 % / 40 %).
 
 ---
 

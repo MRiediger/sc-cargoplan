@@ -141,7 +141,7 @@ The overlay's background `#A0141414` is a dark grey at 63 %. The crates' colours
 | `map.panelBackground` | Background of the map's panel (a clicked edge's missions, top right in the map, K19); the bar below the map has none of its own and stays on `window.background`, like the legend | `#F0141414` | |
 | `map.panelForeground` | Text of the map's panel and of the bar below the map (your plan's missions, the missions at a station in focus, their head lines), their buttons and the panel's frame; a mission's state stays in the notice amber | `#FFE6E6E6` | |
 | `map.restOpacity` | Opacity of the map's lines at rest (no station in focus, no plan, no draft, nothing pointed at), all 1 px thick (K19c.1b); what you point at or a focus lights stays at 100 % | `0.4` | 0.1–1 |
-| `map.dimOpacity` | Opacity of the lines a station in focus, a plan, a draft or the pointer leaves out, 1 px thick (K19c.1b) | `0.25` | 0.1–1 |
+| `map.dimOpacity` | Opacity of the lines a station in focus, a plan, a draft or the pointer leaves out, 1 px thick (K19c.1b); set lower than `restOpacity` for more contrast | `0.4` | 0.1–1 |
 
 `appearance.plan` is written only when one of its colours differs from the default, so the example above has none and
 v0.9.1 still reads a file with the default colours; it refuses one with colours of your own (unknown key) and starts

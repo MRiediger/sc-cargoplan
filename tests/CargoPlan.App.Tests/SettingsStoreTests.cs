@@ -1270,6 +1270,8 @@ public sealed class SettingsStoreTests : IDisposable
     public void The_map_colours_survive_write_read_write_and_the_defaults_write_no_key()
     {
         MapAppearance.Default.Should().Be(new MapAppearance("#F0141414", "#FFE6E6E6"));
+        // K19c.1b lock gate (Martin, 9 Dec 2026): 20 % the lowest readable for both, 40 % for both the default.
+        (MapAppearance.Default.RestOpacity, MapAppearance.Default.DimOpacity).Should().Be((0.4, 0.4));
         AppearanceSettings.Default.Map.Should().BeNull();
         AppearanceSettings.Default.EffectiveMap.Should().Be(MapAppearance.Default);
         (AppearanceSettings.Default with { Map = MapAppearance.Default }).Should().Be(AppearanceSettings.Default, "the defaults are no colours of one's own");

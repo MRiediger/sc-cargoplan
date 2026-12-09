@@ -33,10 +33,11 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
 
     private static readonly Size Wide = new(1100, 700);
 
-    // K19c.1b: the look's defaults, which the lock gate sets; the tests hold whatever they are.
-    private static readonly double Rest = MapAppearance.Default.RestOpacity;
+    // K19c.1b: the mechanics run with two values of their own, not the look's defaults: the lock gate set both to 40 %,
+    // and with rest == dimmed a pointer that does not dim the rest would pass. The pictures take the defaults.
+    private const double Rest = 0.4;
 
-    private static readonly double Dim = MapAppearance.Default.DimOpacity;
+    private const double Dim = 0.25;
 
     private static readonly DateTime Monday = new(2026, 11, 23, 12, 0, 0, DateTimeKind.Utc);
 
@@ -55,6 +56,7 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
     {
         var model = PinModel(system);
         var view = Shown(model.Map!);
+        (view.RestOpacity, view.DimOpacity) = (MapAppearance.Default.RestOpacity, MapAppearance.Default.DimOpacity);
 
         view.Labels.Keys.Should().BeEquivalentTo(model.Map!.Graph.Nodes.Select(n => n.Key));
         Rect[] boxes = [.. view.Labels.Values.Where(b => b.Visibility == Visibility.Visible).Select(Box)];
@@ -118,7 +120,7 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
         all.Where(l => l.Halo).Select(l => (l.From, l.To)).Should().Equal([(Everus, L5), (L5, Everus)], "the order's halo");
         lines.Single(l => l.From == Everus && l.To == L1).Should().BeEquivalentTo(new { Dashed = false, Dimmed = false }, "seen in a scan: solid");
         lines.Single(l => l.From == Everus && l.To == L5 && !l.Route).Should().BeEquivalentTo(new { Dashed = true, Dimmed = false }, "the pools only: dashed");
-        lines.Single(l => l.From == Baijini).Should().BeEquivalentTo(new { Opacity = Dim, Thickness = 1.0 }, "the focus is Everus: the rest at a quarter, thin (K19c.1)");
+        lines.Single(l => l.From == Baijini).Should().BeEquivalentTo(new { Opacity = Dim, Thickness = 1.0 }, "the focus is Everus: the rest dimmed, thin (K19c.1)");
         lines.Single(l => l.From == Everus && l.To == L1).Thickness.Should().Be(2, "lit in its strength: 100,000 aUEC");
         lines.Where(l => l.Route && !l.Dashed).Select(l => (l.From, l.To, l.Thickness)).Should().Equal([(Everus, L5, 3.0)], "the contract, solid");
         lines.Where(l => l.Route && l.Dashed).Select(l => (l.From, l.To, l.Thickness)).Should().Equal([(Everus, L5, 2.0), (L5, Everus, 2.0)], "the order, dotted");
@@ -142,7 +144,7 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
     [Fact]
     public void At_rest_every_edge_is_thin_and_faint_and_no_node_or_label_fades() => Sta.Run(() =>
     {
-        // K19c.1: no focus, no route, no pointer: every edge at 40 % and 1 px, whatever its aUEC; nodes and labels full.
+        // K19c.1: no focus, no route, no pointer: every edge at rest (the look's value) and 1 px, whatever its aUEC; nodes and labels full.
         var view = Shown(Model([T([Everus], [L1]), T([Everus], [Baijini]), T([Baijini], [L1])]).Map!);
         view.Project(2, default);
 
@@ -183,8 +185,9 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
     public void The_opacities_at_rest_and_dimmed_come_from_the_look_and_a_change_redraws_at_once() => Sta.Run(() =>
     {
         // K19c.1b (D30): bound by DynamicResource as in the overlay; the settings window's sliders set the resources.
+        var fresh = new RouteMapView();
+        (fresh.RestOpacity, fresh.DimOpacity).Should().Be((MapAppearance.Default.RestOpacity, MapAppearance.Default.DimOpacity), "without a look: its defaults");
         var view = Shown(Model([T([Everus], [L1]), T([Everus], [Baijini]), T([Baijini], [L1])]).Map!);
-        (view.RestOpacity, view.DimOpacity).Should().Be((MapAppearance.Default.RestOpacity, MapAppearance.Default.DimOpacity));
         view.Resources["MapRestOpacity"] = 0.7;
         view.Resources["MapDimOpacity"] = 0.15;
         view.SetResourceReference(RouteMapView.RestOpacityProperty, "MapRestOpacity");
@@ -571,6 +574,8 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
         view.Resources["LegendForegroundBrush"] = Brushes.White;
         view.Resources["MapRouteBrush"] = RouteBrush;
         view.Resources["MapHaloBrush"] = HaloBrush;
+        view.RestOpacity = Rest;
+        view.DimOpacity = Dim;
         view.Scene = scene;
         view.Measure(Wide);
         view.Arrange(new Rect(Wide));

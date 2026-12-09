@@ -180,13 +180,12 @@ public sealed record PlanAppearance(
 public sealed record MapAppearance(
     string PanelBackground = "#F0141414",
     string PanelForeground = "#FFE6E6E6",
-    double RestOpacity = MapAppearance.PlaceholderRestOpacity,
-    double DimOpacity = MapAppearance.PlaceholderDimOpacity)
+    double RestOpacity = MapAppearance.GateOpacity,
+    double DimOpacity = MapAppearance.GateOpacity)
 {
-    // K19c.1's desktop values, until the lock gate over the game gives the defaults (K19c.1b; at 40 % they failed there).
-    private const double PlaceholderRestOpacity = 0.4;
-
-    private const double PlaceholderDimOpacity = 0.25;
+    // K19c.1b lock gate (Martin, 9 Dec 2026, over the game from two metres): 20 % the lowest readable for both sliders,
+    // 40 % for both the default; the pointer and a focus still stand out by 100 % and their strength.
+    private const double GateOpacity = 0.4;
 
     public static MapAppearance Default { get; } = new();
 }
