@@ -243,12 +243,16 @@ filled which placeholder and the contracts accepted beside it. **End plan** remo
 | `startedUtc` | string | When it was started, ISO 8601 in UTC. |
 | `departedUtc` | string | Optional (6b): when the station bar first left the hub; not before `startedUtc`. |
 | `hub` | string | Where it starts and ends. |
-| `kind` | string | `"localRing"` (a hub's ring; a Pyro station's too), `"direct"` (one direct contract there and back), `"systemWide"` (the LEO ring) or `"custom"` (the player's own, built of missions on the map, T13.7b/c, D129, D130; additive in schema 3; its `hub` is the board's hub). |
+| `kind` | string | `"localRing"` (a hub's ring; a Pyro station's too), `"direct"` (one direct contract there and back), `"systemWide"` (the LEO ring), `"custom"` (the player's own, built of missions on the map, T13.7b/c, D129, D130; additive in schema 3; its `hub` is the board's hub) or `"shuttle"` (one station there and back, every contract that fits each way, the ways back accepted at the station, K20, D135; additive in schema 3). |
 | `system` | string | `"stanton"`, `"pyro"` or `"nyx"`. |
 | `stations` | array of strings | At least one: the stations in the order flown, without the hub. |
 | `placeholders` | array | One per contract of the loop in the order accepted: what leaves the hub first, then station by station what is accepted there (on the way or a way back). Ids once each. |
 | `extras` | array of strings | Scan keys of accepted contracts no placeholder took ("not in plan (extra)"); they count for the route. May be empty. |
 | `at` | string | Optional: where the station bar stands (6b), **by name** (B18): left out at the hub at the start, a stop's name (a station of `stations` or an extra's place, as the bar names it), the hub's name for the hub at the end. [Below](#bar-position). |
+
+**Going back with a shuttle (K20, D135):** v0.9.2 knows no `kind` `"shuttle"`. A route of that kind makes it refuse the
+whole file, as with `seenBy` below; a finished shuttle run alone is left out with a line (see Run). End a shuttle plan
+before going back.
 
 ### Bar position
 

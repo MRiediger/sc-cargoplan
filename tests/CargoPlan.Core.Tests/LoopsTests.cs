@@ -25,6 +25,9 @@ public class LoopsTests
     private const string ArcL1 = "ARC-L1 Wide Forest Station";
     private const string Ruin = "Ruin Station";
     private const string Checkmate = "Checkmate";
+    private const string MicL1 = "MIC-L1 Shallow Frontier Station";
+    private const string MicL2 = "MIC-L2 Long Forest Station";
+    private const string MicL5 = "MIC-L5 Modern Icarus Station";
 
     private static readonly DateTime Monday = new(2026, 11, 24, 10, 0, 0, DateTimeKind.Utc);
 
@@ -36,6 +39,7 @@ public class LoopsTests
     [
         At(Everus, 0, 0), At(L1, 1, 0.2), At(L2, -1, 0.3), At(L3, 0, 25), At(L4, 12, 8), At(L5, -12, 9),
         At(Baijini, -23, -5), At(Tressler, -10, -40), At(Seraphim, 30, -10), At(ArcL1, -24, -5),
+        At(MicL1, -9, -38), At(MicL2, -12, -41), At(MicL5, -10, -45),
         At(Ruin, 0, 0, StarSystem.Pyro), At(Checkmate, 5, 0, StarSystem.Pyro),
     ]);
 
@@ -139,6 +143,101 @@ public class LoopsTests
 
         runs.Select(r => (r.Reward, r.Alike)).Should().BeEquivalentTo(new (long?, int)[] { (60_000, 2), (70_000, 1) });
     }
+
+    [Fact]
+    public void A_shuttle_takes_every_contract_to_its_place_that_fits_and_every_way_back_K20()
+    {
+        // K20 (D135): Port Tressler ⇄ MIC-L2 as in the pin, three directs out (the recipe would take one) and two back.
+        var (outMedium, outSmall, outLittle, backSmall, backXs) = Tressler4();
+
+        var loops = For([outMedium, outSmall, outLittle, backSmall, backXs], hub: Tressler);
+        var shuttle = loops.Single(c => c.Kind == LoopKind.Shuttle && c.Start == Tressler && c.Stations.SequenceEqual(new[] { MicL2 }));
+
+        shuttle.Contracts.Select(c => c.Template).Should().BeEquivalentTo([outMedium, outSmall, outLittle, backSmall, backXs]);
+        shuttle.Contracts.Take(3).Should().OnlyContain(c => c.Kind == RecipeKind.Direct && c.AcceptAt == null && c.Destinations.SequenceEqual(new[] { MicL2 }));
+        shuttle.Contracts.Skip(3).Should().OnlyContain(c => c.Kind == RecipeKind.Return && c.AcceptAt == MicL2 && c.CollectAt!.Count == 0
+            && c.Destinations.SequenceEqual(new[] { Tressler }));
+        shuttle.Reward.Should().Be(51_250 + 49_500 + 44_500 + 44_500 + 45_750, "both ways count");
+        (shuttle.Landings, shuttle.Legs, shuttle.TravelGm).Should().Be((2, 2, 0.0));
+        loops.Single(c => c.Kind == LoopKind.Shuttle && c.Stations[0] == MicL1).Contracts.Select(c => c.Template)
+            .Should().BeEquivalentTo([outMedium, outSmall, backSmall]);
+        loops.Should().NotContain(c => c.Kind == LoopKind.Shuttle && c.Stations[0] == MicL5, "nothing comes back from MIC-L5");
+        loops.Should().Contain(c => c.Kind == LoopKind.Direct && c.Start == Tressler, "a direct run stays a row of its own");
+    }
+
+    [Fact]
+    public void A_multi_stop_template_is_never_part_of_a_shuttle_K20()
+    {
+        var (outMedium, _, _, backSmall, _) = Tressler4();
+        var multiOut = T([], [MicL1, MicL2], 90_000, size: HaulSize.Small, areaKey: "Stanton4", shape: HaulShape.SingleToMulti, stops: 2,
+            legs: [Leg("Gold", 1, 8, CrateSize.Four), Leg("Gold", 1, 8, CrateSize.Four)]);
+        var multiBack = T([MicL1, MicL2], [], 90_000, size: HaulSize.Small, areaKey: "Stanton4", shape: HaulShape.MultiToSingle, stops: 2,
+            legs: [Leg("Waste", 1, 8, CrateSize.Four), Leg("Waste", 1, 8, CrateSize.Four)]);
+
+        For([multiOut, backSmall], hub: Tressler).Should().NotContain(c => c.Kind == LoopKind.Shuttle);
+        For([outMedium, multiBack], hub: Tressler).Should().NotContain(c => c.Kind == LoopKind.Shuttle);
+    }
+
+    [Fact]
+    public void A_system_wide_contract_is_part_of_a_shuttle_only_along_an_edge_a_scan_saw_K20()
+    {
+        var (_, junior, ice) = SystemWide();
+        var edges = Edges([junior, ice], Scan(JuniorKey, [Everus], (Baijini, "Tin", 89)), Scan(IceKey, [Baijini], (Everus, "Pressurized Ice", 339)));
+
+        For([junior, ice]).Should().NotContain(c => c.Kind == LoopKind.Shuttle);
+        var shuttle = For([junior, ice], edges).Single(c => c.Kind == LoopKind.Shuttle && c.Start == Everus);
+
+        shuttle.Stations.Should().Equal(Baijini);
+        shuttle.Contracts.Select(c => (c.Template, c.Kind, c.AcceptAt)).Should().Equal((junior, RecipeKind.Direct, null), (ice, RecipeKind.Return, Baijini));
+    }
+
+    [Fact]
+    public void A_Pyro_shuttle_runs_between_two_stations_each_faction_twin_once_K20()
+    {
+        static HaulTemplate Red(string from, string to, string uuid, HaulFaction faction) =>
+            T([from], [to], null, contractor: HaulContractor.RedWind, rank: HaulRank.Member, size: HaulSize.Small, system: StarSystem.Pyro,
+                areaKey: Board.PyroSolar, faction: faction, legs: [Leg("Carbon", 1, 20, CrateSize.Four)]) with
+            { Uuid = uuid };
+        HaulTemplate[] templates =
+        [
+            Red(Ruin, Checkmate, "out-hh", HaulFaction.Hh), Red(Ruin, Checkmate, "out-cfp", HaulFaction.Cfp),
+            Red(Checkmate, Ruin, "back-hh", HaulFaction.Hh), Red(Checkmate, Ruin, "back-cfp", HaulFaction.Cfp),
+        ];
+
+        var shuttle = For(templates).Single(c => c.Kind == LoopKind.Shuttle && c.Start == Ruin);
+
+        (shuttle.System, shuttle.Landings, shuttle.Reward).Should().Be((StarSystem.Pyro, 2, (long?)null));
+        shuttle.Contracts.Select(c => c.Template.Uuid).Should().Equal(["out-cfp", "back-cfp"], "one side of each variant, out first");
+    }
+
+    [Fact]
+    public void A_shuttle_started_lists_every_way_back_at_its_place_and_is_measured_as_itself_K20()
+    {
+        var (outMedium, outSmall, outLittle, backSmall, backXs) = Tressler4();
+        HaulTemplate[] templates = [outMedium, outSmall, outLittle, backSmall, backXs];
+        var shuttle = For(templates, hub: Tressler).Single(c => c.Kind == LoopKind.Shuttle && c.Stations[0] == MicL2);
+        var plan = new SavedPlan([], new LoadPlan(HullB.Id, [], []), CrateCap.Of(HullB));
+
+        var route = Route.From(shuttle, "Port Tressler ⇄ MIC-L2", ObservedEdges.Empty, Monday) with { DepartedUtc = Monday };
+        var progress = RouteProgress.Of(route, plan, HullB, Places);
+        var run = Route.Finish(route, plan, progress, Places, HullB, templates, Monday.AddMinutes(30));
+
+        route.Kind.Should().Be(LoopKind.Shuttle);
+        progress.Stops.Select(s => s.Name).Should().Equal(Tressler, MicL2, Tressler);
+        progress.Stops[1].Returns.Select(r => r.Placeholder.TemplateUuid).Should().BeEquivalentTo([backSmall.Uuid, backXs.Uuid]);
+        LoopKey.Of(run).Should().Be(LoopKey.Of(shuttle));
+        run.Direct.Should().BeNull("only a direct run names its contract");
+    }
+
+    // Port Tressler's board (Stanton4) as the pin has it: directs from the hub to the MIC L stations, ways back to it.
+    private static (HaulTemplate OutMedium, HaulTemplate OutSmall, HaulTemplate OutLittle, HaulTemplate BackSmall, HaulTemplate BackXs) Tressler4() =>
+    (
+        T([], [MicL1, MicL2, MicL5], 51_250, size: HaulSize.Medium, direct: true, areaKey: "Stanton4", legs: [Leg("Iron", 1, 112, CrateSize.Eight)]),
+        T([], [MicL1, MicL2], 49_500, size: HaulSize.Small, direct: true, areaKey: "Stanton4", legs: [Leg("Gold", 1, 32)]),
+        T([], [MicL2], 44_500, size: HaulSize.Small, direct: true, areaKey: "Stanton4", legs: [Leg("Gold", 1, 16)]),
+        T([MicL1, MicL2], [], 44_500, size: HaulSize.Small, direct: true, areaKey: "Stanton4", legs: [Leg("Waste", 1, 16)]),
+        T([MicL2], [], 45_750, size: HaulSize.Xs, direct: true, areaKey: "Stanton4", legs: [Leg("Waste", 1, 12, CrateSize.Four)])
+    );
 
     [Fact]
     public void An_observation_changes_crates_and_status_not_a_Covalex_reward()

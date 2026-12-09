@@ -433,6 +433,7 @@ public partial class App : Application
                 Faction = changed.Faction,
                 Hub = changed.Hub,
                 LoopsSort = changed.LoopsSort,
+                LoopsType = changed.LoopsType,
             }), routesBook.Runs);
         // The loops (T13.4) off the UI thread: the load planner takes a few hundred ms; a result for old inputs is dropped.
         routes.LoopInputsChanged += (_, inputs) => _ = ComputeLoopsAsync(routes, inputs);

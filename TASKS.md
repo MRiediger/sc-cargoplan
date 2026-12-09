@@ -121,6 +121,72 @@ Stand 08.12.2026: `ships-2026.12.1` ist nicht veröffentlicht (Latest `ships-202
 Planphase, ratifiziert durch Freigabe):** B21 wird in diesem Repo gebaut und gegen `ships-2026.12` getestet, ohne auf
 die Shipdata-Session zu warten; K20 kommt nach B21 auf `main`.
 
+### [x] K20 Pendel-Loops (F20, D135) (09.12.2026)
+
+**Warum:** Martin will die besten Pendelrouten zwischen zwei Orten sehen, hin **und** zurück mit den Verträgen, die ins
+Schiff passen (Port Tressler → MIC-L2 → Port Tressler). `LoopKind.Direct` ist ein Vertrag hin und höchstens ein
+Rückläufer, der Ring füllt nur den Hinweg.
+
+**Akzeptanz (Startprompt 09.12.2026):**
+1. `LoopKind.Shuttle`, Wort `shuttle` in routes.json `kind` (Route und Lauf, additiv in Schema 3) und als viertes
+   Type-Wort der Loops-Liste.
+2. Je Stanton-Hub (Pyro: je Pickup-Station) zu jedem Ort B: hin jeder A→B-Vertrag (nicht Large/Bulk, Stanton-weit nur
+   mit beobachteter Kante), der aufs leere Schiff passt, ≤ 10; zurück ebenso, als Rückläufer an B (`acceptAt` B,
+   `collectAt` []). Zeile nur mit Vertrag je Richtung; Landings 2; kein Dedupe gegen Direct.
+3. Multi-Stopp-Templates nie Kandidat.
+4. Type-Filter „Type: all | ring | direct | system | shuttle“, `routes.loopsType`, unbekanntes Wort → all mit Zeile.
+5. Recipe-Ansicht aus einer Shuttle-Zeile zeigt deren Rollen, Kopf „Shuttle: Port Tressler ⇄ MIC-L2 (from Loops)“;
+   Start plan wie heute; Stationsleiste an B listet alle Rückläufer.
+6. Alle bisherigen Loops-Zeilen bitgleich; Laufzeit kalt höchstens das Doppelte.
+7. D135, routes-format, settings-format, Wiki „Plan tab“, DoD.
+
+**Plan (09.12.2026, Branch `feat/k20-shuttle` ab `b91b263`, Freigabe; alle Punkte Präzisierung in der Planphase,
+ratifiziert durch Freigabe):**
+- A1-Befunde: Recipe-Ansicht zeigte nur `Recipe.For(board)`, auch auf eine Direct-Zeile (→ zweiter Quellpfad über
+  `Shown(Recipe)`); 11 Multi-Stopp-Templates mit einelementiger Mehrfachseite, alle planetary, nie auf einem
+  Stellar-Board; `TypeOf`/`Title` hatten Default-Zweige („system“, „LEO ring“), die eine Shuttle-Zeile still falsch
+  benannt hätten. **B-a:** `Recipe.Pick` nimmt einen Direct, im Pin ist jeder getragene A→B-Vertrag ein Direct.
+  **B-b:** Pyro `Solar` hat keinen A→B-Vertrag. **B-c/B-d:** v0.9.2 lehnt `routes.loopsType` (unbekannter Schlüssel)
+  und eine Route `kind: "shuttle"` (ganze routes.json) ab.
+- P1 `Recipe.Pick(…, directs)`, Default 1 (bitgleich), Shuttle `directs: 10`. P2 Rolle als „mit Ziel B angeboten“
+  (`Recipe.Role(t, [B])`), nicht `Farthest`; ein Template darf in beiden Richtungen vorkommen. P3 Ziele = Dropoffs bzw.
+  beobachtete Ziele ohne S, Oberflächen-Orte eingeschlossen. P4 Pyro dieselbe Funktion, im Pin 0 Zeilen. P5
+  Multi-Stopp-Ausnahme gestrichen. P6 `loopsType` nur geschrieben, wenn nicht `all`. P7 Filter im ViewModel, Start plan
+  nimmt die oberste Zeile des Filters. P8 Recipe aus der Shuttle-Zeile im bestehenden Zeilenformat (`Back · … · accept
+  at B`), Kopf über `HubLabel`, Hub-Button beendet die Ansicht; die Zeile gilt nur für die Loops der aktuellen
+  Eingaben. P9 `Shuttle` ans Ende von `LoopKind`. P10 Titel „S ⇄ B“, Glyphe ⇄ per WPF-Fallback (Sichtprüfung). P11
+  Rückläufer an B einzeln simuliert wie heute (D126). P12 Golden von Hand (`LoopsGoldenTests`, `CARGOPLAN_LOOPS_GOLDEN`).
+
+**Stand (09.12.2026, vor der Abnahme):**
+- Tests zuerst rot (Compile-Fehler an `Pick(directs:)`, `TypeLabel`, `RoutesSettings.LoopsType`/`Type`), danach grün:
+  Core `LoopsTests` (+5: PT ⇄ MIC-L2 mit drei hin und zwei zurück, MIC-L5 ohne Rückweg keine Zeile; Multi-Stopp;
+  Stanton-weit ohne/mit Kante; Pyro mit Zwillingen; Route.From → Leiste mit allen Rückläufern an B, `LoopKey` des
+  Laufs), `RecipeTests` (+1), `RoutesFileTests` (+1, Rundweg im Zustand der Leiste an B: `at`, `departedUtc`, drei
+  Rückläufer offen/seen/filled, Lauf `shuttle`), `LoopsBaselineTests` (+1, Pin); App `RoutesViewModelTests` (+4),
+  `SettingsStoreTests` (+6).
+- Golden (`LoopsGoldenTests`, Hull A/B/C × Senior/Master, Release): 160 Zeilen bitgleich mit dem Stand vor dem Code,
+  72 Shuttle-Zeilen dazu.
+- Pin, Hull B Senior: Port Tressler ⇄ MIC-L1/L2/L5 je 402.000 aUEC (3 hin: Rookie Small, Junior Small, Experienced
+  Medium = 480/512 SCU; 3 zurück: Rookie Small, Rookie XS, Rookie Medium), MIC-L3/L4 je 305.000 (1 zurück); S4DC05 ohne
+  Rückweg keine Zeile. Pyro: 0 Shuttles.
+- Laufzeit (`LoopsTimingTests`, Release, je 2–3 Läufe):
+
+  | Schiff, Rang | Loops vorher → nachher | kalt vorher | kalt nachher | Median vorher | Median nachher | Cache |
+  |---|---|---|---|---|---|---|
+  | Hull B, Master | 43 → 61 | 285–353 ms | 405–444 ms | 111–125 ms | 148–152 ms | 5–7 → 5 ms |
+  | Hull B, Senior | 43 → 61 | 88–107 ms | 133–140 ms | 89–94 ms | 133–138 ms | 3–4 → 4 ms |
+  | Hull A, Master | 33 → 51 | 105–109 ms | 112–119 ms | 33 ms | 43–44 ms | 13–14 → 18–20 ms |
+
+  Kalt ≈ 1,3× (Budget 2×). Hull C (FrozenShips) liefert vorher wie nachher nur den LEO-Ring: unverändert, nicht K20.
+- Mutationen, je per Edit zurückgenommen: Shuttle mit einem Direct → 2 rot; Rückweg ohne `AcceptedAt` → 4 rot; Zeile
+  ohne Rückweg → 3 rot; Multi-Stopp zugelassen → 2 rot; `TypeOf` ohne Shuttle-Zweig → die ganze VM-Testklasse rot
+  (Typ-Initialisierer von `Types`); `loopsType` immer geschrieben → 2 rot.
+- Zeilen für die v0.10.0-Notes: *New: shuttle loops – the best runs from a hub to one station and back, with every
+  contract that fits each way; a Type button in the Loops view.* *Going back to v0.9.2: end a shuttle plan first (v0.9.2
+  refuses a routes.json whose plan is a shuttle) and set Type to all (v0.9.2 refuses settings.json with
+  `routes.loopsType`).*
+- Wiki `Plan-tab.md` (Branch `v0.10.0`, lokal): Type-Button, Shuttle in der Loops-Liste, Klick auf eine Shuttle-Zeile.
+
 ### [x] B21 Doppelte Schiffsdatei im Loader (09.12.2026)
 
 **Warum:** `ships-2026.12` liefert `hyun.json` („GAMA Hyun“) und `hy_n.json` („GAMA Hyūn“), beide `modelKey: gama-hyun`,

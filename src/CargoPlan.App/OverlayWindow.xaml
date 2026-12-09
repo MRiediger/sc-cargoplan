@@ -1211,6 +1211,13 @@
                                         </Button.InputBindings>
                                         <TextBlock Text="{Binding SortLabel}" Style="{StaticResource FilterLabelStyle}" />
                                     </Button>
+                                    <Button Command="{Binding NextCommand}" CommandParameter="type" Style="{StaticResource FilterButtonStyle}"
+                                            Visibility="{Binding IsLoops, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                        <Button.InputBindings>
+                                            <MouseBinding Gesture="RightClick" Command="{Binding PreviousCommand}" CommandParameter="type" />
+                                        </Button.InputBindings>
+                                        <TextBlock Text="{Binding TypeLabel}" Style="{StaticResource FilterLabelStyle}" />
+                                    </Button>
                                     <Button Command="{Binding NextCommand}" CommandParameter="rank" Style="{StaticResource FilterButtonStyle}">
                                         <Button.InputBindings>
                                             <MouseBinding Gesture="RightClick" Command="{Binding PreviousCommand}" CommandParameter="rank" />

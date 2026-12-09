@@ -85,6 +85,28 @@ public class LoopsBaselineTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void Port_Tressler_shuttles_to_each_MIC_L_station_with_more_than_one_contract_each_way_K20()
+    {
+        // K20 (D135), Martin's example: every local direct there that fits, every one back; S4DC05 has no way back.
+        var shuttles = HullB.Value.Where(c => c.Kind == LoopKind.Shuttle && c.Start == "Port Tressler").ToList();
+        foreach (var s in shuttles)
+        {
+            output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"Port Tressler ⇄ {PlaceNames.Short(s.Stations[0])}: {s.Reward:N0} aUEC, {s.Crates} crates, {s.LongJumps} long jumps, ~{s.PerHour(LoopTimes.Default):N0}/h"));
+            foreach (var c in s.Contracts)
+            {
+                output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  {c.Kind,-6} {c.Template.Title,-44} {c.Template.Reward,9:N0} {c.WorstScu,4} SCU"));
+            }
+        }
+
+        shuttles.Select(s => PlaceNames.Short(s.Stations[0])).Should().Equal("MIC-L1", "MIC-L2", "MIC-L3", "MIC-L4", "MIC-L5");
+        var l2 = shuttles[1];
+        l2.Contracts.Count(c => c.Kind != RecipeKind.Return).Should().BeGreaterThan(1);
+        l2.Contracts.Count(c => c.Kind == RecipeKind.Return).Should().BeGreaterThan(1);
+        HullB.Value.Should().NotContain(c => c.Kind == LoopKind.Shuttle && c.System == StarSystem.Pyro, "Pyro's Solar block has no contract from one place to one place");
+    }
+
+    [Fact]
     public void Pyro_rings_show_structure_without_aUEC_and_the_LEO_ring_needs_scans_at_Everus()
     {
         HullB.Value.Where(c => c.System == StarSystem.Pyro).Should().NotBeEmpty()
