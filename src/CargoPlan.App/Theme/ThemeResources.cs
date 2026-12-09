@@ -48,6 +48,8 @@ public static class ThemeResources
         public const string PlanFilledBrush = nameof(PlanFilledBrush);
         public const string MapPanelBackgroundBrush = nameof(MapPanelBackgroundBrush);
         public const string MapPanelForegroundBrush = nameof(MapPanelForegroundBrush);
+        public const string MapRestOpacity = nameof(MapRestOpacity);
+        public const string MapDimOpacity = nameof(MapDimOpacity);
 
         public static IReadOnlyList<string> All { get; } =
         [
@@ -58,7 +60,7 @@ public static class ThemeResources
             CratesSelectionPen, CratesSelectionOutlinePen,
             ButtonsBackgroundBrush, ButtonsBorderBrush, ButtonsBorderThickness, ButtonsCornerRadius, ButtonsHaloEffect,
             PlanOpenBrush, PlanSeenBrush, PlanFilledBrush,
-            MapPanelBackgroundBrush, MapPanelForegroundBrush,
+            MapPanelBackgroundBrush, MapPanelForegroundBrush, MapRestOpacity, MapDimOpacity,
         ];
     }
 
@@ -125,6 +127,10 @@ public static class ThemeResources
         var map = appearance.EffectiveMap;
         resources[Keys.MapPanelBackgroundBrush] = Brush(map.PanelBackground);
         resources[Keys.MapPanelForegroundBrush] = Brush(map.PanelForeground);
+
+        // The map's lines at rest and dimmed (K19c.1b), shares; RouteMapView binds them and redraws on a change.
+        resources[Keys.MapRestOpacity] = map.RestOpacity;
+        resources[Keys.MapDimOpacity] = map.DimOpacity;
     }
 
     /// <summary>

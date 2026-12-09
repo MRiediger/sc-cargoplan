@@ -1362,7 +1362,8 @@
                                         <Grid>
                                             <rt:RouteMapView x:Name="RouteMap" Scene="{Binding Map}" FocusCommand="{Binding FocusCommand}"
                                                              EdgeCommand="{Binding OpenEdgeCommand}" FreeCommand="{Binding ClosePanelCommand}" RemoveEdgeCommand="{Binding RemoveEdgeCommand}"
-                                                             Palette="{Binding DataContext.StopPalette, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                                             Palette="{Binding DataContext.StopPalette, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                             RestOpacity="{DynamicResource MapRestOpacity}" DimOpacity="{DynamicResource MapDimOpacity}" />
                                             <!-- T13.7c (D130): the clicked edge's missions, pinned over the map's top right, in the
                                                  map's own window (no popup: no window of its own to take the focus or the click-through). -->
                                             <Border x:Name="EdgePanel" HorizontalAlignment="Right" VerticalAlignment="Top" MaxWidth="420" Margin="4" Padding="6,4"

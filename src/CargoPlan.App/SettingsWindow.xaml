@@ -535,18 +535,43 @@
                                 <TextBlock Text="Plan: filled" Style="{StaticResource LabelStyle}" />
                                 <ContentControl Content="{Binding PlanFilledForeground, Mode=OneTime}" />
                             </DockPanel>
-                            <!-- K19 (F18): the map's panel (appearance.map); its text colour is the bar's below the map too. -->
-                            <DockPanel Style="{StaticResource RowStyle}" ToolTip="The panel of a clicked edge in the map (top right)">
-                                <TextBlock Text="Map panel: background" Style="{StaticResource LabelStyle}" />
-                                <ContentControl Content="{Binding MapPanelBackground, Mode=OneTime}" />
-                            </DockPanel>
-                            <DockPanel Style="{StaticResource RowStyle}" ToolTip="The text of the map's panel and of the bar below the map">
-                                <TextBlock Text="Map panel: text" Style="{StaticResource LabelStyle}" />
-                                <ContentControl Content="{Binding MapPanelForeground, Mode=OneTime}" />
-                            </DockPanel>
                         </StackPanel>
                         <Button Command="{Binding ResetCommand, Mode=OneTime}" Style="{StaticResource ResetButtonStyle}"
                                 ToolTip="Reset the Plan tab's settings and colors to defaults. Show the Plan tab stays as it is." />
+                    </StackPanel>
+                </GroupBox>
+
+                <!-- The Plan tab's map (K19, K19c.1b): look values only (appearance.map), with the look's data context and a
+                     reset of its own. The height of the bar below the map is a routes value and stays in the Plan tab section. -->
+                <GroupBox x:Name="MapSection" Header="Map" Style="{StaticResource SectionStyle}"
+                          ToolTip="The Plan tab's map. The height of the bar below the map is in the Plan tab section.">
+                    <StackPanel>
+                        <!-- K19c.1b: the lines with nothing lit, and those a focus, a plan or the pointer leaves out; 10–100 %,
+                             never 0 (the map would show its nodes only). The file holds the share. -->
+                        <DockPanel Style="{StaticResource RowStyle}" ToolTip="Every line of the map while nothing is in focus or pointed at">
+                            <TextBlock Text="Lines at rest" Style="{StaticResource LabelStyle}" />
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding MapRestOpacityText}" Style="{StaticResource ValueTextStyle}" />
+                            <Slider Minimum="{x:Static vm:SettingsViewModel.MinMapLineOpacityPercent}"
+                                    Maximum="{x:Static vm:SettingsViewModel.MaxMapLineOpacityPercent}"
+                                    Value="{Binding MapRestOpacityPercent}" Style="{StaticResource ValueSliderStyle}" TickFrequency="5" />
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource RowStyle}" ToolTip="The lines a clicked station, your plan or the pointer leaves out">
+                            <TextBlock Text="Lines dimmed" Style="{StaticResource LabelStyle}" />
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding MapDimOpacityText}" Style="{StaticResource ValueTextStyle}" />
+                            <Slider Minimum="{x:Static vm:SettingsViewModel.MinMapLineOpacityPercent}"
+                                    Maximum="{x:Static vm:SettingsViewModel.MaxMapLineOpacityPercent}"
+                                    Value="{Binding MapDimOpacityPercent}" Style="{StaticResource ValueSliderStyle}" TickFrequency="5" />
+                        </DockPanel>
+                        <!-- K19 (F18): the map's panel; its text colour is the bar's below the map too. -->
+                        <DockPanel Style="{StaticResource RowStyle}" ToolTip="The panel of a clicked edge in the map (top right)">
+                            <TextBlock Text="Panel background" Style="{StaticResource LabelStyle}" />
+                            <ContentControl Content="{Binding MapPanelBackground, Mode=OneTime}" />
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource RowStyle}" ToolTip="The text of the map's panel and of the bar below the map">
+                            <TextBlock Text="Panel text" Style="{StaticResource LabelStyle}" />
+                            <ContentControl Content="{Binding MapPanelForeground, Mode=OneTime}" />
+                        </DockPanel>
+                        <Button Command="{Binding ResetMapCommand, Mode=OneTime}" Style="{StaticResource ResetButtonStyle}" />
                     </StackPanel>
                 </GroupBox>
 

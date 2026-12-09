@@ -140,19 +140,23 @@ The overlay's background `#A0141414` is a dark grey at 63 %. The crates' colours
 | `plan.filledForeground` | Its contract accepted and in the cargo | `#FFE6E6E6` | |
 | `map.panelBackground` | Background of the map's panel (a clicked edge's missions, top right in the map, K19); the bar below the map has none of its own and stays on `window.background`, like the legend | `#F0141414` | |
 | `map.panelForeground` | Text of the map's panel and of the bar below the map (your plan's missions, the missions at a station in focus, their head lines), their buttons and the panel's frame; a mission's state stays in the notice amber | `#FFE6E6E6` | |
+| `map.restOpacity` | Opacity of the map's lines at rest (no station in focus, no plan, no draft, nothing pointed at), all 1 px thick (K19c.1b); what you point at or a focus lights stays at 100 % | `0.4` | 0.1–1 |
+| `map.dimOpacity` | Opacity of the lines a station in focus, a plan, a draft or the pointer leaves out, 1 px thick (K19c.1b) | `0.25` | 0.1–1 |
 
 `appearance.plan` is written only when one of its colours differs from the default, so the example above has none and
 v0.9.1 still reads a file with the default colours; it refuses one with colours of your own (unknown key) and starts
 with the defaults, as for `routes` below. The three colours are set in the settings window's "Plan tab" section, whose
 **Reset to defaults** takes them along.
 
-`appearance.map` (since v0.10.0, K19) works the same way: written only when one of its two colours differs from the
-default, set in the "Plan tab" section ("Map panel: background", "Map panel: text"), reset with it. The default text
-reads on the default background at a contrast of 7:1 or better (WCAG AAA). **Going back** to v0.9.2 or older with map
-colours of your own: v0.9.2 refuses the file and starts with the defaults (measured on the v0.9.2 download, 8 Dec 2026:
+`appearance.map` (since v0.10.0, K19, K19c.1b) works the same way: written only when one of its values differs from the
+default, set in the settings window's "Map" section below "Plan tab" ("Lines at rest", "Lines dimmed" in percent, steps
+of 5; "Panel background", "Panel text"), whose own **Reset to defaults** takes all four; the Plan tab's reset leaves them.
+The height of the bar below the map stays in "Plan tab" (`routes.mapLegendHeight`). The default text reads on the
+default background at a contrast of 7:1 or better (WCAG AAA). **Going back** to v0.9.2 or older with map values of your
+own: v0.9.2 refuses the file and starts with the defaults (measured on the v0.9.2 download, 8 Dec 2026:
 "Settings not loaded, using defaults (The JSON property 'map' could not be mapped to any .NET member contained in type
 'CargoPlan.App.Settings.AppearanceSettings'.)"), keeping your file as `settings.json.bak` at its first save, as for
-`routes` below; with the default map colours it reads the file as before.
+`routes` below; with the default map values it reads the file as before.
 
 **`legend.fontSize`: `null` is the default and means "the Windows font size"** (the size the legend had
 before it was a setting; Windows sets it, often 11 or 12). A number overrides it. `0` does *not* mean
@@ -472,8 +476,8 @@ ship, the ship and the hologram download switch are not in it: they belong to yo
 - **`schemaVersion` is 1** and comes first. A file with another number is refused with
   "schemaVersion 2 is not supported (expected 1).", whatever else it holds.
 - **What a file leaves out stays as it is:** a missing key above, or a missing section of `appearance` – except
-  `appearance.plan` and `appearance.map`, which export writes only with colours of your own, so a file without them gives
-  the default plan and map colours (K17, K19). Inside a section the
+  `appearance.plan` and `appearance.map`, which export writes only with values of your own, so a file without them gives
+  the default plan colours and map values (K17, K19, K19c.1b). Inside a section the
   file has, a missing value takes its default, as in settings.json: `{ "schemaVersion": 1, "appearance": { "crates":
   { "fillAlpha": 100 } } }` changes only the crates, and resets their other values.
 - **Anything else refuses the whole file** and changes nothing: an unknown key (`cameras`, `hotkeys`, a typo), a wrong
@@ -481,7 +485,7 @@ ship, the ship and the hologram download switch are not in it: they belong to yo
 - **Values are checked like settings.json's:** out of range is clamped, a colour that isn't one takes its default, each
   with a line in the notice.
 - Export writes every key, `appearance.plan` and `appearance.map` only when not the defaults (so the presets stay as they
-  were). A look exported from v0.10.0 with map colours of your own is refused by v0.9.2's import as a whole ("The JSON
+  were). A look exported from v0.10.0 with map values of your own is refused by v0.9.2's import as a whole ("The JSON
   property 'map' could not be mapped …", measured with v0.9.2's own reader, 8 Dec 2026); without them it imports there. Importing applies at once and is saved like any change; there is no undo, the sections'
   **Reset to defaults** are the way back, and `settings.json.bak` holds the file as it was before the first change of this
   run (see below).

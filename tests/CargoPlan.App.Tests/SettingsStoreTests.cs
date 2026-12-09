@@ -1289,7 +1289,61 @@ public sealed class SettingsStoreTests : IDisposable
         problem.Should().BeNull();
         loaded.Should().Be(settings);
         File.ReadAllText(SettingsPath).Should().Be(first);
-        SavedFile()["appearance"]!["map"]!.AsObject().Select(p => p.Key).Should().Equal("panelBackground", "panelForeground");
+        SavedFile()["appearance"]!["map"]!.AsObject().Select(p => p.Key).Should().Equal("panelBackground", "panelForeground", "restOpacity", "dimOpacity");
+    }
+
+    // K19c.1b (lesson B18): the map's line opacities, both of one's own, one, none (the colours only), write–read–write.
+    [Theory]
+    [InlineData(0.7, 0.15)]
+    [InlineData(0.7, null)]
+    [InlineData(null, 0.15)]
+    [InlineData(null, null)]
+    public void The_map_line_opacities_survive_write_read_write(double? rest, double? dim)
+    {
+        var map = new MapAppearance("#FFF0F0F0", "#FF202020") with
+        {
+            RestOpacity = rest ?? MapAppearance.Default.RestOpacity,
+            DimOpacity = dim ?? MapAppearance.Default.DimOpacity,
+        };
+        var settings = AppSettings.Default with { Appearance = AppearanceSettings.Default with { Map = map } };
+
+        SettingsStore.Save(SettingsPath, settings);
+        var first = File.ReadAllText(SettingsPath);
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+        SettingsStore.Save(SettingsPath, loaded);
+
+        problem.Should().BeNull();
+        loaded.Appearance.EffectiveMap.Should().Be(map);
+        File.ReadAllText(SettingsPath).Should().Be(first);
+    }
+
+    [Fact]
+    public void Map_line_opacities_missing_in_the_file_take_the_defaults_and_only_they_of_one_own_write_the_key()
+    {
+        // Additive (D105 pattern): a K19 file with the colours only reads as before; the defaults alone write no "map".
+        WriteFile("""{ "schemaVersion": 3, "appearance": { "map": { "panelBackground": "#FFF0F0F0" } } }""");
+        SettingsStore.Load(SettingsPath).Settings.Appearance.EffectiveMap.Should().Be(MapAppearance.Default with { PanelBackground = "#FFF0F0F0" });
+
+        (AppearanceSettings.Default with { Map = MapAppearance.Default with { RestOpacity = MapAppearance.Default.RestOpacity } }).Map.Should().BeNull();
+        (AppearanceSettings.Default with { Map = MapAppearance.Default with { DimOpacity = 0.5 } }).Map.Should().NotBeNull("an opacity of one's own is written");
+    }
+
+    [Theory]
+    [InlineData("restOpacity", 0.05, 0.1)]
+    [InlineData("restOpacity", 1.5, 1.0)]
+    [InlineData("dimOpacity", 0, 0.1)]
+    [InlineData("dimOpacity", 2, 1.0)]
+    public void A_map_line_opacity_outside_10_to_100_percent_is_clamped_with_a_line(string key, double value, double clamped)
+    {
+        // K19c.1b: not 0, at 0 the map shows only its nodes and looks broken.
+        WriteFile($$"""{ "schemaVersion": 3, "appearance": { "map": { "{{key}}": {{value.ToString(System.Globalization.CultureInfo.InvariantCulture)}} } } }""");
+
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+
+        var map = loaded.Appearance.EffectiveMap;
+        (key == "restOpacity" ? map.RestOpacity : map.DimOpacity).Should().Be(clamped);
+        problem.Should().Be(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"settings.json: appearance.map.{key} {value} is outside 0.1–1, using {clamped}."));
     }
 
     [Fact]

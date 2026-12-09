@@ -404,8 +404,9 @@ entscheidbar ist. Drei Teiltasks, je eigene Session und Freigabe (A7):
 - **K19c.1 Fokus-Dimmen als Default.** Standard: alle Kanten dünn und ≈ 40 % Deckung; Hover auf Knoten oder Kante hebt
   ihn mit seinen direkten Nachbarn auf 100 %, der Rest bleibt blass; Klick-Fokus (25 %) wie heute. Nur RouteMapView,
   kein Layout, kein Setting. Bild-Gate: Stanton bei Fit vorher/nachher.
-- **K19c.1b Lock-Fallback (nur bei Bedarf, vor c.2):** gesperrt ohne Fokus = Stärkestufen bei 40 %. Auslöser: Martin
-  vermisst im Gate von c.1 die Stärken im gesperrten Ruhebild (E1 c.1).
+- **K19c.1b Settings-Abschnitt Map mit Reglern** (umdefiniert 09.12.2026, Martin; vorher „Lock-Fallback“): Auslöser
+  eingetreten, E1 von c.1 nicht bestanden (40 % / 1 px gesperrt über dem Spiel aus zwei Metern nicht lesbar); kein
+  fester Fallback, sondern zwei Regler. Auf `feat/k19c1-focus-dim` vor dem Merge, Plan unten.
 - **K19c.2 Cluster-Ebene.** Unter einer Zoomschwelle (Vorschlag ≈ 2×, mit Hysterese gegen Flackern am Rad) wird jeder
   Planet ein Cluster-Knoten „microTech · 6“ (Zahl = Stationen; Pyro-Stationen und Stellar-Orte ohne Planet bleiben
   einzeln); Kanten zwischen Clustern = eine Bündelkante (Dicke Σ aUEC, beobachtet-Punkt wenn eine Kante beobachtet ist),
@@ -464,6 +465,67 @@ Präzisierungen in der Planphase, ratifiziert durch Freigabe:
   ganz gedimmten Knoten, dort kein Fokus-Hover-Bild.
 - Doku: D128-Addendum K19c.1, CLAUDE.md (Zeile Karte), Wiki `Plan-tab.md` (Branch `v0.10.0`, lokal), SHOTLIST P4.
 - Offen: Bild-Gate Martin inkl. E1 (gesperrt, Plan-Reiter → Map, aus zwei Metern).
+
+**Gate K19c.1 (09.12.2026, Martin):** E1 nicht bestanden – 40 % / 1 px sind gesperrt über dem Spiel aus zwei Metern
+nicht lesbar. Entscheidung: kein fester Lock-Fallback, sondern K19c.1b (Regler); Abnahme von c.1 gemeinsam mit c.1b.
+
+#### [ ] K19c.1b Settings-Abschnitt Map mit Reglern
+
+**Auftrag (Martin, 09.12.2026):** neuer Abschnitt „Map“ im Settings-Fenster; dorthin die beiden Panel-Farbwähler aus K19
+(bisher „Plan tab“), „Plan tab“ behält Plan-Farben und Plan-Block. Zwei Regler „Lines at rest“ (Ruhe ohne Fokus) und
+„Lines dimmed“ (Rest unter Fokus oder Hover), 10–100 % in 5er-Schritten, Anzeige in Prozent wie die Kisten-Deckkraft.
+Felder `appearance.map.restOpacity` und `appearance.map.dimOpacity` im `MapAppearance`-Record (Look, D77): additiv,
+fehlend = Default, OwnOnly-Muster, Reset je Abschnitt, Preset ↔ Custom-Gleichheit, `docs/settings-format.md`. Untergrenze
+10 % (bei 0 zeigt die Karte nur Knoten). Linienbreite bleibt fest (A4). Defaults aus dem Gate, nicht aus dem Code.
+
+**Plan (09.12.2026, Branch `feat/k19c1-focus-dim` ab `49cac26`, Freigabe mit P1/P2 präzisiert, E1/E2 im Gate):**
+
+1. Tests zuerst rot: Settings-Rundweg `appearance.map` mit beiden Feldern, einem, keinem (schreiben–lesen–schreiben,
+   Lehre B18); Clamp 0,1–1 mit Zeile; Look-Gleichheit Preset ↔ Custom, Look-Export/Import; Settings-Fenster Regler,
+   Prozent-Text, Reset „Map“ (Farben + Regler), Reset „Plan tab“ nur Plan-Farben; `ThemeResources` `MapRestOpacity`,
+   `MapDimOpacity`; `RouteMapView` aus den Ressourcen, Änderung zeichnet sofort neu (D30); XAML Abschnitt „Map“, Karte
+   per `DynamicResource`.
+2. `MapAppearance(…, RestOpacity, DimOpacity)` als Anteil 0,1–1; `AppearanceRules` per `Checker.Range`.
+3. `ThemeResources`: zwei Ressourcen (double).
+4. `RouteMapView`: zwei Dependency Properties statt Konstanten, Neuzeichnen bei Änderung; Regel: gezeigt oder gehoben →
+   100 % in Stärke; sonst mit Fokus, Route, Entwurf oder Zeiger → „dimmed“, 1 px; sonst → „at rest“, 1 px.
+5. Settings-Fenster: Abschnitt „Map“ nach „Plan tab“ (2 Farben, 2 Regler, Reset).
+6. Commit mit Platzhalter 40/25 und TODO-Marker im D128-Addendum.
+7. Gate Martin gesperrt über dem Spiel: Werte ermitteln (Ruhe aus zwei Metern lesbar, Dimmen setzt den Fokus noch ab);
+   E1/E2.
+8. Commit „K19c.1b: defaults from the lock gate“ (Code, D128-Addendum, settings-format.md, Wiki); K19c.1-Desktopbilder
+   mit den neuen Defaults wiederholen; gemeinsame Abnahme K19c.1 + K19c.1b, `[x]`, Merge `--no-ff`.
+
+Präzisierungen in der Planphase, ratifiziert durch Freigabe:
+- P1 Zeigen in Ruhe: Gezeigtes 100 % in Stärke, der Rest auf „Lines dimmed“ (sonst hebt sich eine Hover-Kante bei hohem
+  Ruhewert nur über die Stärke ab). Die drei K19c.1-Tests, die 40 % für den Rest erwarten, werden bewusst auf den
+  Dimm-Wert geändert.
+- P2 „Map legend height“ (`routes.mapLegendHeight`, ein routes-Feld) bleibt in „Plan tab“; „Map“ enthält nur Look-Werte
+  (2 Farben, 2 Regler) mit eigenem Reset und im Look-Export; sein Tooltip verweist für die Leistenhöhe auf „Plan tab“.
+- P3 Gespeichert als Anteil (0,1–1) wie `holoOpacity`, angezeigt in Prozent; ein Dateiwert neben dem 5er-Raster (0,42)
+  zeigt 42 % und rastet beim nächsten Ziehen ein.
+- P4 Beide Werte ungekoppelt (A4): „dimmed“ heller als „at rest“ ist erlaubt.
+- P5 D128-Addendum K19c.1 statt neuer D-Nummer.
+- E1 Gate-Vorbehalt: Beim Überstreichen der Karte darf das Bild nicht flackern; sonst Rückfall „Dimmen nur bei Hover auf
+  einen Knoten, nicht auf eine Kante“ – Martins Urteil im Gate, kein Umbau vorher.
+- E2 Gate gesperrt über dem Spiel: je Regler 10 % und 100 %, hellster und dunkelster Overlay-Hintergrund, kein Flackern
+  beim Überstreichen.
+- K1 Reihenfolge (Martin): „kein Commit“ gilt nur für die Default-Werte; der Branch bekommt den Commit mit Platzhalter,
+  die Gate-Werte einen eigenen.
+
+**Stand (09.12.2026):**
+- Schritte 1–6 erledigt, Platzhalter 40/25 (`MapAppearance.PlaceholderRestOpacity`, `…DimOpacity`), TODO-Marker im
+  D128-Addendum K19c.1b. Zu P1: Es ändern sich nur zwei K19c.1-Tests, nicht drei (`Pointing_at_a_node…`,
+  `Pointing_at_an_edge…`). Der dritte Test, der 40 % für den Rest erwartet, ist das Ruhebild ohne Zeiger, und das gilt weiter.
+- Tests neu oder geändert: `SettingsStoreTests` (Rundweg mit eins/beiden/keinem, fehlend = Default, Clamp mit Zeile),
+  `LookFileTests` (Custom mit Reglern, Clamp im Look), `SettingsViewModelTests` (Regler in Prozent, sofort, Reset Map
+  vs. Plan), `ThemeResourcesTests`, `SettingsWindowXamlTests` (Abschnitt Map nach Plan tab, VR folgt Map),
+  `OverlayRouteXamlTests`, `RouteMapViewTests` (Werte aus dem Look, Neuzeichnen).
+- Mutationen: Zeiger ohne Dimmen → 2 rot; kein Neuzeichnen im DP-Callback → 1 rot; Reset „Plan tab“ mit Map → 1 rot;
+  kein Clamp → 3 rot.
+- Doku: D128-Addendum K19c.1b, `settings-format.md` (`map.restOpacity`, `map.dimOpacity`, Abschnitt „Map“), CLAUDE.md
+  (Zeile Karte), Wiki `Preferences.md` (Abschnitt Map, auch die Panel-Farben aus K19 fehlten dort) und `Plan-tab.md`.
+- Offen: Schritt 7 (Gate Martin), Schritt 8.
 
 ---
 

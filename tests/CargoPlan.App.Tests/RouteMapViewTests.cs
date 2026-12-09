@@ -33,6 +33,11 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
 
     private static readonly Size Wide = new(1100, 700);
 
+    // K19c.1b: the look's defaults, which the lock gate sets; the tests hold whatever they are.
+    private static readonly double Rest = MapAppearance.Default.RestOpacity;
+
+    private static readonly double Dim = MapAppearance.Default.DimOpacity;
+
     private static readonly DateTime Monday = new(2026, 11, 23, 12, 0, 0, DateTimeKind.Utc);
 
     private static readonly Positions Places = new(
@@ -113,7 +118,7 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
         all.Where(l => l.Halo).Select(l => (l.From, l.To)).Should().Equal([(Everus, L5), (L5, Everus)], "the order's halo");
         lines.Single(l => l.From == Everus && l.To == L1).Should().BeEquivalentTo(new { Dashed = false, Dimmed = false }, "seen in a scan: solid");
         lines.Single(l => l.From == Everus && l.To == L5 && !l.Route).Should().BeEquivalentTo(new { Dashed = true, Dimmed = false }, "the pools only: dashed");
-        lines.Single(l => l.From == Baijini).Should().BeEquivalentTo(new { Opacity = 0.25, Thickness = 1.0 }, "the focus is Everus: the rest at a quarter, thin (K19c.1)");
+        lines.Single(l => l.From == Baijini).Should().BeEquivalentTo(new { Opacity = Dim, Thickness = 1.0 }, "the focus is Everus: the rest at a quarter, thin (K19c.1)");
         lines.Single(l => l.From == Everus && l.To == L1).Thickness.Should().Be(2, "lit in its strength: 100,000 aUEC");
         lines.Where(l => l.Route && !l.Dashed).Select(l => (l.From, l.To, l.Thickness)).Should().Equal([(Everus, L5, 3.0)], "the contract, solid");
         lines.Where(l => l.Route && l.Dashed).Select(l => (l.From, l.To, l.Thickness)).Should().Equal([(Everus, L5, 2.0), (L5, Everus, 2.0)], "the order, dotted");
@@ -130,7 +135,7 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
         var view = Shown(model.Map!);
 
         Lines(view).Where(l => !l.Route && !l.Halo).Select(l => (l.From, l.To, l.Opacity, l.Thickness)).Should().BeEquivalentTo(
-            [(Everus, L1, 1.0, 2.0), (Everus, Baijini, 0.25, 1.0), (Baijini, L1, 0.25, 1.0)]);
+            [(Everus, L1, 1.0, 2.0), (Everus, Baijini, Dim, 1.0), (Baijini, L1, Dim, 1.0)]);
         model.MapLegend.Should().EndWith(" · violet: your plan");
     });
 
@@ -142,7 +147,7 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
         view.Project(2, default);
 
         Lines(view).Select(l => (l.From, l.To, l.Opacity, l.Thickness)).Should().BeEquivalentTo(
-            [(Everus, L1, 0.4, 1.0), (Everus, Baijini, 0.4, 1.0), (Baijini, L1, 0.4, 1.0)]);
+            [(Everus, L1, Rest, 1.0), (Everus, Baijini, Rest, 1.0), (Baijini, L1, Rest, 1.0)]);
         HeadGeometries(view).Should().HaveCount(3, "the heads in the same faint groups");
         view.Labels.Values.Should().OnlyContain(l => l.Opacity == 1);
     });
@@ -156,7 +161,7 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
 
         var lines = Lines(view);
         lines.Select(l => (l.From, l.To, l.Opacity, l.Thickness)).Should().BeEquivalentTo(
-            [(Everus, L1, 1.0, 2.0), (L1, Everus, 1.0, 2.0), (Baijini, L1, 1.0, 2.0), (Everus, Baijini, 0.4, 1.0)], "to and from HUR-L1");
+            [(Everus, L1, 1.0, 2.0), (L1, Everus, 1.0, 2.0), (Baijini, L1, 1.0, 2.0), (Everus, Baijini, Dim, 1.0)], "to and from HUR-L1, the rest dimmed (K19c.1b, P1)");
         lines.FindIndex(l => l.Opacity == 1).Should().BeGreaterThan(lines.FindLastIndex(l => l.Opacity < 1), "the lit over the faint");
         view.Labels.Values.Should().OnlyContain(l => l.Opacity == 1, "no node fades");
     });
@@ -171,7 +176,28 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
         view.HoverAt(there.Mid);
 
         Lines(view).Select(l => (l.From, l.To, l.Opacity)).Should().BeEquivalentTo(
-            [(Everus, L1, 1.0), (L1, Everus, 0.4), (Everus, Baijini, 0.4)]);
+            [(Everus, L1, 1.0), (L1, Everus, Dim), (Everus, Baijini, Dim)], "the rest dimmed (K19c.1b, P1)");
+    });
+
+    [Fact]
+    public void The_opacities_at_rest_and_dimmed_come_from_the_look_and_a_change_redraws_at_once() => Sta.Run(() =>
+    {
+        // K19c.1b (D30): bound by DynamicResource as in the overlay; the settings window's sliders set the resources.
+        var view = Shown(Model([T([Everus], [L1]), T([Everus], [Baijini]), T([Baijini], [L1])]).Map!);
+        (view.RestOpacity, view.DimOpacity).Should().Be((MapAppearance.Default.RestOpacity, MapAppearance.Default.DimOpacity));
+        view.Resources["MapRestOpacity"] = 0.7;
+        view.Resources["MapDimOpacity"] = 0.15;
+        view.SetResourceReference(RouteMapView.RestOpacityProperty, "MapRestOpacity");
+        view.SetResourceReference(RouteMapView.DimOpacityProperty, "MapDimOpacity");
+
+        Lines(view).Should().OnlyContain(l => l.Opacity == 0.7, "at rest");
+        view.HoverAt(Screen(view, L1));
+        Lines(view).Single(l => l.From == Everus && l.To == Baijini).Opacity.Should().Be(0.15, "the pointer dims the rest");
+
+        var redraws = view.Redraws;
+        view.Resources["MapDimOpacity"] = 0.5;
+        view.Redraws.Should().Be(redraws + 1);
+        Lines(view).Single(l => l.From == Everus && l.To == Baijini).Opacity.Should().Be(0.5);
     });
 
     [Fact]
@@ -182,11 +208,11 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
         view.HoverAt(Screen(view, Everus));
         Lines(view).Should().OnlyContain(l => l.Opacity == 1);
         view.HoverAt(new Point(5, 5));
-        Lines(view).Should().OnlyContain(l => l.Opacity == 0.4, "free room");
+        Lines(view).Should().OnlyContain(l => l.Opacity == Rest, "free room");
 
         view.HoverAt(Screen(view, Everus));
         view.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = Mouse.MouseLeaveEvent });
-        Lines(view).Should().OnlyContain(l => l.Opacity == 0.4, "the pointer left the map");
+        Lines(view).Should().OnlyContain(l => l.Opacity == Rest, "the pointer left the map");
     });
 
     [Fact]
@@ -196,7 +222,7 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
         var model = Model([T([Everus], [L1]), T([Baijini], [L1]), T([L5], [Baijini])]);
         model.FocusCommand.Execute(Everus);
         var view = Shown(model.Map!);
-        (string?, string?, double, double)[] focus = [(Everus, L1, 1.0, 2.0), (Baijini, L1, 0.25, 1.0), (L5, Baijini, 0.25, 1.0)];
+        (string?, string?, double, double)[] focus = [(Everus, L1, 1.0, 2.0), (Baijini, L1, Dim, 1.0), (L5, Baijini, Dim, 1.0)];
         Lines(view).Select(l => (l.From, l.To, l.Opacity, l.Thickness)).Should().BeEquivalentTo(focus);
 
         view.HoverAt(Screen(view, Baijini));
@@ -614,7 +640,7 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
 
     /// <param name="Period">The pen's dash pattern in pixels (its lengths are in the thickness); 0 for a solid line.</param>
     /// <param name="Control">The arc's control point (K19b): a quadratic Bézier from A to B.</param>
-    /// <param name="Opacity">The product of the opacities it is drawn under (K19c.1: 1, 0.4 at rest, 0.25 dimmed).</param>
+    /// <param name="Opacity">The product of the opacities it is drawn under (K19c.1: 1, else the look's at rest or dimmed).</param>
     private sealed record Line(
         string? From, string? To, bool Dashed, bool Route, Brush Brush, double Thickness, Point A = default, Point B = default, bool Halo = false, double Period = 0,
         Point Control = default, double Opacity = 1)

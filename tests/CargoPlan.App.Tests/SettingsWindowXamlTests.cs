@@ -188,12 +188,41 @@ public partial class SettingsWindowXamlTests
         bindings.Should().Contain("ContentControl.Content={Binding PlanSeenForeground, Mode=OneTime}");
         bindings.Should().Contain("ContentControl.Content={Binding PlanFilledForeground, Mode=OneTime}");
 
-        // K19 (F18): the map panel's two colours beside them, also from the window's look.
-        bindings.Should().Contain("ContentControl.Content={Binding MapPanelBackground, Mode=OneTime}");
-        bindings.Should().Contain("ContentControl.Content={Binding MapPanelForeground, Mode=OneTime}");
+        // K19c.1b (P2): the map panel's colours moved to the Map section; the legend height stays here, a routes value.
+        bindings.Should().NotContain(b => b.Contains("MapPanel"));
         var reset = section.Elements().Single().Elements().Last();
         (reset.Name.LocalName, (string?)reset.Attribute("Command"), (string?)reset.Attribute("Style"))
             .Should().Be(("Button", "{Binding ResetCommand, Mode=OneTime}", "{StaticResource ResetButtonStyle}"));
+    }
+
+    [Fact]
+    public void The_map_section_follows_the_plan_tab_with_the_panel_colours_two_line_sliders_and_its_reset()
+    {
+        // K19c.1b: look values only (P2), the window's own data context; the sliders 10–100 % in steps of 5 with their percent.
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var groups = Root().Descendants().Where(e => e.Name.LocalName == "GroupBox").ToList();
+        var section = groups.Single(e => (string?)e.Attribute(x + "Name") == "MapSection");
+        groups.IndexOf(section).Should().Be(groups.FindIndex(e => (string?)e.Attribute(x + "Name") == "RoutesSection") + 1, "right after the Plan tab");
+        var bindings = section.Descendants().SelectMany(e => e.Attributes()).Select(a => $"{a.Parent!.Name.LocalName}.{a.Name.LocalName}={a.Value}").ToList();
+
+        section.Attribute("Header")!.Value.Should().Be("Map");
+        ((string?)section.Attribute("ToolTip")).Should().Contain("Plan tab", "the bar's height under the map lives there");
+        bindings.Should().Contain("ContentControl.Content={Binding MapPanelBackground, Mode=OneTime}");
+        bindings.Should().Contain("ContentControl.Content={Binding MapPanelForeground, Mode=OneTime}");
+        bindings.Should().Contain("TextBlock.Text=Lines at rest");
+        bindings.Should().Contain("TextBlock.Text=Lines dimmed");
+        foreach (var name in new[] { "MapRestOpacity", "MapDimOpacity" })
+        {
+            bindings.Should().Contain($"Slider.Value={{Binding {name}Percent}}");
+            bindings.Should().Contain($"TextBlock.Text={{Binding {name}Text}}");
+        }
+
+        bindings.Count(b => b == "Slider.Minimum={x:Static vm:SettingsViewModel.MinMapLineOpacityPercent}").Should().Be(2);
+        bindings.Count(b => b == "Slider.Maximum={x:Static vm:SettingsViewModel.MaxMapLineOpacityPercent}").Should().Be(2);
+        bindings.Count(b => b == "Slider.TickFrequency=5").Should().Be(2);
+        var reset = section.Elements().Single().Elements().Last();
+        (reset.Name.LocalName, (string?)reset.Attribute("Command"), (string?)reset.Attribute("Style"))
+            .Should().Be(("Button", "{Binding ResetMapCommand, Mode=OneTime}", "{StaticResource ResetButtonStyle}"));
     }
 
     [Fact]
@@ -230,7 +259,8 @@ public partial class SettingsWindowXamlTests
         hotkeys.Elements().Where(e => e.Name.LocalName == "TextBlock").Select(e => (string?)e.Attribute("Text"))
             .Should().Equal("{x:Static vm:HotkeysViewModel.VrHint}", "{x:Static vm:HotkeysViewModel.EditVrHint}");
         var sections = root.Descendants().Where(e => e.Name.LocalName == "GroupBox").Select(e => (string?)e.Attribute("Header")).ToList();
-        sections.IndexOf("VR").Should().Be(sections.IndexOf("Plan tab") + 1);
+        // K19c.1b: the Map section sits between the Plan tab and VR.
+        sections.IndexOf("VR").Should().Be(sections.IndexOf("Map") + 1);
         sections.IndexOf("Updates").Should().Be(sections.IndexOf("VR") + 1);
     }
 

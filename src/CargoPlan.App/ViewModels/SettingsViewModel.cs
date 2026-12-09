@@ -355,21 +355,40 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public ColourField PlanFilledForeground { get; }
 
-    // Map (K19): the map's panel and the text of the bar below the map, in the Plan tab section too.
+    /// <summary>
+    /// The Plan tab section's "Reset to defaults" (D30) for its colours, the placeholder lines'; the section's other values
+    /// reset there. The map's are the Map section's since K19c.1b.
+    /// </summary>
+    public void ResetPlan() => Batch(() => LoadPlan(PlanAppearance.Default));
+
+    // Map (K19, K19c.1b): the map's panel and the text of the bar below the map, and its lines at rest and dimmed; a
+    // section of its own with look values only (the bar's height is a routes value, in the Plan tab section).
 
     public ColourField MapPanelBackground { get; }
 
     public ColourField MapPanelForeground { get; }
 
-    /// <summary>
-    /// The Plan tab section's "Reset to defaults" (D30) for its colours, the placeholder lines' and the map's; the section's
-    /// other values reset there.
-    /// </summary>
-    public void ResetPlan() => Batch(() =>
-    {
-        LoadPlan(PlanAppearance.Default);
-        LoadMap(MapAppearance.Default);
-    });
+    /// <summary>The line sliders' bounds in percent, the file's 0.1 to 1; double for x:Static like the hologram's.</summary>
+    public static double MinMapLineOpacityPercent => ToPercent(AppearanceRules.MinMapLineOpacity);
+
+    public static double MaxMapLineOpacityPercent => ToPercent(AppearanceRules.MaxMapLineOpacity);
+
+    /// <summary>"Lines at rest" in whole percent; the file and the overlay get the share.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MapRestOpacityText))]
+    public partial int MapRestOpacityPercent { get; set; }
+
+    public string MapRestOpacityText => $"{MapRestOpacityPercent} %";
+
+    /// <summary>"Lines dimmed" in whole percent.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MapDimOpacityText))]
+    public partial int MapDimOpacityPercent { get; set; }
+
+    public string MapDimOpacityText => $"{MapDimOpacityPercent} %";
+
+    [RelayCommand]
+    private void ResetMap() => Batch(() => LoadMap(MapAppearance.Default));
 
     // Tool windows (D36): this window and the editor, not the overlay. Set once, so no reset.
 
@@ -511,6 +530,10 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     partial void OnButtonsCornerRadiusChanged(double value) => OnChanged();
 
+    partial void OnMapRestOpacityPercentChanged(int value) => OnChanged();
+
+    partial void OnMapDimOpacityPercentChanged(int value) => OnChanged();
+
     // Not OnChanged: the mode is no part of the overlay's appearance (it is of a Look file, K4.3). The constructor sets it
     // while loading, which calls nothing.
     partial void OnToolWindowThemeChanged(ToolWindowTheme value)
@@ -637,6 +660,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         MapPanelBackground.Load(map.PanelBackground);
         MapPanelForeground.Load(map.PanelForeground);
+        MapRestOpacityPercent = ToPercent(map.RestOpacity);
+        MapDimOpacityPercent = ToPercent(map.DimOpacity);
     }
 
     /// <summary>Runs <paramref name="load"/> as one change: applied once afterwards, or not at all inside the constructor.</summary>
@@ -673,7 +698,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             CratesSelectionColor.Value, CratesSelectionWidth, CratesSelectionOutline.Value),
         new ButtonAppearance(ButtonsBackground.Value, ButtonsBorderColor.Value, ButtonsBorderThickness, ButtonsCornerRadius, ButtonsHalo.Value),
         new PlanAppearance(PlanOpenForeground.Value, PlanSeenForeground.Value, PlanFilledForeground.Value),
-        new MapAppearance(MapPanelBackground.Value, MapPanelForeground.Value));
+        new MapAppearance(MapPanelBackground.Value, MapPanelForeground.Value, MapRestOpacityPercent / 100.0, MapDimOpacityPercent / 100.0));
 
     /// <summary>After any change of the look from the window: the last preset or import notice is out of date, the box follows.</summary>
     private void Edited()
