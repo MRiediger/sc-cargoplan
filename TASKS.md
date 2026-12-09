@@ -419,8 +419,8 @@ entscheidbar ist. Drei Teiltasks, je eigene Session und Freigabe (A7):
 - **K19c.4 Plan auf Cluster** (bedingt, Martin 09.12.2026): Route, Entwurf und Nummern-Pillen auf Cluster abbilden
   (c.2 klappt bei Fokus, Route oder Entwurf auf). **Auslöser:** Nutzer will bei laufender Route die Fit-Übersicht.
 - **K19c.5 Pyro bündelt** (bedingt, Martin 09.12.2026): Pyro-Stationen mit Stern-Parent dem nächsten Planeten zuordnen,
-  wie Oberflächen in `MapNodes.Nearest`; dann bündelt Pyro-Fit. **Auslöser:** Pyro-Fit im Gate von c.2 unbrauchbar, oder
-  erste Pyro-Session.
+  wie Oberflächen in `MapNodes.Nearest`; dann bündelt Pyro-Fit. **Auslöser:** erste Pyro-Session (Gate von c.2: zwei
+  Cluster reichen vorerst).
 
 #### [x] K19c.1 Fokus-Dimmen als Default
 
@@ -562,7 +562,7 @@ Abgenommen (E1, E2).
 - [x] Reglerwechsel wirkt sofort (`The_opacities_at_rest_and_dimmed_come_from_the_look_and_a_change_redraws_at_once`).
 - [x] Gate gesperrt über dem Spiel (E1, E2), Defaults daraus (40 % / 40 %).
 
-#### [ ] K19c.2 Cluster-Ebene
+#### [x] K19c.2 Cluster-Ebene
 
 **Plan (09.12.2026, Branch `feat/k19c2-clusters` ab `8e72be8`, Freigabe mit P1–P8 und K1):**
 
@@ -620,6 +620,20 @@ Präzisierungen in der Planphase, ratifiziert durch Freigabe:
 - Pyro bei Fit: „Bloom · 1 · 14 inside“, „Terminus · 1 · 9 inside“, dazu 14 Einzelknoten wie bisher (K19c.5 bedingt).
 - Gate-Material (`CARGOPLAN_MAP_PNG`, Pin, 1100 × 700): vorher (`main`) und nachher je `map-Stanton.png`, `-2x.png`,
   `-3x.png`, `map-Pyro.png`.
+
+**Abnahme (09.12.2026, Martin):** Spiel-Gate gesperrt über dem Spiel bei Fit bestanden; Bilder vorher/nachher gesichtet.
+- [x] Stanton-Fit mit vier Cluster-Punkten bleibt so (keine niedrigere Schwelle, kein „nur die nahen“): ein Cluster ist
+  das Board (D121), „inside“ entspricht dem Rezept.
+- [x] Bedingung vor dem Merge: beobachtete systemweite Kanten zwischen Hubs stehen bei Fit als Bündel zwischen den
+  Clustern. Beleg mit Martins routes.json (91 Beobachtungen, 80 zugeordnet) durch die Faltung des Starts, neuer Test von
+  Hand `RouteMapViewTests.Observed_edges_between_two_boards_are_bundled_between_their_clusters_at_fit` (Env
+  `CARGOPLAN_ROUTES_JSON`): unter „Stellar“ wie unter „All areas“ 34 beobachtete Kanten zwischen Boards, jede Teil eines
+  beobachteten Bündels, 12 beobachtete Bündel von 12 Linien bei Fit; darunter Everus Harbor → Baijini Point ● im Bündel
+  Hurston → ArcCorp (6 Paare, Σ 1.286.250 aUEC) und alle zehn beobachteten Hub → Hub-Kanten. Der Befund „keine Linie bei
+  Fit“ gilt also nur für die Daten ohne Scans. Bild `map-Stanton-observed-stellar.png`.
+- [x] Pyro mit zwei Clustern reicht; K19c.5 bleibt bedingt, Auslöser erste Pyro-Session.
+- [x] K1 mit Wikelo-Ausnahmeliste (Dasi, Selo, Kinga einzeln) und Zählung HUR 5 / CRU 3 / ARC 5 / MIC 5 bestätigt.
+- K19c.3 (Ports am Cluster-Rand) nur, wenn Martin ihn nach dem Spielen mit c.2 noch will: vorher Rückfrage, kein Plan.
 
 ---
 

@@ -877,6 +877,60 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
         return ObservedEdges.From(new Observations([Observation.Of(scan).With(scan)]), [Seen], Places);
     }
 
+    // By hand (K19c.2 gate condition, Martin): a real routes.json, folded as at the start; at fit every observed edge between
+    // two clusters is part of an observed bundle between them, under the default area and under all areas. Env
+    // CARGOPLAN_ROUTES_JSON (CIG material, never into the repo), pictures with CARGOPLAN_MAP_PNG.
+    [Fact]
+    public void Observed_edges_between_two_boards_are_bundled_between_their_clusters_at_fit() => Sta.Run(() =>
+    {
+        if (Environment.GetEnvironmentVariable("CARGOPLAN_ROUTES_JSON") is not { Length: > 0 } path)
+        {
+            return;
+        }
+
+        var load = HaulingFiles.Load(ActiveShipData.ReadBaseline(ActiveShipData.BaselineFolder));
+        var data = ((HaulingLoad.Loaded)load).Data;
+        var book = RoutesBook.Load(path, data.Positions);
+        var observed = ObservedEdges.From(book.Observations, data.Templates, data.Positions);
+        output.WriteLine($"{book.Observations.Entries.Count} observations: {observed.Matched} matched, {observed.Ambiguous} ambiguous, {observed.None} none");
+        var model = new RoutesViewModel(load, new ShipDataVersion(2026, 11, 2), RoutesSettings.Default with { Rank = RoutesSettings.AnyRank }, null, observed);
+        model.PreviousCommand.Execute("view");
+        var view = Shown(model.Map!);
+        (view.RestOpacity, view.DimOpacity) = (MapAppearance.Default.RestOpacity, MapAppearance.Default.DimOpacity);
+        var hubs = BoardHubs.ByArea.Values.ToHashSet();
+        var bundled = 0;
+        foreach (var area in new[] { model.AreaLabel, "All areas" })
+        {
+            while (model.AreaLabel != area)
+            {
+                model.NextCommand.Execute("area");
+            }
+
+            view.Scene = model.Map;
+            view.Fit();
+            view.UpdateLayout();
+            var clusters = model.Map!.Clusters!;
+            string KeyOf(string node) => clusters.Nodes.FirstOrDefault(c => c.Kind == MapNodeKind.Cluster
+                && model.Map.Graph.Nodes.Single(n => n.Key == node).Places.Any(c.Places.Contains))?.Key ?? node;
+            view.Clustered.Should().BeTrue();
+            var between = model.Map.Graph.Edges.Where(e => e.Observed && KeyOf(e.From) != KeyOf(e.To)).ToList();
+            foreach (var edge in between)
+            {
+                var (from, to) = (KeyOf(edge.From), KeyOf(edge.To));
+                var bundle = view.ShownEdges.Should().ContainSingle(b => b.From == from && b.To == to).Subject;
+                bundle.Observed.Should().BeTrue();
+                bundle.Parts.Should().Contain(edge.Parts.Where(p => p.Cell.Observed));
+                output.WriteLine($"{area}: {(hubs.Contains(edge.From) && hubs.Contains(edge.To) ? "hub → hub " : "")}{edge.From} → {edge.To} ●, in {bundle.From} → {bundle.To} ({bundle.Count} pairs, Σ {bundle.RewardSum:N0} aUEC)");
+            }
+
+            bundled += between.Count;
+            output.WriteLine($"{area}: {between.Count} observed edges between boards, {view.ShownEdges.Count(e => e.Observed)} observed bundles of {view.ShownEdges.Count} lines at fit");
+            Picture(view, $"map-Stanton-observed-{area.Replace(' ', '-').ToLowerInvariant()}.png");
+        }
+
+        bundled.Should().BePositive("the routes.json names edges between boards");
+    });
+
     private static RoutesViewModel PinModel(StarSystem system)
     {
         var load = HaulingFiles.Load(ActiveShipData.ReadBaseline(ActiveShipData.BaselineFolder));

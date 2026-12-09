@@ -261,6 +261,9 @@ public sealed class RouteMapView : Canvas
     /// <summary>The nodes drawn: the cluster level's or the graph's.</summary>
     internal IReadOnlyList<MapNode> ShownNodes => Shown?.Nodes ?? [];
 
+    /// <summary>The edges drawn: the clusters' bundles while <see cref="Clustered"/>, else the graph's.</summary>
+    internal IReadOnlyList<MapEdge> ShownEdges => Shown?.Edges ?? [];
+
     /// <summary>Where the node <paramref name="key"/> is drawn, a cluster's too.</summary>
     internal Point ScreenOf(string key) => P(At(key));
 
