@@ -64,6 +64,19 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
     private static readonly HaulTemplate[] BoardTemplates =
         [T([Everus], [Baijini]), T([L1], [ArcL1]), T([Everus], [L1]), T([Baijini], [Everus]), T([L5], [Everus])];
 
+    private const string Surface = "Hurston (surface)";
+
+    // K21b: the boards with places on Hurston's surface (1,000 km from it) and its moon Ita.
+    private static readonly Positions Surfaces = new(
+    [
+        .. Boards.All, P("Lorville", "LandingZone", 12.8497, -0.0007, "Hurston"), P("Ludlow", "Outpost", 12.8501, 0.0007, "Hurston"),
+        P("Ita", "Moon", 12.83, 0.11, "Hurston"),
+    ]);
+
+    // Everus → Lorville stellar; Lorville → Ludlow and Lorville → Ita planetary (Hurston's area).
+    private static readonly HaulTemplate[] SurfaceTemplates =
+        [T([Everus], ["Lorville"]), T(["Lorville"], ["Ludlow"], type: HaulMissionType.Planetary), T(["Lorville"], ["Ita"], type: HaulMissionType.Planetary)];
+
     [Theory]
     [InlineData(StarSystem.Stanton)]
     [InlineData(StarSystem.Pyro)]
@@ -149,6 +162,80 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
         view.Labels[Everus].Visibility.Should().Be(Visibility.Collapsed, "a member's label waits for the open map");
         Lines(view).Select(l => (l.From, l.To, l.Opacity, l.Thickness)).Should().BeEquivalentTo(
             [("Hurston", "ArcCorp", Rest, 1.0), ("ArcCorp", "Hurston", Rest, 1.0)]);
+    });
+
+    [Fact]
+    public void Under_Stellar_there_is_no_place_level_and_a_click_on_the_surface_focuses_it() => Sta.Run(() =>
+    {
+        // K21b (D139): the Stellar map as before, at every zoom.
+        var model = Model(SurfaceTemplates, places: Surfaces);
+        var view = Shown(model.Map!);
+        view.FocusCommand = model.FocusCommand;
+
+        model.Map!.PlaceGraph.Should().BeNull();
+        CentreOn(view, Surface, MapLayout.PlaceZoom);
+        view.ShownNodes.Select(n => n.Key).Should().Contain(Surface).And.NotContain("Lorville");
+        view.Labels[Surface].Text.Should().Be(Surface);
+
+        view.ClickAt(view.ScreenOf(Surface));
+        model.Map!.Graph.Focus.Should().Be(Surface);
+    });
+
+    [Fact]
+    public void Under_all_areas_the_surface_counts_its_places_and_a_click_zooms_in_where_they_and_their_edges_are_drawn() => Sta.Run(() =>
+    {
+        // K21b (D139, P5): open map → "Hurston (surface) · 3"; its click → the places at PlaceZoom, outpost → outpost an edge.
+        var model = AllAreas(Model(SurfaceTemplates, places: Surfaces));
+        var view = Shown(model.Map!);
+        view.FocusCommand = model.FocusCommand;
+        MapEdge? opened = null;
+        view.EdgeCommand = new RelayCommand<MapEdge>(e => opened = e);
+        CentreOn(view, Surface, RouteMapView.ExpandZoom);
+        view.ShownNodes.Select(n => n.Key).Should().Contain(Surface);
+        view.Labels[Surface].Text.Should().Be($"{Surface} · 3");
+        Box(view.Labels[Surface]).Contains(view.ScreenOf(Surface)).Should().BeFalse("the wider label keeps clear of its disc");
+
+        var pointer = view.ScreenOf(Surface);
+        view.ClickAt(pointer);
+
+        view.Zoom.Should().Be(MapLayout.PlaceZoom);
+        (view.ScreenOf(Surface) - pointer).Length.Should().BeLessThan(1e-9, "the surface's place under the pointer");
+        model.Map!.Graph.Focus.Should().BeNull("a click on a surface with places zooms, it focuses nothing");
+        view.ShownNodes.Select(n => n.Key).Should().Contain(["Lorville", "Ludlow", "Ita", Everus]).And.NotContain(Surface);
+        view.Labels["Ludlow"].Visibility.Should().Be(Visibility.Visible);
+        var line = Lines(view).Single(l => l.From == "Lorville" && l.To == "Ludlow");
+        view.ClickAt(line.Mid);
+        opened!.Parts.Select(p => (p.Pickup, p.Dropoff)).Should().Equal(("Lorville", "Ludlow"));
+        view.ToolTipAt(view.ScreenOf("Ludlow")).Should().StartWith("Ludlow · Hurston (surface) · 0 out · 1 in");
+    });
+
+    [Fact]
+    public void The_places_open_from_PlaceZoom_and_close_only_two_notches_below() => Sta.Run(() =>
+    {
+        var view = Shown(AllAreas(Model(SurfaceTemplates, places: Surfaces)).Map!);
+        var at = view.ScreenOf(Surface);
+
+        // From fit: 1.2^12 = 8.9 opens, 7.4 and 6.2 stay (≥ 8 / 1.44), 5.2 closes, 6.2 and 7.4 stay closed, 8.9 opens.
+        view.ZoomAt(at, 11 * Mouse.MouseWheelDeltaForOneLine);
+        bool[] places = [.. new[] { 1, -1, -1, -1, 1, 1, 1 }.Select(notch =>
+        {
+            view.ZoomAt(at, notch * Mouse.MouseWheelDeltaForOneLine);
+            return view.ShownNodes.Any(n => n.Kind == MapNodeKind.Place);
+        })];
+
+        places.Should().Equal(true, true, true, false, false, false, true);
+        view.Fit();
+        view.ShownNodes.Should().NotContain(n => n.Kind == MapNodeKind.Place);
+    });
+
+    [Fact]
+    public void At_fit_a_clusters_inside_counts_its_surfaces_contracts_under_all_areas() => Sta.Run(() =>
+    {
+        // K21b (P6): Everus → L1, L5 → Everus, Everus → Lorville inside under Stellar; Lorville → Ludlow and → Ita too under all areas.
+        var model = Model([.. BoardTemplates, .. SurfaceTemplates], places: Surfaces);
+        Shown(model.Map!).Labels["Hurston"].Text.Should().Be("Hurston · 3 · 3 inside");
+
+        Shown(AllAreas(model).Map!).Labels["Hurston"].Text.Should().Be("Hurston · 3 · 5 inside");
     });
 
     [Fact]
@@ -590,10 +677,10 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
                 var drawn = Lines(view).Where(l => !l.Route && !l.Halo).ToList();
                 foreach (var edge in edges)
                 {
-                    var arc = drawn.Single(l => l.From == edge.From && l.To == edge.To).Arc;
-                    if (table || own[edge][z] == 0)
+                    // K21b: an arc wholly outside the view is not drawn; it has no pixel in the view (OneByOne) either way.
+                    if (drawn.SingleOrDefault(l => l.From == edge.From && l.To == edge.To) is { } line && (table || own[edge][z] == 0))
                     {
-                        own[edge][z] = Math.Max(own[edge][z], OwnPx(view, arc, scene.EdgeToolTip(edge), firstOnly: !table));
+                        own[edge][z] = Math.Max(own[edge][z], OwnPx(view, line.Arc, scene.EdgeToolTip(edge), firstOnly: !table));
                     }
                 }
             }
@@ -617,7 +704,11 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
     {
         // Gate finding 7b (Martin): a little larger, in the middle of the line, not at its end.
         var view = Shown(Model([T([Everus], [Baijini])]).Map!);
-        view.Project(RouteMapView.MaxZoom, default);
+
+        // The edge's middle in the middle of the view at 24x (K21b: an arc wholly outside the view is not drawn).
+        var (c, e, b) = (view.Layout!.Centre, view.Layout.Points[Everus], view.Layout.Points[Baijini]);
+        var (mx, my) = ((e.X + b.X) / 2, (e.Y + b.Y) / 2);
+        view.Project(RouteMapView.MaxZoom, new MapPoint(-RouteMapView.MaxZoom * (mx - c.X), -RouteMapView.MaxZoom * (my - c.Y)));
 
         // K19b: the middle of the arc, its vertex; the head points along the chord (the tangent there).
         var line = Lines(view).Single();
@@ -1080,9 +1171,20 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
         encoder.Save(file);
     }
 
-    private static HaulTemplate T(string[] pickups, string[] dropoffs, string? uuid = null) => new(
+    private static HaulTemplate T(string[] pickups, string[] dropoffs, string? uuid = null, HaulMissionType type = HaulMissionType.Stellar) => new(
         uuid ?? Guid.NewGuid().ToString("N"), "d", HaulContractor.Covalex, "Senior Rank - Medium Cargo Haul", HaulRank.Senior, HaulSize.Medium, false,
-        HaulShape.AToB, 1, StarSystem.Stanton, "Stanton1", HaulMissionType.Stellar, null, 100_000, [new HaulLeg("Gold", 10, 64, CrateSize.Sixteen)], pickups, dropoffs);
+        HaulShape.AToB, 1, StarSystem.Stanton, "Stanton1", type, null, 100_000, [new HaulLeg("Gold", 10, 64, CrateSize.Sixteen)], pickups, dropoffs);
+
+    // The area filter on "All areas" (K21b).
+    private static RoutesViewModel AllAreas(RoutesViewModel model)
+    {
+        while (model.AreaLabel != "All areas")
+        {
+            model.NextCommand.Execute("area");
+        }
+
+        return model;
+    }
 
     private static StarPosition P(string name, string type, double xGm, double yGm, string? parent = null) =>
         new(name, name, StarSystem.Stanton, type, parent, xGm * 1e9, yGm * 1e9, 0, []);

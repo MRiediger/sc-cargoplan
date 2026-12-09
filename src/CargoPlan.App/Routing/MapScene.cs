@@ -24,4 +24,6 @@ public sealed record MapScene(
     Func<MapNode, string> NodeToolTip,
     bool CanPick = false,
     Func<MapExtraEdge, string>? ExtraToolTip = null,
-    RouteMap? Clusters = null);
+    RouteMap? Clusters = null,
+    RouteMap? PlaceGraph = null,
+    MapPlaces? Places = null);
