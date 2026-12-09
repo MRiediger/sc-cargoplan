@@ -15,6 +15,11 @@ namespace CargoPlan.App.Routing;
 /// The graph's cluster level (K19c.2, <see cref="RouteMap.Collapse"/>): the view draws it at rest below its zoom; null
 /// where no planet's board forms one. The tool tips answer for its clusters and bundles too.
 /// </param>
+/// <param name="PlaceGraph">
+/// The graph with the surfaces' places as nodes (K21b, D139): the view draws it from <see cref="RouteMapView.PlaceZoom"/>;
+/// null under area "Stellar", whose map stays as it was.
+/// </param>
+/// <param name="Places">The system's place level, for the layout's rings (<see cref="MapLayout.WithPlaces"/>); laid out with the first scene that has a <paramref name="PlaceGraph"/>.</param>
 public sealed record MapScene(
     RouteMap Graph,
     IReadOnlyList<MapNode> Universe,

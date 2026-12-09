@@ -198,7 +198,7 @@ public sealed class MapLayoutTests
     [Fact]
     public void The_ring_grows_until_every_place_is_clear_of_the_stations_and_their_labels_at_PlaceZoom()
     {
-        // K1 (Martin): a station 24 layout px below the surface, beyond ClusterPx so nothing spreads; 50 places want a
+        // K1 of the approval: a station 24 layout px below the surface, beyond ClusterPx so nothing spreads; 50 places want a
         // ring of 21.9 px, which runs into it. The ring grows, its angles stay.
         MapNode[] universe = [N("Surface (surface)", 30, 0, MapNodeKind.Surface), N("Far", 64, 90)];
         var layout = MapLayout.For(universe, View, TestLabels.Size);
