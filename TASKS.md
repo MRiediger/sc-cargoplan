@@ -187,6 +187,50 @@ erster Frame, Gate Auto-Update v0.9.2 → v0.10.0 auf `cargotest` → Halt 3, (4
   K19c.3–c.5 als bedingte Zeilen ins Backlog.
 - **Offen für Halt 1:** Screenshots P3 und P4 (E3), Aufnahme durch Martin.
 
+**Halt 1 abgenommen (Claude.ai, 09.12.2026):** Troubleshooting-Eintrag „No clusters on the map“ bleibt. Screenshots
+P3/P4 geliefert (Martin): P3 im Wiki `media/plan-loops.png` (756 × 993), P4 lag im Wiki als `media/plan-map.png` und ist
+nach `docs/images/plan-map.png` verschoben (1056 × 1002; das Wiki zeigt P4 per Raw-URL aus dem App-Repo). SHOTLIST und
+Alt-Texte beschreiben, was die Bilder zeigen. **Abweichung von E3, offen für Halt 2:** P3 zeigt `Type: direct`, also
+keine Shuttle-Zeile; P4 ist hineingezoomt (Bögen, Dimmen, Fokus Everus Harbor), keine Cluster bei Fit; beide tragen die
+amber Hyun-Notice.
+
+**Befund Stufe 2 (CC, 09.12.2026):**
+- Lokaler Pack auf `release/v0.10.0` (`publish.ps1 -Version 0.10.0 -DeltaBase github`): `Delta 0.9.2 -> 0.10.0`, 16
+  Dateien gepatcht, 380 gleich, 0 neu; Delta 1 195 571 B (**1,20 MB**, v0.9.2: 1,00 MB; zehn Sessions App-Code);
+  Layout-Check passed (394 Dateien in `current\`, 110 Schiffsdateien `ships-2026.11.2`, 5 PDBs, Version 0.10.0);
+  Tarball-Check passed (328 Dateien, 66 718 931 B, +32 994 B). ZIP 104 874 390 B (100,02 MiB) gegen v0.9.2
+  104 819 448 B: **+54 942 B**. Publish-Ordner 394 Dateien, 229,5 MiB.
+- Notes `docs/release-notes/v0.10.0.md`, Aufbau v0.9.2: Headline · Updating (≈ 1,2 MB) · New: shuttles (K20) · New:
+  planetary and local contracts (K21a, K21c) · New: the map (K19, K19b, K19c.1/1b, K19c.2 mit E5-Satz, K21b) · Changed
+  (Oberflächenzeit, Start T13.9, Hyun B21 im E2-Wortlaut) · Files · Size (Pin `ships-2026.11.2`, E1) · Known issues
+  (Rückweg auf v0.9.2 exakt nach der Messung: Shuttle-Route mit Dateiname und Rückweg, Shuttle-Läufe, Settings mit allen
+  drei Schlüsseln, `.bak`-Regel „jeder Start ersetzt das Backup“, Look-Datei, Planetary/Local, `hy_n`; die v0.9.1-Zeilen
+  zu einer zusammengefasst; die übrigen gültigen aus v0.9.2) · Fuß unverändert. Link-Check: 7 externe URLs 200,
+  Wiki-Anker gegen den Branch `v0.10.0` 0 kaputt.
+- **Präzisierung zu Punkt (1) der Halt-1-Antwort:** eine Look-Datei mit `map` verwirft in v0.9.2 *nicht* die Settings,
+  sondern wird als Ganzes nicht importiert (Messung 08.12. mit v0.9.2s Leser, `settings-format.md`); die Notes sagen das
+  so. Zum Rückweg per `.bak`: v0.9.2 ersetzt das Backup beim ersten Speichern jedes Starts (`settings-format.md`), also
+  zurückbenennen, bevor irgendeine Version wieder startet.
+- CLAUDE.md (Distribution): v0.10.0 100,0 MiB (+55 KB), Delta von v0.9.2 1,20 MB, Stand v0.10.0.
+
+**Vollständigkeit `git log --no-merges v0.9.2..main` (35 Commits) → Abschnitt der Notes:**
+
+| Commits | Inhalt | In den Notes |
+|---|---|---|
+| `efd019b` | Dependabot: coverlet (nur Testprojekte) | nein |
+| `e8230c4`, `dd6c681` | Release v0.9.2: Prüfung, Abschluss | nein (betrifft v0.9.2) |
+| `7c9dd77`, `7eab188`, `5d8e49f` | T13.9: Hauling-Templates nach dem ersten Frame, Messskript | Changed: faster start |
+| `5ef68c1`, `9e2ec59` | K19: Panel-Farben (`appearance.map`), Zoom bis 24× | New: the map (Zoom, Panel); Files |
+| `cf7a4db`, `2383c72` | K19b: Bögen | New: the map (lines bend) |
+| `49cac26` | K19c.1: blass in Ruhe, Zeiger hebt | New: the map (faint at rest) |
+| `4c8181b`, `c61d16b` | K19c.1b: Abschnitt „Map“, zwei Regler, Defaults 40/40 aus dem Gate | New: the map; Files; Known issues Rückweg |
+| `eb3fd9d`, `a93b924`, `81afcf8` | K19c.2: Cluster je Planet unter 2×, Bündelkanten | New: the map (one dot per planet, E5-Satz) |
+| `bd56bdb`, `c32a854` | B21: eine Hyun, Notice | Changed: GAMA Hyun once; Known issues |
+| `19069a0`, `2a6745f` | K20: Shuttle-Loops, Type-Filter (D135) | New: shuttles; Files; Known issues Rückweg |
+| `f5b8060`, `c0d0322`, `aa2f4ae`, `b8b5da9`, `85a37b2` | K21a: Planetary, Oberflächenzeit, Area-Filter in Loops, Leerzustände (D136) | New: planetary and local; Changed: surface time; Files; Known issues Rückweg |
+| `a43cefb`, `c5135af`, `871c58c`, `b73eaee`, `72349a1` | K21c: Local (D138) | New: planetary and local |
+| `a0272a0`, `13198e1`, `4fb1f29`, `e88bf9e`, `8cce603` | K21b: Oberflächenorte auf der Karte ab 8× (D139) | New: the map (outposts one by one) |
+
 **Akzeptanz (Task-Text):**
 - [ ] Textabgleich README, Nexus, Wiki (Plan tab, Preferences, Troubleshooting, Footer, Home, Installation), Rückweg auf
   v0.9.2 gemessen, Link-Check
