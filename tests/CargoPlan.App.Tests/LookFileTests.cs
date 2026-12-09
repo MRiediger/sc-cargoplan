@@ -15,7 +15,7 @@ public class LookFileTests
             new CrateAppearance(120, 64, "#FFFF0000", 40, HaloSettings.Off, "tolMuted"),
             new ButtonAppearance("#40FFFFFF", "#FFFFFFFF", 1, 6, new HaloSettings(true, "#FF101010", 2)),
             new PlanAppearance("#80FFFFFF", "#FFA0A0FF", "#FFFFFFFF"),
-            new MapAppearance("#FFF0F0F0", "#FF202020")),
+            new MapAppearance("#FFF0F0F0", "#FF202020", 0.7, 0.15)),
         new LegendSettings(false, "top-right"),
         ToolWindowTheme: "dark",
         ShipOutline: "holo-flat",
@@ -115,8 +115,18 @@ public class LookFileTests
         System.Text.Encoding.UTF8.GetString(Written(defaults)).Should().NotContain("\"map\"");
 
         var text = System.Text.Encoding.UTF8.GetString(Written(Custom));
-        text.Should().Contain("\"map\": {").And.Contain("\"panelBackground\": \"#FFF0F0F0\"");
-        Read(text, Look.Default).Look.Appearance.EffectiveMap.Should().Be(new MapAppearance("#FFF0F0F0", "#FF202020"));
+        text.Should().Contain("\"map\": {").And.Contain("\"panelBackground\": \"#FFF0F0F0\"").And.Contain("\"restOpacity\": 0.7").And.Contain("\"dimOpacity\": 0.15");
+        Read(text, Look.Default).Look.Appearance.EffectiveMap.Should().Be(new MapAppearance("#FFF0F0F0", "#FF202020", 0.7, 0.15));
+    }
+
+    [Fact]
+    public void A_map_line_opacity_below_10_percent_in_a_look_is_clamped_with_a_line()
+    {
+        // K19c.1b: the look's checks are settings.json's.
+        var (look, problems) = Read("""{ "schemaVersion": 1, "appearance": { "map": { "restOpacity": 0.02 } } }""", Look.Default);
+
+        look.Appearance.EffectiveMap.Should().Be(MapAppearance.Default with { RestOpacity = 0.1 });
+        problems.Should().ContainSingle().Which.Should().Be("appearance.map.restOpacity 0.02 is outside 0.1–1, using 0.1.");
     }
 
     [Fact]

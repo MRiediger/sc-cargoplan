@@ -571,10 +571,10 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
-    public void A_map_colour_changed_in_the_window_applies_at_once_and_reset_plan_takes_it_too()
+    public void A_map_colour_changed_in_the_window_applies_at_once_and_reset_plan_leaves_the_map()
     {
-        // K19 (F18, P4): the map panel's two colours, in the Plan tab section, part of the look; the section's reset takes
-        // them with the plan colours, in one change.
+        // K19 (F18): the map panel's two colours, part of the look; since K19c.1b in the Map section, so the Plan tab's reset
+        // keeps them.
         var viewModel = Create();
         (viewModel.MapPanelBackground.Value, viewModel.MapPanelForeground.Value).Should().Be(("#F0141414", "#FFE6E6E6"));
 
@@ -583,13 +583,41 @@ public sealed class SettingsViewModelTests : IDisposable
         Last.Appearance.EffectiveMap.Should().Be(MapAppearance.Default with { PanelForeground = "#FF202020" });
         viewModel.SelectedPreset.Text.Should().Be("Custom");
 
-        viewModel = Create(Changed with { Plan = new PlanAppearance("#80FFFFFF", "#FFA0A0FF", "#FFFFFFFF"), Map = new MapAppearance("#FFF0F0F0", "#FF202020") });
+        var map = new MapAppearance("#FFF0F0F0", "#FF202020", 0.7, 0.15);
+        viewModel = Create(Changed with { Plan = new PlanAppearance("#80FFFFFF", "#FFA0A0FF", "#FFFFFFFF"), Map = map });
         _applied.Clear();
         viewModel.ResetPlan();
 
         _applied.Should().ContainSingle();
+        Last.Appearance.Should().Be(Changed with { Map = map });
+    }
+
+    [Fact]
+    public void The_map_line_sliders_show_percent_apply_a_share_at_once_and_reset_map_takes_colours_and_sliders_in_one_change()
+    {
+        // K19c.1b: "Lines at rest" and "Lines dimmed", 10–100 % in steps of 5, the file a share (P3); the Map section's reset (D30).
+        SettingsViewModel.MinMapLineOpacityPercent.Should().Be(10);
+        SettingsViewModel.MaxMapLineOpacityPercent.Should().Be(100);
+        var viewModel = Create();
+        (viewModel.MapRestOpacityPercent, viewModel.MapDimOpacityPercent).Should().Be(
+            ((int)Math.Round(MapAppearance.Default.RestOpacity * 100), (int)Math.Round(MapAppearance.Default.DimOpacity * 100)));
+
+        viewModel.MapRestOpacityPercent = 70;
+        viewModel.MapDimOpacityPercent = 15;
+
+        Last.Appearance.EffectiveMap.Should().Be(MapAppearance.Default with { RestOpacity = 0.7, DimOpacity = 0.15 });
+        (viewModel.MapRestOpacityText, viewModel.MapDimOpacityText).Should().Be(("70 %", "15 %"));
+        viewModel.SelectedPreset.Text.Should().Be("Custom");
+
+        viewModel = Create(Changed with { Map = new MapAppearance("#FFF0F0F0", "#FF202020", 0.55, 0.15) });
+        viewModel.MapRestOpacityPercent.Should().Be(55);
+        _applied.Clear();
+        viewModel.ResetMapCommand.Execute(null);
+
+        _applied.Should().ContainSingle();
         Last.Appearance.Should().Be(Changed);
-        viewModel.MapPanelBackground.Value.Should().Be(MapAppearance.Default.PanelBackground);
+        (viewModel.MapPanelBackground.Value, viewModel.MapRestOpacityPercent).Should().Be(
+            (MapAppearance.Default.PanelBackground, (int)Math.Round(MapAppearance.Default.RestOpacity * 100)));
     }
 
     /// <summary>The crates' halo is the sharp outline of the rack numbers, its size a stroke width (D31): the window says so.</summary>

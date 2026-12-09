@@ -77,6 +77,13 @@ public static class AppearanceRules
     /// <summary>A little more than the Hull A had in the default overlay (4 × its fit of about 30), the Hull C 160 instead of 32.</summary>
     public const double DefaultMaxZoom = 160;
 
+    /// <summary>
+    /// The map's lines at rest and dimmed (K19c.1b): not below a tenth, at 0 the map shows only its nodes and looks broken.
+    /// </summary>
+    public const double MinMapLineOpacity = 0.1;
+
+    public const double MaxMapLineOpacity = 1;
+
     /// <returns>The checked appearance and one line per corrected value, empty if nothing was corrected.</returns>
     public static (AppearanceSettings Appearance, IReadOnlyList<string> Problems) Normalize(AppearanceSettings appearance)
     {
@@ -143,6 +150,8 @@ public static class AppearanceRules
                 // No least alpha: the panel lies over the window's background, which takes the clicks already.
                 PanelBackground = check.Colour("map.panelBackground", map.PanelBackground, MapAppearance.Default.PanelBackground),
                 PanelForeground = check.Colour("map.panelForeground", map.PanelForeground, MapAppearance.Default.PanelForeground),
+                RestOpacity = check.Range("map.restOpacity", map.RestOpacity, MinMapLineOpacity, MaxMapLineOpacity),
+                DimOpacity = check.Range("map.dimOpacity", map.DimOpacity, MinMapLineOpacity, MaxMapLineOpacity),
             });
 
         return (normalized, check.Problems);

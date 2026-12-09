@@ -173,8 +173,20 @@ public sealed record PlanAppearance(
 /// </summary>
 /// <param name="PanelBackground">The panel only.</param>
 /// <param name="PanelForeground">The text of the panel and of the bar below the map, and the panel's frame.</param>
-public sealed record MapAppearance(string PanelBackground = "#F0141414", string PanelForeground = "#FFE6E6E6")
+/// <param name="RestOpacity">
+/// The map's lines at rest, no focus, route, draft or pointer (K19c.1b): a share, 0.1–1, the settings window's "Lines at rest".
+/// </param>
+/// <param name="DimOpacity">The lines a focus, route, draft or the pointer leaves out: "Lines dimmed", 0.1–1.</param>
+public sealed record MapAppearance(
+    string PanelBackground = "#F0141414",
+    string PanelForeground = "#FFE6E6E6",
+    double RestOpacity = MapAppearance.GateOpacity,
+    double DimOpacity = MapAppearance.GateOpacity)
 {
+    // K19c.1b lock gate (Martin, 9 Dec 2026, over the game from two metres): 20 % the lowest readable for both sliders,
+    // 40 % for both the default; the pointer and a focus still stand out by 100 % and their strength.
+    private const double GateOpacity = 0.4;
+
     public static MapAppearance Default { get; } = new();
 }
 

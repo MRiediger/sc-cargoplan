@@ -53,6 +53,10 @@ public class OverlayRouteXamlTests
         ((string?)map.Attribute("FreeCommand")).Should().Be("{Binding ClosePanelCommand}");
         ((string?)map.Attribute("RemoveEdgeCommand")).Should().Be("{Binding RemoveEdgeCommand}");
         ((string?)map.Attribute("Palette")).Should().Contain("StopPalette");
+
+        // K19c.1b: the lines' opacities from the look, so the settings window's sliders redraw the map at once (D30).
+        ((string?)map.Attribute("RestOpacity")).Should().Be("{DynamicResource MapRestOpacity}");
+        ((string?)map.Attribute("DimOpacity")).Should().Be("{DynamicResource MapDimOpacity}");
         ((string?)view.Attribute("Visibility")).Should().Contain("ShowsMap");
         // Gate finding 7b (Martin): under the map, and as the legend in the Cargo tab, at most its share, then it scrolls.
         var scroll = Named(root, "CustomBarScroll");

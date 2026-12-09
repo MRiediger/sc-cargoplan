@@ -4,6 +4,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using CargoPlan.App.Settings;
 using CargoPlan.App.ShipView;
 using CargoPlan.Core.Routing;
 
@@ -18,7 +19,8 @@ namespace CargoPlan.App.Routing;
 /// doesn't move the window), double click on free room = fit, click on a node = <see cref="FocusCommand"/>; with a
 /// click on an edge = <see cref="EdgeCommand"/> (its panel of missions, T13.7c), on free room = <see cref="FreeCommand"/>, a
 /// right click on an edge = <see cref="RemoveEdgeCommand"/> (T13.7b). Every line between two nodes is a flat arc
-/// (<see cref="MapGeometry.Arc"/>, K19b), so collinear edges come apart. A plan (gate finding 7a/7b): its contracts solid, its extras dashed, its order dotted, its stations in
+/// (<see cref="MapGeometry.Arc"/>, K19b), so collinear edges come apart. At rest every edge is thin and faint
+/// (<see cref="RestOpacity"/>, K19c.1); the pointer lights a node's edges or one edge in its strength, over a focus too. A plan (gate finding 7a/7b): its contracts solid, its extras dashed, its order dotted, its stations in
 /// numbered pills; the active route in its violet (MapRouteBrush), the custom route in the line's; a tool tip
 /// for the node or edge under the pointer. Locked, the window is click-through and none of this reaches it (D11).
 /// </summary>
@@ -45,7 +47,8 @@ public sealed class RouteMapView : Canvas
     // A node takes the pointer this far beyond its rim.
     private const double NodeHitPx = 4;
 
-    private const double DimmedOpacity = 0.25;
+    /// <summary>An edge not lit is this thin, whatever its aUEC: its strength shows only lit (K19c.1).</summary>
+    public const double RestThickness = 1;
 
     /// <summary>An arrow head's length along its line (gate finding 7b: a little larger, was 7).</summary>
     public const double ArrowLength = 10;
@@ -99,6 +102,14 @@ public sealed class RouteMapView : Canvas
     public static readonly DependencyProperty PaletteProperty = DependencyProperty.Register(
         nameof(Palette), typeof(StopPalette), typeof(RouteMapView), new PropertyMetadata(StopPalettes.OkabeIto, (d, _) => ((RouteMapView)d).Redraw()));
 
+    /// <summary>The look's "Lines at rest" (K19c.1b; the overlay binds MapRestOpacity): every edge with nothing lit.</summary>
+    public static readonly DependencyProperty RestOpacityProperty = DependencyProperty.Register(
+        nameof(RestOpacity), typeof(double), typeof(RouteMapView), new PropertyMetadata(MapAppearance.Default.RestOpacity, (d, _) => ((RouteMapView)d).Redraw()));
+
+    /// <summary>The look's "Lines dimmed" (K19c.1b; MapDimOpacity): what a focus, the route, a draft or the pointer leaves out.</summary>
+    public static readonly DependencyProperty DimOpacityProperty = DependencyProperty.Register(
+        nameof(DimOpacity), typeof(double), typeof(RouteMapView), new PropertyMetadata(MapAppearance.Default.DimOpacity, (d, _) => ((RouteMapView)d).Redraw()));
+
     private static readonly double[] Thickness = [1, 2, 3.5];
 
     private static readonly DashStyle Dashed = Frozen(new DashStyle([4, 3], 0));
@@ -124,6 +135,9 @@ public sealed class RouteMapView : Canvas
     private bool _panning;
     private object? _hovered;
 
+    // What the pointer lights (K19c.1): a node's key, or a directed edge's ends; by key, so it outlasts a new scene.
+    private (string? Node, string? From, string? To) _lift;
+
     public RouteMapView()
     {
         Background = Brushes.Transparent;
@@ -144,6 +158,7 @@ public sealed class RouteMapView : Canvas
             else
             {
                 CloseTip();
+                _lift = default;
             }
         };
     }
@@ -187,6 +202,18 @@ public sealed class RouteMapView : Canvas
     {
         get => (StopPalette)GetValue(PaletteProperty);
         set => SetValue(PaletteProperty, value);
+    }
+
+    public double RestOpacity
+    {
+        get => (double)GetValue(RestOpacityProperty);
+        set => SetValue(RestOpacityProperty, value);
+    }
+
+    public double DimOpacity
+    {
+        get => (double)GetValue(DimOpacityProperty);
+        set => SetValue(DimOpacityProperty, value);
     }
 
     /// <summary>The zoom about the view's centre; 1 = fit.</summary>
@@ -303,7 +330,7 @@ public sealed class RouteMapView : Canvas
             return;
         }
 
-        Hover(at);
+        HoverAt(at);
     }
 
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
@@ -345,6 +372,7 @@ public sealed class RouteMapView : Canvas
     {
         base.OnMouseLeave(e);
         CloseTip();
+        Light(default);
     }
 
     private void Rebuild() => Rebuild(new Size(ActualWidth, ActualHeight));
@@ -453,8 +481,13 @@ public sealed class RouteMapView : Canvas
         var kinds = graph.Nodes.ToDictionary(n => n.Key, n => n.Kind, StringComparer.Ordinal);
         using (var dc = _drawing.Visual.RenderOpen())
         {
-            // Dimmed first, then the lit ones over them, then the plans over everything.
-            foreach (var edge in graph.Edges.OrderBy(e => graph.IsLit(e)))
+            // K19c.1: lit by the pointer (in every state) or by a focus, the route or a draft: full, in its strength; the rest
+            // thin, at DimOpacity beside what they light (the pointer's too, K19c.1b P1), else (at rest) at RestOpacity. The
+            // faint first, the lit over them, the pointer's over all edges, then the plans over everything.
+            bool Lifted(MapEdge e) => _lift.Node is { } node ? e.From == node || e.To == node : e.From == _lift.From && e.To == _lift.To;
+            int Rank(MapEdge e) => Lifted(e) ? 2 : graph.Dims && graph.IsLit(e) ? 1 : 0;
+            var faint = graph.Dims || _lift != default ? DimOpacity : RestOpacity;
+            foreach (var edge in graph.Edges.OrderBy(Rank))
             {
                 if (!layout.Points.ContainsKey(edge.From) || !layout.Points.ContainsKey(edge.To))
                 {
@@ -463,12 +496,12 @@ public sealed class RouteMapView : Canvas
 
                 var arc = MapGeometry.Arc(At(edge.From), At(edge.To), MapLayout.Radius(kinds[edge.From]), MapLayout.Radius(kinds[edge.To]), edge.TwoWay, Star);
                 _lines.Add((edge, arc));
+                var lit = Rank(edge) > 0;
                 var brush = Frozen(new SolidColorBrush(Palette.ColorOf((int)edge.TopRank)));
-                var pen = Frozen(new Pen(brush, Thickness[edge.Strength - 1]) { DashStyle = edge.Observed ? DashStyles.Solid : Dashed });
-                var lit = graph.IsLit(edge);
+                var pen = Frozen(new Pen(brush, lit ? Thickness[edge.Strength - 1] : RestThickness) { DashStyle = edge.Observed ? DashStyles.Solid : Dashed });
                 if (!lit)
                 {
-                    dc.PushOpacity(DimmedOpacity);
+                    dc.PushOpacity(faint);
                 }
 
                 DrawArc(dc, pen, arc);
@@ -651,9 +684,19 @@ public sealed class RouteMapView : Canvas
         return MapGeometry.Nearest(p, [.. _lines.Select(l => l.Arc)], MapGeometry.HitPx) is { } index ? _lines[index].Target : null;
     }
 
-    private void Hover(Point at)
+    /// <summary>
+    /// The pointer at <paramref name="at"/> (K19c.1): a node lights its edges both ways, an edge itself, free room nothing;
+    /// redrawn only when that changes. Then the tool tip's wait as ever.
+    /// </summary>
+    internal void HoverAt(Point at)
     {
         var hit = Hit(at);
+        Light(hit switch
+        {
+            MapNode node => (node.Key, null, null),
+            MapEdge edge => (null, edge.From, edge.To),
+            _ => default,
+        });
         if (Equals(hit, _hovered))
         {
             return;
@@ -665,6 +708,17 @@ public sealed class RouteMapView : Canvas
         {
             _tipDelay.Start();
         }
+    }
+
+    private void Light((string? Node, string? From, string? To) lift)
+    {
+        if (lift == _lift)
+        {
+            return;
+        }
+
+        _lift = lift;
+        Redraw();
     }
 
     private void OpenTip()

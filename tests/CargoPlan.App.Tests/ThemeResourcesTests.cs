@@ -90,6 +90,17 @@ public sealed class ThemeResourcesTests
     }
 
     [Fact]
+    public void The_map_lines_take_their_opacities_at_rest_and_dimmed_from_the_look()
+    {
+        // K19c.1b: the map view binds them by DynamicResource, so a change in the settings window redraws at once (D30).
+        var defaults = Applied(AppearanceSettings.Default);
+        var own = Applied(AppearanceSettings.Default with { Map = MapAppearance.Default with { RestOpacity = 0.7, DimOpacity = 0.15 } });
+
+        ((double)defaults[Keys.MapRestOpacity], (double)defaults[Keys.MapDimOpacity]).Should().Be((MapAppearance.Default.RestOpacity, MapAppearance.Default.DimOpacity));
+        ((double)own[Keys.MapRestOpacity], (double)own[Keys.MapDimOpacity]).Should().Be((0.7, 0.15));
+    }
+
+    [Fact]
     public void A_font_size_overrides_the_windows_size()
     {
         var resources = Applied(AppearanceSettings.Default with { Legend = LegendAppearance.Default with { FontSize = 16 } });
