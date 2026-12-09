@@ -109,7 +109,7 @@ Loader-Duplikat (bis 17.12.2026) → **T13.9** Hauling-Daten nach dem ersten Fra
 Karte: Panel-Farben und Zoom (F18, F19) → **K19b** Bogenkanten (F19, vor K21b, Martin 08.12.2026; vorgezogen, Startprompt
 08.12.2026) → **K19c** Semantisches Zoom (F19-Folge, Martin 08.12.2026: c.1 Fokus-Dimmen, c.1b Lock-Fallback nur bei
 Bedarf, c.2 Cluster-Ebene, c.3 Ports optional; c.4 Plan auf Cluster und c.5 Pyro bündelt nur bei Auslöser) → **K20** Pendel-Loops (F20, D135) → **K21a** Planetary im Planer (F21,
-D136) → **K21b** Planetary auf der Karte (hinter K19c: K19c ändert die Fit-Ansicht, K21b verlangt „Karte bitgleich“) →
+D136) → **K21c** Local im Planer (D138, Startprompt Martin 09.12.2026, vor K21b) → **K21b** Planetary und Local auf der Karte (hinter K19c: K19c ändert die Fit-Ansicht, K21b verlangt „Karte bitgleich“) →
 **Release v0.10.0**. Ein Task pro Session, A7-Stopp ab drei Dateien, Merge `--no-ff`
 erst nach Abnahme. **Version 0.10.0 (Minor, Martin 07.12.2026) ohne Schema-Bump:** routes.json und settings.json bleiben
 Schema 3, alles Neue additiv (D105-Muster); Minor wegen der zwei Planer-Klassen und des neuen `kind`-Worts `shuttle`, das
@@ -120,6 +120,98 @@ Stand 08.12.2026: `ships-2026.12.1` ist nicht veröffentlicht (Latest `ships-202
 (Startprompt: „sonst mit T13.8 beginnen und B21 nachziehen“). **Stand 09.12.2026 (Weg 2, Präzisierung in der
 Planphase, ratifiziert durch Freigabe):** B21 wird in diesem Repo gebaut und gegen `ships-2026.12` getestet, ohne auf
 die Shipdata-Session zu warten; K20 kommt nach B21 auf `main`.
+
+### [ ] K21c Local hauling im Planer (D138)
+
+**Warum:** Martin will auch die Covalex-Local-Verträge („Hauling - Local“, Design §7.2) mitplanen. Vorher legte ein
+Local-Scan die Mission in den Cargo-Reiter, im Planer war er Unmatched (`Board.Matchable` kannte Local nicht); Matrix und
+Karte zeigten Local nur aus Pool-Daten, Loops gar nicht (E4: „not planned“). Martins Entscheidung (09.12.2026): Local
+kommt in den Block, wie Planetary über Scans, kein Hub-Raten.
+
+**Akzeptanz (Startprompt 09.12.2026):**
+1. Board einer Stanton-Area = Stellar (Area + Stanton-weit) + Planetary (Area) + Local (Area); kein Hub für Local
+   (D121), leere Pool-Seiten nur über beobachtete Kanten, Pools ≤ 5 zählen.
+2. Matching: `Board.Matchable` mit Local, Area-Test aus den Orten wie Planetary, Vorrang Stellar vor Planetary vor
+   Local, Rest je Typ und Area Ambiguous.
+3. Loops: Local als Direct und Pendel ab Pickup-Orten, nie im L-/LEO-Ring; Area-Zuordnung gemischter Zeilen im Plan
+   festlegen; Oberflächenzeit unverändert.
+4. Recipe-Abschnitt „Local“ nach „Planetary (surface)“, nur aus Kanten am Hub; `RecipeFit` gegen diesen Abschnitt.
+5. Custom-Route: `Board.On` mit Local der Area, Start wie Planetary.
+6. Leerzustand Local: „No local loops yet – scan local offers where they are shown; loops appear from your scans.“;
+   der Satz „local and interstellar show …“ nur noch für Interstellar.
+7. Golden mit dem K21a-Harness: Stellar- und Planetary-Zeilen bitgleich; Laufzeit kalt höchstens das Doppelte.
+8. D138, D136- und D122-Addendum, routes-format, Wiki „Plan tab“, Backlog-Zeile Pyro local.
+
+**Plan (09.12.2026, Branch `feat/k21c-local` ab `95bb929`, Freigabe „K21c mit P1–P11, Commits 0–3 wie geplant“, dazu
+die Doku-Ergänzung zum Mechanismus; alle Punkte Präzisierung in der Planphase, ratifiziert durch Freigabe):**
+- A1-Befunde: 28 Covalex-Local (Hurston 16, microTech 12; Junior–Experienced, 27 Small, 1 XS, 52.500–163.750 aUEC);
+  jedes mit einer Pool-Seite aus genau einem Ort (Outpost oder Lorville) gegen die ganze Area (30 bzw. 21 Orte, mit den
+  L-Stationen) oder mit leerer Seite (5); kein Hub in einem Local-Pool; also ohne Scans 0 Local-Zeilen. Red Wind local
+  6 (RegionA 2, RegionC 4), Backlog. Schlüssel (mit Waren): Local ↔ Stellar 0, Local ↔ Planetary 0, Local ↔ Local 5
+  (3 Paare Hurston/microTech, 2 in einer Area, die die Pools trennen). `Board.Local` filterte `!= Planetary`: Local
+  auf dem Board wäre still in Ring, Directs, Shuttles und Rezept gelaufen.
+- P1 `Board.Block(type)` ersetzt `Local`/`Planetary`. P2 `On`/`Matchable` mit Local, Area-Test für Planetary und
+  Local, Vorrang Stellar → Planetary → Local. P3 Teilung nach Area in `ObservedEdges.From` auch für Local. P4 Loops-Pfad
+  je Typ (`OfThePlanet`), Rückläufer nur gleichen Typs: nie eine gemischte Zeile. P5 Area-Filter: Local-Vertrag →
+  local, sonst Planetary → planetary, sonst stellar. P6 Leertexte. P7 `Recipe.Local`, Abschnitt „Local“. P8
+  `RecipeFit` über `Recipe.SectionOf`. P9 Custom über `Board.On`. P10 Logzeile „matched … · Stanton1 local“. P11
+  Golden-Harness mit Planetary-Zeilen und Szenarien je Scan-Typ (Commit 0, vor der Änderung erzeugt).
+- Ehrliche Erwartung (P7): die Kante beginnt am Pickup, nicht am Board; ein Pickup am Hub geht nur bei den 5 Templates
+  mit leerer Pickup-Seite. Der Abschnitt „Local“ bleibt deshalb meist leer, gebraucht wird er als Bezug für „fits as …“.
+- Doku-Ergänzung bei der Freigabe: der Mechanismus in D138 (Konsequenz) und im Wiki – jedes Local-Template hat eine
+  Seite mit genau einem Ort (zählt nach der Pool-Regel), die andere kommt aus der beobachteten Kante; ein Scan schaltet
+  die Direct-Zeile ab dem Pickup des gescannten Vertrags frei, ein Pendel braucht je Richtung einen.
+
+**Stand (09.12.2026, vor der Abnahme):**
+- **Commit 0** (`a43cefb`): Golden-Harness schreibt Stellar- und Planetary-Zeilen, Szenarien ohne Scans, Stellar-,
+  Planetary-, Local-Scans (`SyntheticScans.Local`), Local-Zeilen nur gezählt; Golden-Datei auf dem alten Code: 1374
+  Zeilen (254 Match-Zeilen). Timing-Test mit Szenario-Wort.
+- **Commit 1** (`c5135af`, P1–P3, P10): P1 als reiner Umbau zuerst (alle Tests grün), dann Tests rot (13: `BoardTests`
+  3, `BaselineHaulingDataTests` 6, `TemplateMatchTests` 2, `ObservedEdgesTests` 1, App `MatchLogTextTests` 1, neu),
+  danach grün. Echter Pin-Fall: Junior Direct Small Stims 52.500 von HDPC-Cassillo → Lorville = Stanton1-Template, von
+  S4LD13 → New Babbage = Stanton4-Template.
+- **Commit 2** (`871c58c`, P4–P9): Tests rot (Core `LocalLoopsTests` neu, 6 von 7; der Custom-Test war durch P2 schon
+  grün und bleibt Wächter für P9; App `RoutesViewModelTests` 3), danach grün.
+- Befund beim Bau: von 28 synthetischen Local-Scans werden 23 Beobachtungen (gleiche Schlüssel fallen zusammen), 21
+  zugeordnet; die 3 Hurston/microTech-Paare über die Teilung nach Area, 2 Paare in einer Area nicht (Backlog-Zeile,
+  D122-Addendum K21c). Der synthetische Scan eines Multi-to-Single mit leerer Pickup-Seite nahm zuerst nur einen Ort,
+  korrigiert in Commit 2.
+- Golden (Release, `CARGOPLAN_LOOPS_GOLDEN`, Hull A/B/C × Senior/Master, vier Szenarien): 1374 Stellar- und
+  Planetary-Zeilen bitgleich nach Commit 1 und nach Commit 2; 48 Local-Zeilen im Szenario „local scans“.
+- Laufzeit (`LoopsTimingTests`, Release, je 2 Läufe; „Local-Scans“ = je Local-Template ein synthetischer Scan, vorher
+  0 zugeordnet, nachher 21; Hull B Senior ohne Scans ist der erste Fall des Laufs, „kalt“ dort mit JIT):
+
+  | Schiff, Rang, Scans | Loops vorher → nachher | kalt vorher | kalt nachher | Median vorher | Median nachher | Cache |
+  |---|---|---|---|---|---|---|
+  | Hull B, Senior | 61 → 61 | 682–693 ms | 637–640 ms | 173–175 ms | 163–165 ms | 6–7 ms |
+  | Hull B, Master | 61 → 61 | 139–141 ms | 147–150 ms | 141–142 ms | 150–153 ms | 4 ms |
+  | Hull A, Master | 51 → 51 | 11 ms | 11–12 ms | 11 ms | 11–12 ms | 3–4 ms |
+  | Hull B, Senior, Planetary-Scans | 118 → 118 | 195–197 ms | 214–216 ms | 186–187 ms | 200–205 ms | 5–6 ms |
+  | Hull B, Master, Planetary-Scans | 118 → 118 | 184 ms | 196–201 ms | 187 ms | 199–201 ms | 5–6 ms |
+  | Hull A, Master, Planetary-Scans | 78 → 78 | 17–18 ms | 18–19 ms | 17 ms | 18 ms | 4–5 ms |
+  | Hull B, Senior, Local-Scans | 61 → 73 (12 local) | 141 ms | 141–154 ms | 141–142 ms | 144–155 ms | 4 ms |
+  | Hull B, Master, Local-Scans | 61 → 73 (12 local) | 139–142 ms | 141–155 ms | 141–143 ms | 145–155 ms | 4–5 ms |
+  | Hull A, Master, Local-Scans | 51 → 63 (12 local) | 11–12 ms | 12 ms | 11 ms | 12–13 ms | 4–5 ms |
+
+  Kalt höchstens ≈ 1,12× (Hull B Master mit Local-Scans, 155 gegen 139 ms; Budget 2×). Ohne Scans und mit Planetary-Scans ist die
+  Arbeit dieselbe bis auf den leeren Local-Pfad je Area; die +5–8 % im Median liegen im Rahmen der Streuung zwischen
+  Läufen von K21a (Tabelle dort).
+- Mutationen, je zurückgenommen: Stellar-Block mit Local → 5 rot; Area-Test ohne Local → 2; Local vor Planetary → 1;
+  Teilung ohne Local → 1; Local nicht matchbar → 6; Logzeile ohne Local → 1; gemischte Zeilen → 5; kein Local-Pfad →
+  4; Pool-Grenze aus → 5; Rezept ohne Local → 1; Offer gegen Outbound → 1; Area-Filter ohne Local → 1; kein Leertext
+  → 2; Rezeptzeilen ohne Local → 1.
+- Zeilen für die v0.10.0-Notes: *New: local contracts in the planner (Hurston and microTech) – one scan of a local
+  offer opens the direct run from its pickup in Loops (Area: Local), a shuttle needs one scan each way; the recipe
+  shows a "Local" section, F3 checks a local offer against it, and your own plan on the map takes them.* *Loops: the
+  Area button has a Local setting that says how to get rows when it is empty.*
+- Wiki (Branch `v0.10.0`, lokal, `c8b21d0`): `Plan-tab.md` Abschnitt „Local“ mit dem Mechanismus; Area-Zeile der
+  Filtertabelle nennt Loops (seit E3 von K21a veraltet), Satz unter der Tabelle nennt Planetary und Local.
+- Nächste freie D-Nummer: D139.
+
+**Gate (Martin):** Area „Local“ in Loops zeigt den Scan-Hinweis; nach einem Local-Scan an Lorville oder New Babbage
+Logzeile `matched … · Stanton1 local` (bzw. Stanton4), danach eine Zeile in Loops (Area Local) ab dem Pickup des
+Vertrags, wenn er ein Direct ist (ein Pendel braucht einen Scan je Richtung); Abschnitt „Local“ im Rezept nur bei
+Pickup am Hub; F3 sagt „fits as …“; Stellar und Planetary unverändert (Golden).
 
 ### [x] K21a Planetary im Planer (F21, D136) (09.12.2026)
 
@@ -1130,7 +1222,13 @@ Kein Plan, sondern Reaktion: wird erst zum Task, wenn der Anlass eintritt.
 - Fenstergröße je Reiter (T13.2, D120): die Matrix nutzt die Fläche von Legende und Schiffsansicht. Auslöser: Bild- oder
   Spieltest zeigt, dass die Standardgröße für die Matrix nicht reicht.
 - Board-Hub für local (D121): dort bleibt eine leere Pool-Seite leer. Auslöser: ein Scan zeigt, wo ein solches Board
-  steht. (Planetary geschlossen mit K21a, D136: Pool-Seite ≤ 5 Orte oder beobachtete Kanten, kein Hub.)
+  steht. (Planetary geschlossen mit K21a, D136; Local im Planer seit K21c, D138, nach derselben Regel ohne Hub.)
+- Pyro local (Red Wind `RegionA` 2, `RegionC` 4 Templates, alle Trainee Direct Small ohne Reward; K21c-Befund, D138):
+  heute auf keinem Board. Auslöser: erste Pyro-Session (Scans zeigen, an welcher Station die Region steht).
+- Zwei Local-Varianten eines Schlüssels in einer Area (K21c-Befund, D122-Addendum K21c: Hurston Member Waste 108.500
+  nach HDPC-Farnesway oder Lorville; microTech Junior Direct Agricultural Supplies 52.500 von oder nach S4LD13): beide
+  gescannt = eine Beobachtung, als Ganzes passt keine, beide verlieren ihre Kanten. Auslöser: ein echtes routes.json
+  zeigt einen dieser Schlüssel mit „places outside the template's pools“.
 - Zähler-Überwachung „HAULING – STELLAR n“ (Phase 13, Design §1.4, §4.3 Schritt 8): ändert sich n, Hinweis zum
   Nachscannen; nur Komfort, keine Planer-Logik (Invariante 4; den Pool gibt es seit U3 nicht mehr). Auslöser:
   Nutzer-Report „Angebote veraltet“.
