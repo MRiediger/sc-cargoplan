@@ -62,6 +62,21 @@ public sealed class RouteMapTests
     }
 
     [Fact]
+    public void With_the_places_as_nodes_a_pair_inside_one_surface_is_an_edge_and_nothing_is_inside()
+    {
+        // K21b (D139, P4): the place level; the graph is the same build with the places' nodes.
+        var matrix = PortMatrix.Build([T(["Lorville"], ["Ita"]), T(["Lorville"], ["Ita", L1])], All);
+        var nodeOf = MapNodes.For(Places.All.Select(p => p.Name), Places, StarSystem.Stanton);
+
+        var map = RouteMap.Build(matrix, MapNodes.Places(nodeOf, Places, StarSystem.Stanton).PlaceOf, StarSystem.Stanton);
+
+        map.Edges.Select(e => (e.From, e.To)).Should().Equal(("Lorville", L1), ("Lorville", "Ita"));
+        map.Edge("Lorville", "Ita")!.Count.Should().Be(2);
+        map.InsideOneNode.Should().Be(0);
+        map.Nodes.Select(n => (n.Key, n.Kind)).Should().BeEquivalentTo([(L1, MapNodeKind.Station), ("Ita", MapNodeKind.Place), ("Lorville", MapNodeKind.Place)]);
+    }
+
+    [Fact]
     public void The_nodes_are_those_of_an_edge_with_their_counts_out_and_in()
     {
         var map = Map(PortMatrix.Build([T([Everus], [L1], reward: 100_000), T([Everus], [L1], reward: null), T([L1], [Everus], reward: 20_000)], All));

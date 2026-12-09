@@ -140,8 +140,8 @@ public sealed class RouteMap
     public RouteMap Collapse(IReadOnlyDictionary<string, MapNode> clusterOf)
     {
         var formed = Nodes.Where(n => clusterOf.ContainsKey(n.Key)).GroupBy(n => clusterOf[n.Key])
-            .Where(g => g.Count() >= 2 && g.Any(n => n.Kind != MapNodeKind.Surface))
-            .ToDictionary(g => g.Key.Key, g => (Cluster: g.Key, Stations: g.Count(n => n.Kind != MapNodeKind.Surface)), StringComparer.Ordinal);
+            .Where(g => g.Count() >= 2 && g.Any(IsStation))
+            .ToDictionary(g => g.Key.Key, g => (Cluster: g.Key, Stations: g.Count(IsStation)), StringComparer.Ordinal);
         string KeyOf(string node) => clusterOf.GetValueOrDefault(node) is { } cluster && formed.ContainsKey(cluster.Key) ? cluster.Key : node;
 
         Dictionary<(string, string), List<MapEdge>> bundled = [];
@@ -179,6 +179,9 @@ public sealed class RouteMap
                     DistanceGm(byKey[b.Key.Item1], byKey[b.Key.Item2]), bundled.ContainsKey((b.Key.Item2, b.Key.Item1))));
         return new RouteMap(nodes, edges, null, null, MapPlanLines.None, MapPlanLines.None, [], InsideOneNode, figures);
     }
+
+    // A cluster's station: neither its surface nor, at the place level (K21b, D139, P6), one of its places.
+    private static bool IsStation(MapNode node) => node.Kind is not (MapNodeKind.Surface or MapNodeKind.Place);
 
     /// <summary>
     /// With a focus: the edge leaves the focus or a station of the draft, leads back to the focus from a place they go to,

@@ -56,6 +56,26 @@ public sealed class MapNodesTests
         MapNodes.For(["Lonely Outpost"], positions, StarSystem.Stanton)["Lonely Outpost"].Kind.Should().Be(MapNodeKind.Station);
     }
 
+    [Fact]
+    public void Surface_places_become_nodes_of_their_own_at_their_position_grouped_by_their_surface_and_stations_stay()
+    {
+        // K21b (D139, P1): the place level of the map; a station keeps its node, the same instance.
+        var nodes = MapNodes.For(["Everus Harbor", "Lorville", "Ita", "Ruptura PAF-I", "Hurston", "Daymar Outpost"], All, StarSystem.Stanton);
+
+        var places = MapNodes.Places(nodes, All, StarSystem.Stanton);
+
+        places.PlaceOf["Everus Harbor"].Should().BeSameAs(nodes["Everus Harbor"]);
+        places.PlaceOf["Lorville"].Should().BeEquivalentTo(new { Key = "Lorville", Label = "Lorville", Kind = MapNodeKind.Place, Lorville.X, Lorville.Y });
+        places.PlaceOf["Lorville"].Places.Should().Equal("Lorville");
+        places.PlaceOf["Ita"].Should().NotBeSameAs(places.PlaceOf["Lorville"]);
+        places.BySurface["Hurston (surface)"].Select(n => n.Key).Should().Equal(["Hurston (planet)", "Ita", "Lorville", "Ruptura PAF-I"], "in place order");
+        places.PlaceOf["Hurston"].Should().BeEquivalentTo(new { Key = "Hurston (planet)", Label = "Hurston (planet)", Kind = MapNodeKind.Place }, "the planet as a place: not the key of its cluster");
+        places.PlaceOf["Hurston"].Places.Should().Equal("Hurston");
+        places.BySurface["Hurston (surface)"].Should().AllSatisfy(n => n.Should().BeSameAs(places.PlaceOf[n.Places[0]]));
+        places.BySurface["Crusader (surface)"].Select(n => n.Key).Should().Equal("Daymar Outpost");
+        places.BySurface.Keys.Should().BeEquivalentTo(["Hurston (surface)", "Crusader (surface)"]);
+    }
+
     internal static StarPosition P(string name, string type, double xGm, double yGm, StarSystem system = StarSystem.Stanton) =>
         new(Guid.NewGuid().ToString("N"), name, system, type, null, xGm * 1e9, yGm * 1e9, 0, []);
 }

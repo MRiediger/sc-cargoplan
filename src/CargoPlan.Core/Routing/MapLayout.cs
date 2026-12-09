@@ -23,10 +23,21 @@ public readonly record struct MapRect(double X, double Y, double Width, double H
 /// Where a node's label lies, as an offset from the node, so a zoom moves it with the node and keeps its size (K4).
 /// </summary>
 /// <param name="Always">Hubs and surfaces: shown at every zoom (E of K3).</param>
-/// <param name="Free">It found a place clear of every other label and node at zoom 1.</param>
-public sealed record MapLabel(double Dx, double Dy, double Width, double Height, bool Always, bool Free)
+/// <param name="Free">It found a place clear of every other label and node at zoom 1 (a place's: at <see cref="MapLayout.PlaceZoom"/>).</param>
+/// <param name="ShownFrom">Without room it shows from this zoom on: a station's from <see cref="MapLayout.AllLabelsZoom"/>, a place's from <see cref="MapLayout.PlaceLabelsZoom"/>.</param>
+public sealed record MapLabel(double Dx, double Dy, double Width, double Height, bool Always, bool Free, double ShownFrom = MapLayout.AllLabelsZoom)
 {
     public MapRect Box(MapPoint node) => new(node.X + Dx, node.Y + Dy, Width, Height);
+
+    /// <summary>
+    /// The label for a wider text in the same place (K21b, P5: "Hurston (surface) · 25"): its side towards the node stays,
+    /// so a label left of its node grows to the left, one above or below to both sides.
+    /// </summary>
+    public MapLabel Widened(double width) => this with
+    {
+        Dx = Dx + Width <= 0 ? Dx - (width - Width) : Dx < 0 ? Dx - ((width - Width) / 2) : Dx,
+        Width = width,
+    };
 }
 
 /// <summary>
@@ -54,17 +65,37 @@ public sealed class MapLayout
     /// <summary>From this zoom on every label shows, also those without room at zoom 1 (E of K3).</summary>
     public const double AllLabelsZoom = 1.5;
 
+    /// <summary>
+    /// The place level opens here (K21b, D139, P3): a surface's places on their ring are <see cref="PlaceGapPx"/> apart
+    /// at this zoom. Hurston's 25 want a ring of 11 px at zoom 1, 88 px here, inside the hub's spread (30 px).
+    /// </summary>
+    public const double PlaceZoom = 8;
+
+    /// <summary>At <see cref="PlaceZoom"/> two places of a ring lie this far apart, and every place this far from a station and its label (K1).</summary>
+    public const double PlaceGapPx = 22;
+
+    /// <summary>A place's label without room at <see cref="PlaceZoom"/> shows from here on, twice as far in.</summary>
+    public const double PlaceLabelsZoom = 2 * PlaceZoom;
+
+    // K1: a ring too close to a station grows in these steps, up to the spread's radius.
+    private const double RingStepPx = 0.25;
+
+    private const double RingMaxPx = SpreadPx;
+
     private const double LabelGapPx = 3;
 
     private const double Octant = Math.PI / 4;
 
-    private MapLayout(MapSize view, MapPoint centre, double pixelsPerGm, IReadOnlyDictionary<string, MapPoint> points, IReadOnlyDictionary<string, MapLabel> labels)
+    private MapLayout(
+        MapSize view, MapPoint centre, double pixelsPerGm, IReadOnlyDictionary<string, MapPoint> points, IReadOnlyDictionary<string, MapLabel> labels,
+        IReadOnlyList<string>? crowded = null)
     {
         View = view;
         Centre = centre;
         PixelsPerGm = pixelsPerGm;
         Points = points;
         Labels = labels;
+        Crowded = crowded ?? [];
     }
 
     public MapSize View { get; }
@@ -80,12 +111,16 @@ public sealed class MapLayout
 
     public IReadOnlyDictionary<string, MapLabel> Labels { get; }
 
+    /// <summary>The surfaces whose ring found no radius up to the spread's clear of every station and label (K1); the app logs them.</summary>
+    public IReadOnlyList<string> Crowded { get; }
+
     /// <summary>The radius a node is drawn with: a cluster largest (K19c.2), a hub larger, a surface between.</summary>
     public static double Radius(MapNodeKind kind) => kind switch
     {
         MapNodeKind.Cluster => 8,
         MapNodeKind.Hub => 6,
         MapNodeKind.Surface => 5,
+        MapNodeKind.Place => 3,
         _ => 4,
     };
 
@@ -119,9 +154,13 @@ public sealed class MapLayout
         return new MapLabel(box.X - at.X, box.Y - at.Y, size.Width, size.Height, Always: true, Free: true);
     }
 
-    /// <summary>The nodes whose label shows at <paramref name="zoom"/>: hubs and surfaces always, a station with room or from <see cref="AllLabelsZoom"/>.</summary>
+    /// <summary>
+    /// The nodes whose label shows at <paramref name="zoom"/>: hubs and surfaces always, a station with room or from
+    /// <see cref="AllLabelsZoom"/>, a place with room or from <see cref="PlaceLabelsZoom"/> (the view draws a place only
+    /// from <see cref="PlaceZoom"/>).
+    /// </summary>
     public IReadOnlyList<string> ShownLabels(double zoom) =>
-        [.. Labels.Where(l => l.Value.Always || l.Value.Free || zoom >= AllLabelsZoom).Select(l => l.Key)];
+        [.. Labels.Where(l => l.Value.Always || l.Value.Free || zoom >= l.Value.ShownFrom).Select(l => l.Key)];
 
     /// <param name="labelSize">A label's size as drawn; the app measures its font, a test estimates.</param>
     public static MapLayout For(IReadOnlyList<MapNode> nodes, MapSize view, Func<string, MapSize> labelSize)
@@ -132,8 +171,119 @@ public sealed class MapLayout
         var scale = maxRho > 0 ? Math.Max(0, (Math.Min(view.Width, view.Height) / 2) - MarginPx) / maxRho : 0;
         var polar = ordered.ToDictionary(n => n.Key, n => Polar(n, centre, scale), StringComparer.Ordinal);
         var (points, anchors) = Spread(ordered, polar);
-        var labels = Place(ordered, points, anchors, centre, view, labelSize);
+        var labels = Place(ordered, points, anchors, centre, view, labelSize, 1, AllLabelsZoom, _ => []);
         return new MapLayout(view, centre, scale, points, labels);
+    }
+
+    /// <summary>
+    /// This layout with the place level (K21b, D139, P2): each surface's places on a ring about the surface's point, each
+    /// at its real angle about the planet, at least <see cref="MinSpreadDegrees"/> apart (fewer when more than six), the
+    /// radius such that two lie <see cref="PlaceGapPx"/> apart at <see cref="PlaceZoom"/>; a ring that comes nearer a
+    /// station or its label than that grows (K1, the angles stay). Their labels at <see cref="PlaceZoom"/>, clear of the
+    /// stations' and of each other. Every point and label of this layout stays as it was.
+    /// </summary>
+    /// <param name="universe">The nodes of <see cref="For"/>: their kinds name the stations a ring keeps clear of.</param>
+    public MapLayout WithPlaces(IReadOnlyList<MapNode> universe, MapPlaces places, Func<string, MapSize> labelSize)
+    {
+        var points = new Dictionary<string, MapPoint>(Points, StringComparer.Ordinal);
+        var anchors = new Dictionary<string, MapPoint>(StringComparer.Ordinal);
+        MapNode[] stations = [.. universe.DistinctBy(n => n.Key).Where(n => n.Kind is MapNodeKind.Hub or MapNodeKind.Station && Points.ContainsKey(n.Key))];
+        MapPoint[] stationsAt = [.. stations.Select(s => Zoomed(Points[s.Key], Centre, PlaceZoom))];
+        MapRect[] stationLabels = [.. stations.Select((s, i) => Labels[s.Key].Box(stationsAt[i]))];
+        var byKey = universe.DistinctBy(n => n.Key).ToDictionary(n => n.Key, StringComparer.Ordinal);
+        List<string> crowded = [];
+        List<MapNode> placed = [];
+        foreach (var (key, ring) in places.BySurface.OrderBy(s => s.Key, PlaceNames.Order))
+        {
+            if (ring.Count == 0 || !Points.TryGetValue(key, out var at) || !byKey.TryGetValue(key, out var surface))
+            {
+                continue;
+            }
+
+            var (angles, gap) = RingAngles(surface, ring);
+
+            // The least radius where two neighbours, gap apart, lie PlaceGapPx apart at PlaceZoom; never nearer the middle.
+            var least = Math.Max(PlaceGapPx, PlaceGapPx / (2 * Math.Sin(gap / 2))) / PlaceZoom;
+            double Clearance(double radius) => angles
+                .Select(a => Zoomed(OnRing(at, radius, a), Centre, PlaceZoom))
+                .SelectMany(p => stationsAt.Select(s => Distance(p, s)).Concat(stationLabels.Select(b => ToBox(p, b))))
+                .DefaultIfEmpty(double.PositiveInfinity)
+                .Min();
+
+            var (chosen, clear) = (least, Clearance(least));
+            for (var radius = least + RingStepPx; clear < PlaceGapPx && radius <= RingMaxPx; radius += RingStepPx)
+            {
+                if (Clearance(radius) is var c && c > clear)
+                {
+                    (chosen, clear) = (radius, c);
+                }
+            }
+
+            if (clear < PlaceGapPx)
+            {
+                crowded.Add(key);
+            }
+
+            for (var i = 0; i < ring.Count; i++)
+            {
+                points[ring[i].Key] = OnRing(at, chosen, angles[i]);
+                anchors[ring[i].Key] = at;
+                placed.Add(ring[i]);
+            }
+        }
+
+        var labels = new Dictionary<string, MapLabel>(Labels, StringComparer.Ordinal);
+        IEnumerable<MapRect> Stations(double zoom) => stations.SelectMany(s =>
+        {
+            var p = Zoomed(Points[s.Key], Centre, zoom);
+            return new[] { Labels[s.Key].Box(p), Disc(p, s.Kind) };
+        });
+        foreach (var (key, label) in Place([.. placed], points, anchors, Centre, View, labelSize, PlaceZoom, PlaceLabelsZoom, Stations))
+        {
+            labels[key] = label;
+        }
+
+        return new MapLayout(View, Centre, PixelsPerGm, points, labels, crowded);
+    }
+
+    // A ring's angles (y up) in the order of its places: each place's real angle about the planet, pushed on to keep
+    // gap; counted from the place after the widest empty arc, so a crowd rarely wraps round. One that would still wrap
+    // goes round evenly in the same order.
+    private static (double[] Angles, double Gap) RingAngles(MapNode surface, IReadOnlyList<MapNode> ring)
+    {
+        var n = ring.Count;
+        var gap = Math.Min(MinSpreadDegrees, 360.0 / n) * Math.PI / 180;
+        int[] order = [.. Enumerable.Range(0, n).OrderBy(i => Math.Atan2(ring[i].Y - surface.Y, ring[i].X - surface.X)).ThenBy(i => ring[i].Key, PlaceNames.Order)];
+        double[] real = [.. order.Select(i => Math.Atan2(ring[i].Y - surface.Y, ring[i].X - surface.X))];
+        var start = Enumerable.Range(0, n).MaxBy(k => k == n - 1 ? real[0] + (2 * Math.PI) - real[k] : real[k + 1] - real[k]) + 1;
+        var angles = new double[n];
+        var previous = double.NegativeInfinity;
+        for (var k = 0; k < n; k++)
+        {
+            var j = (start + k) % n;
+            var angle = Math.Max(real[j] + (start + k >= n ? 2 * Math.PI : 0), previous + gap);
+            angles[order[j]] = previous = angle;
+        }
+
+        var first = angles[order[start % n]];
+        if (previous - first > (2 * Math.PI) - gap + 1e-9)
+        {
+            for (var k = 0; k < n; k++)
+            {
+                angles[order[(start + k) % n]] = first + (k * 2 * Math.PI / n);
+            }
+        }
+
+        return (angles, gap);
+    }
+
+    private static MapPoint OnRing(MapPoint at, double radius, double angle) => new(at.X + (radius * Math.Cos(angle)), at.Y - (radius * Math.Sin(angle)));
+
+    private static double ToBox(MapPoint p, MapRect box)
+    {
+        var dx = Math.Max(Math.Max(box.X - p.X, 0), p.X - box.Right);
+        var dy = Math.Max(Math.Max(box.Y - p.Y, 0), p.Y - box.Bottom);
+        return Math.Sqrt((dx * dx) + (dy * dy));
     }
 
     // Hubs, surfaces, the rest: the order in which clusters choose their anchor and labels their place.
@@ -198,21 +348,23 @@ public sealed class MapLayout
 
     // Pass 1 at zoom 1: hubs and surfaces first, each label the first free place of its eight. Pass 2 for the labels that
     // found none: their place at AllLabelsZoom, where they show, clear of the labels of pass 1 there; the offset holds.
+    // The place level (K21b) the same at PlaceZoom and PlaceLabelsZoom, clear of the stations' labels and discs there.
     private static Dictionary<string, MapLabel> Place(
-        MapNode[] ordered, Dictionary<string, MapPoint> points, Dictionary<string, MapPoint> anchors, MapPoint centre, MapSize view, Func<string, MapSize> labelSize)
+        MapNode[] ordered, Dictionary<string, MapPoint> points, Dictionary<string, MapPoint> anchors, MapPoint centre, MapSize view, Func<string, MapSize> labelSize,
+        double firstZoom, double secondZoom, Func<double, IEnumerable<MapRect>> obstacles)
     {
         var sizes = ordered.Select(n => labelSize(n.Label)).ToArray();
         var offsets = new (double Dx, double Dy)[ordered.Length];
         var free = new bool[ordered.Length];
         List<int> placed = [];
-        foreach (var zoom in new[] { 1, AllLabelsZoom })
+        foreach (var zoom in new[] { firstZoom, secondZoom })
         {
             MapPoint At(int i) => Zoomed(points[ordered[i].Key], centre, zoom);
             MapRect[] discs = [.. ordered.Select((n, i) => Disc(At(i), n.Kind))];
-            List<MapRect> taken = [.. placed.Select(i => new MapRect(At(i).X + offsets[i].Dx, At(i).Y + offsets[i].Dy, sizes[i].Width, sizes[i].Height))];
+            List<MapRect> taken = [.. placed.Select(i => new MapRect(At(i).X + offsets[i].Dx, At(i).Y + offsets[i].Dy, sizes[i].Width, sizes[i].Height)), .. obstacles(zoom)];
             for (var i = 0; i < ordered.Length; i++)
             {
-                if (free[i] || (zoom > 1 && placed.Contains(i)))
+                if (free[i] || (zoom > firstZoom && placed.Contains(i)))
                 {
                     continue;
                 }
@@ -234,14 +386,15 @@ public sealed class MapLayout
                 {
                     taken.Add(box);
                     placed.Add(i);
-                    free[i] = zoom == 1;
+                    free[i] = zoom == firstZoom;
                 }
             }
         }
 
         return Enumerable.Range(0, ordered.Length).ToDictionary(
             i => ordered[i].Key,
-            i => new MapLabel(offsets[i].Dx, offsets[i].Dy, sizes[i].Width, sizes[i].Height, ordered[i].Kind != MapNodeKind.Station, free[i]),
+            i => new MapLabel(
+                offsets[i].Dx, offsets[i].Dy, sizes[i].Width, sizes[i].Height, ordered[i].Kind is not (MapNodeKind.Station or MapNodeKind.Place), free[i], secondZoom),
             StringComparer.Ordinal);
     }
 

@@ -143,6 +143,38 @@ public sealed class MapClustersTests
         (clustered.Focus, clustered.Dims, clustered.Active.Legs.Count, clustered.Draft.Legs.Count).Should().Be(((string?)null, false, 0, 0));
     }
 
+    [Fact]
+    public void At_the_place_level_a_place_joins_its_planets_cluster_its_contracts_count_inside_and_no_place_is_a_station()
+    {
+        // K21b (D139, P6): the cluster level of the place graph; Lorville → Daymar would bundle, Lorville → HDMS inside.
+        var nodeOf = MapNodes.For(Places.All.Where(p => p.System == StarSystem.Stanton).Select(p => p.Name), Places, StarSystem.Stanton);
+        var places = MapNodes.Places(nodeOf, Places, StarSystem.Stanton);
+        MapNode[] universe = [.. places.PlaceOf.Values.Distinct()];
+        var clusters = MapClusters.For(universe, Places, StarSystem.Stanton);
+        clusters["Lorville"].Key.Should().Be("Hurston");
+        clusters["Hurston (planet)"].Should().BeSameAs(clusters[Everus], "the planet as a place of its surface");
+        clusters["Daymar"].Key.Should().Be("Crusader");
+
+        var matrix = PortMatrix.Build([T(["Lorville"], ["Hurston"], reward: 30_000), T([Everus], ["Lorville"], reward: 20_000), T([L1], [Baijini])], All);
+        var clustered = RouteMap.Build(matrix, places.PlaceOf, StarSystem.Stanton).Collapse(clusters);
+
+        clustered.Cluster("Hurston").Should().Be(new MapClusterFigures(Stations: 2, Inside: 2, InsideReward: 50_000, InsideWithoutReward: 0), "Everus and L1 the stations; Lorville and the planet places");
+        clustered.Nodes.Single(n => n.Key == "Hurston").Label.Should().Be("Hurston · 2 · 2 inside");
+    }
+
+    [Fact]
+    public void Places_alone_form_no_cluster()
+    {
+        var nodeOf = MapNodes.For(Places.All.Where(p => p.System == StarSystem.Stanton).Select(p => p.Name), Places, StarSystem.Stanton);
+        var places = MapNodes.Places(nodeOf, Places, StarSystem.Stanton);
+        var clusters = MapClusters.For([.. places.PlaceOf.Values.Distinct()], Places, StarSystem.Stanton);
+
+        var clustered = RouteMap.Build(PortMatrix.Build([T(["Lorville"], ["Hurston"])], All), places.PlaceOf, StarSystem.Stanton).Collapse(clusters);
+
+        clustered.Nodes.Select(n => n.Key).Should().Equal("Hurston (planet)", "Lorville");
+        clustered.Edges.Select(e => (e.From, e.To)).Should().Equal(("Lorville", "Hurston (planet)"));
+    }
+
     internal static StarPosition P(string name, string type, double xGm, double yGm, string? parent, StarSystem system = StarSystem.Stanton) =>
         new(Guid.NewGuid().ToString("N"), name, system, type, parent, xGm * 1e9, yGm * 1e9, 0, []);
 
