@@ -82,18 +82,19 @@ public sealed class BaselineHaulingDataTests
 
     // Design §7.3 (T13.0a), T13.3 through Board.For: the boards as the terminal shows them to a Senior. Everus has 23
     // local templates, not the 22 of the T13.3 start prompt (Rookie 11, Junior 5, Member 2, Experienced 3, Senior 2);
-    // Port Tressler was never scanned.
+    // Port Tressler was never scanned. K21a (D136): the area's planetary block on top, up to Senior (Hurston 62 of 63).
     [Theory]
-    [InlineData("Stanton1", 92, 23)]
-    [InlineData("Stanton2", 88, 19)]
-    [InlineData("Stanton3", 91, 22)]
-    [InlineData("Stanton4", 89, 20)]
-    public void The_boards_count_their_templates(string areaKey, int count, int local)
+    [InlineData("Stanton1", 92, 23, 62)]
+    [InlineData("Stanton2", 88, 19, 30)]
+    [InlineData("Stanton3", 91, 22, 26)]
+    [InlineData("Stanton4", 89, 20, 69)]
+    public void The_boards_count_their_templates(string areaKey, int count, int local, int planetary)
     {
         var board = Board.For(Data.Templates, StarSystem.Stanton, areaKey, HaulRank.Senior, faction: null);
 
-        board.Templates.Should().HaveCount(count);
+        board.Templates.Should().HaveCount(count + planetary);
         board.Local.Should().HaveCount(local);
+        board.Planetary.Should().HaveCount(planetary);
         board.Hub.Should().Be(BoardHubs.ByArea[areaKey]);
     }
 
@@ -137,5 +138,38 @@ public sealed class BaselineHaulingDataTests
     {
         Data.Templates.Where(t => t.Contractor == HaulContractor.RedWind).Should().OnlyContain(t => t.Reward == null);
         Data.Templates.Where(t => t.Contractor == HaulContractor.Covalex).Should().OnlyContain(t => t.Reward > 0);
+    }
+
+    // K21a (D136): a Stanton board is its area's Covalex stellar block, the system-wide stellar ones and its area's
+    // planetary block; the local block of the recipe and the rings stays stellar. Counts of ships-2026.11.2 (09.12.2026).
+    [Theory]
+    [InlineData("Stanton1", 23, 63)]
+    [InlineData("Stanton2", 19, 30)]
+    [InlineData("Stanton3", 22, 26)]
+    [InlineData("Stanton4", 21, 70)]
+    public void A_Stanton_board_holds_its_stellar_block_the_system_wide_and_its_planetary_block(string area, int stellar, int planetary)
+    {
+        var board = Board.For(Data.Templates, StarSystem.Stanton, area, HaulRank.Master, null);
+
+        board.Local.Should().HaveCount(stellar).And.OnlyContain(t => t.MissionType == HaulMissionType.Stellar);
+        board.Planetary.Should().HaveCount(planetary).And.OnlyContain(t => t.MissionType == HaulMissionType.Planetary && t.AreaKey == area);
+        board.Templates.Should().HaveCount(stellar + 75 + planetary);
+    }
+
+    // K21a (D122 addendum): a scan's area comes from its places. Every place a planetary pool names lies in its template's
+    // area, and every hub in its own: the rule (parent, moon, L code, else the nearest planet) holds for the whole pin.
+    [Fact]
+    public void Every_place_of_a_planetary_pool_lies_in_its_templates_area_and_every_hub_in_its_own()
+    {
+        var planetary = Data.Templates.Where(t => t is { Contractor: HaulContractor.Covalex, MissionType: HaulMissionType.Planetary, System: StarSystem.Stanton }).ToList();
+        var wrong = planetary
+            .SelectMany(t => t.PickupPool.Concat(t.DropoffPool).Select(place => (t, place)))
+            .Select(x => (x.t, x.place, Area: BoardHubs.AreaOf(Data.Positions.Find(StarSystem.Stanton, x.place)!, Data.Positions)))
+            .Where(x => x.Area != x.t.AreaKey)
+            .Select(x => $"{x.place} in {x.Area ?? "none"}, template {x.t.Uuid} in {x.t.AreaKey}");
+
+        planetary.Should().HaveCount(189);
+        wrong.Should().BeEmpty();
+        BoardHubs.ByArea.Should().OnlyContain(h => BoardHubs.AreaOf(Data.Positions.Find(StarSystem.Stanton, h.Value)!, Data.Positions) == h.Key);
     }
 }

@@ -78,7 +78,11 @@ public class OverlayRouteXamlTests
         ((string?)Named(root, "ClearCustomButton").Attribute("Command")).Should().Be("{Binding ClearCustomCommand}");
 
         var row = Named(root, "StartPlanButton").Parent!;
-        row.Elements().Where(e => ((string?)e.Attribute("CommandParameter")) is "area" or "direct" or "contractor" or "faction")
+
+        // E3 of K21a: the loops' own area button, beside the system; the matrix filters' area button stays with them.
+        var loopsArea = row.Elements().Single(e => (string?)e.Attribute("CommandParameter") == "area" && ((string)e.Attribute("Visibility")!).Contains("IsLoops"));
+        ((string?)loopsArea.ElementsAfterSelf().First().Attribute("CommandParameter")).Should().Be("system");
+        row.Elements().Where(e => e != loopsArea && ((string?)e.Attribute("CommandParameter")) is "area" or "direct" or "contractor" or "faction")
             .Concat(row.Elements().Where(e => e.Name.LocalName == "CheckBox"))
             .Should().HaveCount(9).And.OnlyContain(e => ((string)e.Attribute("Visibility")!).Contains("ShowsMatrixFilters"));
     }

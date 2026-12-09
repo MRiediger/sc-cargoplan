@@ -169,6 +169,62 @@ public sealed class TemplateMatchTests
             .Should().BeOfType<MatchResult.Ambiguous>().Which.Candidates.Should().Equal([hh, cfp]);
     }
 
+    // K21a (D136, D122 addendum): a Covalex card names no area; the scan's places do. Quartz of ships-2026.11.2: Rookie
+    // Direct XS for 50,250 on all four planets, each without a pickup.
+    private static HaulTemplate Planetary(string areaKey, string[]? dropoffs = null, string commodity = "Quartz") =>
+        T([], dropoffs ?? [], reward: 50_250, rank: HaulRank.Rookie, size: HaulSize.Xs, direct: true, areaKey: areaKey,
+            type: HaulMissionType.Planetary, legs: [Leg(commodity, 6, 12, CrateSize.Two)]);
+
+    private static readonly ObservationKey RookieXs = Key(HaulRank.Rookie, HaulSize.Xs, true, 50_250);
+
+    [Fact]
+    public void A_planetary_scan_is_the_template_of_the_area_its_places_lie_in()
+    {
+        var hurston = Planetary("Stanton1");
+        var microTech = Planetary("Stanton4");
+
+        TemplateMatch.Find(Scan(RookieXs, [PlanetsTests.Lorville], (PlanetsTests.Ita, "Quartz", 10)), [hurston, microTech], PlanetsTests.World)
+            .Should().Be(new MatchResult.Matched(hurston));
+        TemplateMatch.Find(Scan(RookieXs, [PlanetsTests.NewBabbage], (PlanetsTests.Tressler, "Quartz", 10)), [hurston, microTech], PlanetsTests.World)
+            .Should().Be(new MatchResult.Matched(microTech));
+    }
+
+    [Fact]
+    public void Two_planetary_templates_of_one_area_the_scan_cannot_tell_apart_are_ambiguous()
+    {
+        var first = Planetary("Stanton1");
+        var second = first with { Uuid = "twin" };
+
+        TemplateMatch.Find(Scan(RookieXs, [PlanetsTests.Lorville], (PlanetsTests.Ita, "Quartz", 10)), [first, second], PlanetsTests.World)
+            .Should().BeOfType<MatchResult.Ambiguous>().Which.Candidates.Should().Equal([first, second]);
+    }
+
+    [Fact]
+    public void A_planetary_scan_without_a_place_of_an_area_is_no_planetary_template() =>
+        TemplateMatch.Find(Scan(RookieXs, ["Nowhere"], ("Elsewhere", "Quartz", 10)), [Planetary("Stanton1")], PlanetsTests.World)
+            .Should().BeOfType<MatchResult.None>().Which.Reason.Should().Be("no planet's area among the places: Nowhere, Elsewhere");
+
+    [Fact]
+    public void A_planetary_scan_with_places_in_two_areas_is_no_planetary_template() =>
+        TemplateMatch.Find(Scan(RookieXs, [PlanetsTests.Lorville], (PlanetsTests.Tressler, "Quartz", 10)), [Planetary("Stanton1"), Planetary("Stanton4")], PlanetsTests.World)
+            .Should().BeOfType<MatchResult.None>().Which.Reason.Should().Be("places in more than one planet's area: Stanton1, Stanton4");
+
+    [Fact]
+    public void A_stellar_template_goes_before_a_planetary_one_the_scan_also_fits()
+    {
+        // ships-2026.11.2: Rookie Direct XS Silicon for 50,250 is stellar HUR-L1/L2 → HUR-L1–L5 and planetary on Hurston
+        // with HUR-L1–L5 among its drop-offs; a scan from L1 to L3 was the stellar one before K21a and stays it.
+        string[] ring = [PlanetsTests.L1, PlanetsTests.L2, PlanetsTests.L3, PlanetsTests.L4, PlanetsTests.L5];
+        var stellar = T([PlanetsTests.L1, PlanetsTests.L2], ring, reward: 50_250, rank: HaulRank.Rookie, size: HaulSize.Xs, direct: true,
+            legs: [Leg("Silicon", 6, 12, CrateSize.Two)]);
+        var planetary = Planetary("Stanton1", [.. ring, PlanetsTests.Ita], "Silicon");
+
+        TemplateMatch.Find(Scan(RookieXs, [PlanetsTests.L1], (PlanetsTests.L3, "Silicon", 10)), [planetary, stellar], PlanetsTests.World)
+            .Should().Be(new MatchResult.Matched(stellar));
+        TemplateMatch.Find(Scan(RookieXs, [PlanetsTests.Lorville], (PlanetsTests.L3, "Silicon", 10)), [planetary, stellar], PlanetsTests.World)
+            .Should().Be(new MatchResult.Matched(planetary), "Lorville is in no stellar pool");
+    }
+
     private static ObservationKey Key(HaulRank rank, HaulSize size, bool? direct, long reward) =>
         new(HaulContractor.Covalex, rank, size, direct, reward, []);
 

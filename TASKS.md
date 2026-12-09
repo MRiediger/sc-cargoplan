@@ -121,6 +121,128 @@ Stand 08.12.2026: `ships-2026.12.1` ist nicht veröffentlicht (Latest `ships-202
 Planphase, ratifiziert durch Freigabe):** B21 wird in diesem Repo gebaut und gegen `ships-2026.12` getestet, ohne auf
 die Shipdata-Session zu warten; K20 kommt nach B21 auf `main`.
 
+### [x] K21a Planetary im Planer (F21, D136) (09.12.2026)
+
+**Warum:** Recipe, Loops, Pendel und Custom-Route kannten nur Covalex Stellar. Die 189 Planetary-Verträge des Pins
+(63/30/26/70 je Stanton1–4) standen in der Matrix, aber nicht im Planer, und ein Planetary-Scan traf kein oder ein
+falsches Template. Martin will sie mitplanen.
+
+**Akzeptanz (Startprompt 09.12.2026, mit Ergänzung):**
+1. Board einer Stanton-Area = Covalex Stellar (Area + Stanton-weit) + Covalex Planetary (Area); D121 bleibt (kein Hub
+   für Planetary), Planetary erreicht Recipe/Loops über beobachtete Kanten.
+2. `Board.Matchable` nimmt Planetary; Area aus den gescannten Orten (Ort → Parent / nächster Planet → Stanton<n>), Rest
+   Ambiguous, ohne auflösbaren Ort Unmatched.
+3. Loops: Planetary als Direct und Pendel ab ihren Pickup-Orten, Anreise ab `routes.hub`; L-Ring bleibt Stellar;
+   Oberflächen-Ring ins Backlog. Die 11 Multi-Stopp-Templates mit einelementiger Mehrfachseite sind Pendel-Kandidat,
+   wenn dieser Pool genau {B} ist (Test).
+4. Recipe am Hub: eigener Abschnitt „Planetary (surface)“. Custom-Route: Planetary der Area auf dem Board, Start am
+   Pickup, wenn die erste Mission am Outpost beginnt.
+5. Zeitmodell: `LoopTimes.SurfaceMinutes` (Slider „Per surface landing“, Default 7 = Martins Messung Hull B, nur
+   geschrieben, wenn ≠ 7), `LoopCandidate.SurfaceLandings`; `MeasuredTimes` unverändert; Pyro-Regionen bleiben Backlog.
+6. routes.json und settings.json bleiben Schema 3, alles additiv. Golden mit `CARGOPLAN_LOOPS_GOLDEN`; Laufzeit kalt
+   höchstens das Doppelte.
+7. D136, D121-/D122-Addendum, routes-format, settings-format, Wiki „Plan tab“ Abschnitt „Planetary“, Backlog-Zeilen.
+
+**Plan (09.12.2026, Branch `feat/k21a-planetary` ab `c82deb7`, Freigabe „P1–P13, dazu E1 und E2“; alle Punkte
+Präzisierung in der Planphase, ratifiziert durch Freigabe):**
+- A1-Befunde: mit Waren (echter `ObservationKey`) nur 3 Schlüssel-Kollisionen Stellar/Planetary, eine echt (Rookie XS
+  Direct Silicon 50.250 auf Hurstons L-Stationen); kein Hub in einem Planetary-Pool; von 45 Templates mit Pickup-Pool
+  haben 3 auch einen Drop-off-Pool, zwei davon mit dem ganzen Planeten (72 Directs + 1.290 Pendel aus Pools allein);
+  `Board.Local` war die ganze Area; Planet eines Ortes gab es zweimal privat (`MapClusters`, `MapNodes`); routes.json
+  ist strikt; 28 Oberflächenorte stehen in Stellar-Pools.
+- P1 `Board.Local` bleibt Stellar, neu `Board.Planetary`; `Board.On`/`Matchable` mit Planetary der Area. P2 `Planets`
+  aus Karte herausgezogen, `BoardHubs.AreaOf`. P3 Area-Test im Matching, Stellar vor Planetary (Rückfrage). P4 Area
+  abgeleitet, nicht gespeichert (Rückfrage). P5 Planetary-Direct und -Pendel, Pool-Seite ≤ 5 Orte (Rückfrage), sonst
+  Kanten. P6 Zeitmodell. P7 Recipe-Abschnitt. P8 `RecipeFit` gegen den Abschnitt. P9 Custom-Start. P10
+  `routes.times.surface` (Rückfrage). P11 Details „(n surface)“, kein Rezept auf eine Zeile ohne Hub-Start. P12 Golden
+  schreibt alle Zeilen (auch Pendel), Planetary getrennt. P13 Pyro unverändert außer `Hours`.
+- E1: P6 ändert ~aUEC/h von Stellar-Zeilen mit Oberflächenlandung – sichtbar in D136, Release-Notes und Tabelle unten.
+  E2: zwei Commits (1: P1–P4, P6, P10, P12; 2: P5, P7, P8, P9, P11).
+
+**Stand (09.12.2026, vor der Abnahme):**
+- **Commit 1** (`f5b8060`): Tests zuerst rot, danach grün: `PlanetsTests` (neu), `BoardTests`, `TemplateMatchTests`
+  (+5), `LoopsTests`, `BaselineHaulingDataTests` (Planetary-Spalte 62/30/26/69 bis Senior, je Area bei Master, jeder
+  Pool-Ort → Area seines Templates, jeder Hub → seine Area), `LoopsBaselineTests` (+1, Vorher/Nachher-Tabelle), App
+  `SettingsStoreTests` (+2 Facts, +2 Fälle), `SettingsSessionTests` (+1), `RoutesViewModelTests`. Prüfung danach: Karte
+  bitgleich (Kartentests), Golden 645 Zeilen bitgleich ohne und mit Stellar-Beobachtungen, Match-Zeilen unverändert,
+  0 Planetary-Zeilen.
+- **Commit 2:** Tests zuerst rot (9 Core, 2 App; Signaturen vorab leer angelegt, damit Assertions scheitern), danach
+  grün: `PlanetaryLoopsTests` (neu, 11: Direct ab Landezone mit 2 Oberflächenlandungen und Anreise ab Everus,
+  Rückläufer und Pendel beide Richtungen, Drop-off-Pool 5/6, Pickup-Pool 6 erst mit Scan, Multi-Stopp {Ita} ja /
+  {Ita, Ruptura} nein, nie im Ring/LEO, Recipe-Abschnitt ohne Einfluss auf Outbound/Σ, Offer gegen den Abschnitt,
+  Custom-Start am Outpost), `ObservedEdgesTests` (+3), `CustomPlanTests` (`Start(positions)`), App
+  `RoutesViewModelTests` (+2). Neue Dateien: `PlanetaryReach.cs`, `PlanetaryLoopsTests.cs`, `SyntheticScans.cs`.
+- **Befund beim Bau (D122-Addendum):** der Schlüssel hat keine Area – Scans einer Planetary-Variante auf zwei Planeten
+  sind eine Beobachtung, als Ganzes in zwei Areas, also None (synthetisch 7 von 97). `ObservedEdges.From` teilt sie nach
+  Area (`TemplateMatch.ByArea`), **nur für Planetary-Treffer**: die erste Fassung teilte auch Stellar und änderte drei
+  Golden-Zeilen je Szenario (ein neues Ziel Cutter's Rig, ein zusätzlicher Rückläufer, ein „observed“); zurückgenommen,
+  Stellar-Fall ins Backlog.
+- **E1 – Vorher/Nachher** (`LoopsBaselineTests`, Pin, Hull B Senior ab Everus, ohne Scans, Rang nach ~aUEC/h; 41
+  Stanton-Zeilen, nur eine landet an einer Oberfläche):
+
+  | Zeile | ~aUEC/h vorher (10 min) | nachher (7 min) | Platz vorher → nachher |
+  |---|---|---|---|
+  | Port Tressler → Covalex Distribution Centre S4DC05 · Experienced Direct Medium | 330.169 | 367.312 | 24 → 23 |
+  | Port Tressler → MIC-L3 | 330.261 | 330.261 | 23 → 24 |
+
+  Alle anderen Zeilen gleich in Wert und Platz.
+- Golden (Release, `CARGOPLAN_LOOPS_GOLDEN`, Hull A/B/C × Senior/Master, ohne und mit Stellar-Scans): 645 Zeilen
+  bitgleich mit dem Stand vor Commit 1, 0 Planetary-Zeilen.
+- Laufzeit (`LoopsTimingTests`, Release, je 2 Läufe; „Planetary-Scans“ = je Template ein synthetischer Scan,
+  `SyntheticScans.Planetary`):
+
+  | Schiff, Rang | Loops | kalt vorher | kalt nachher | Median vorher | Median nachher | Cache |
+  |---|---|---|---|---|---|---|
+  | Hull B, Senior | 61 | 141–230 ms | 152–161 ms | 222–271 ms | 155–160 ms | 5 ms |
+  | Hull B, Master | 61 | 139–167 ms | 156–157 ms | 135–153 ms | 158–161 ms | 4 ms |
+  | Hull A, Master | 51 | 11–23 ms | 13 ms | 11–19 ms | 12 ms | 4 ms |
+  | Hull B, Senior, Planetary-Scans | 61 → 118 (57 planetary) | 544–561 ms | 330–534 ms | 183–195 ms | 220–224 ms | 6–7 ms |
+  | Hull B, Master, Planetary-Scans | 61 → 118 (57 planetary) | 151–220 ms | 205–209 ms | 152–234 ms | 206–208 ms | 6 ms |
+  | Hull A, Master, Planetary-Scans | 51 → 78 (27 planetary) | 24–46 ms | 19 ms | – | 19–20 ms | 5–6 ms |
+
+  Kalt höchstens ≈ 1,4× (Hull B Master mit Planetary-Scans gegen den schnelleren Vorher-Lauf; Budget 2×). „Vorher“ mit Planetary-Scans = Commit 1 (45 Treffer, ohne Planetary-Pfad). Der Median mit
+  allen 94 synthetischen Planetary-Scans liegt bei 220 ms, über D124s 200 ms (Worst Case, Rechnung im Hintergrund).
+- Mutationen, je zurückgenommen: Planetary in `Local` → 9 rot; Area-Test aus → 3; Stellar-Vorrang aus → 1; `surface`
+  immer geschrieben → 75; Surface nicht in `Hours` → 2; keine Oberflächenlandungen → 1; Pool-Grenze aus → 2;
+  Multi-Stopp {B} aus → 1; kein Planetary-Pfad → 6; Recipe ohne Abschnitt → 1; Offer gegen Stellar → 1; Custom-Start
+  immer Hub → 1; Teilung auch Stellar → 1; Rückläufer-Prädikat aus → 1; Details ohne „surface“ → 1; Outpost-Zeile
+  öffnet Rezept → 1; keine Abschnittszeilen → 1.
+- Zeilen für die v0.10.0-Notes: *New: planetary contracts in the planner – scan them on the surface, then Loops show
+  direct runs and shuttles from the outpost, the recipe a "Planetary (surface)" section, and your own plan on the map
+  takes them.* *Loops: rows that land on a surface now use the surface time (7 min by default) instead of the station
+  time.* *New setting: Per surface landing (Settings › Plan tab).* *Going back to v0.9.2: set Per surface landing to 7
+  first (v0.9.2 refuses settings.json with `routes.times.surface`).*
+- Wiki (Branch `v0.10.0`, lokal): `Plan-tab.md` Abschnitt „Planetary“, Zeitmodell in Loops; `Preferences.md` Slider.
+- Nächste freie D-Nummer: D138.
+
+**E3 (Gate-Befund Martin, 09.12.2026, vor dem Merge):** Loops hatte keinen Area-Schalter, Planetary-Zeilen wären nach
+Scans nicht ein-/ausblendbar. Der Area-Filter der Matrix gilt auch für Loops (ein Zustand für Matrix, Karte und Loops
+wie der System-Filter, U8; Default Stellar, T13.2), Button in der Loops-Filterzeile direkt vor „Stanton“ (eigener
+Button, nur in Loops sichtbar; Matrix und Karte behalten ihren rechts). Filter im ViewModel in `BuildLoops` wie Type
+(`InArea`, nicht in `Loops.Rank`): eine Zeile mit mindestens einem Planetary-Vertrag ist planetary, jede andere
+stellar, All areas zeigt beide; Local und Interstellar zeigen in Loops keine Zeile. „Start plan“ nimmt die oberste
+Zeile des Filters.
+- Tests zuerst rot (1), danach grün: App `RoutesViewModelTests` (+1: Stellar zeigt den Ring mit Oberflächenlandung,
+  nicht die Lorville-Zeile; Planetary nur die Lorville-Zeile, Start plan nimmt sie; All areas beide; kein Loops-Lauf
+  beim Wechsel), der K21a-Zeilentest schaltet auf Planetary, `OverlayRouteXamlTests` prüft den Loops-Button vor dem
+  System-Button. Golden unverändert (645 Zeilen, 0 Planetary).
+- Mutationen, je zurückgenommen: Area filtert Loops nicht → 1 rot; Oberflächenlandung zählt als Planetary → 2;
+  Area-Wechsel rechnet Loops neu → 1.
+- Release-Notes-Zeile dazu: *Loops: the Area button (Stellar, Planetary, All areas) now filters the loops too.*
+- Gate-Punkt: Area auf Planetary → nach einem Lorville-Scan erscheinen die Zeilen, auf Stellar verschwinden sie wieder.
+
+**E4 (Gate-Befund Martin zu E3, 09.12.2026, vor dem Merge):** Area „Planetary“ und „Local“ zeigten in Loops eine
+leere Fläche ohne Hinweis. Leerzustand je Area als Textzeile an der Stelle der Liste (`LoopsNote`, Muster „needs
+scans“, keine Notice): Planetary ohne Zeilen → „No planetary loops yet – scan offers at a surface location (Lorville,
+an outpost); loops appear from your scans.“; Local und Interstellar → „Loops plan stellar and planetary contracts;
+local and interstellar show in the matrix and on the map.“; Stellar und All areas unverändert (dort steht immer
+mindestens der LEO-Ring, bisher ohne eigenen Leertext). Vorrang wie bisher: kein Schiff, wird gerechnet, kein System.
+- Tests zuerst rot (1), danach grün: App `RoutesViewModelTests` (+1: Stellar ohne Zeile, Planetary leer mit Zeile,
+  nach dem Scan Zeile und keine Zeile Text, Local und Interstellar mit Zeile, All areas ohne). Golden unverändert.
+- Mutationen, je zurückgenommen: Planetary-Zeile auch mit Zeilen → 1 rot; Local/Interstellar ohne Zeile → 1 rot.
+
+**Abnahme (09.12.2026, Martin):** K21a mit E3 und E4 abgenommen. Danach K21b.
+
 ### [x] K20 Pendel-Loops (F20, D135) (09.12.2026)
 
 **Warum:** Martin will die besten Pendelrouten zwischen zwei Orten sehen, hin **und** zurück mit den Verträgen, die ins
@@ -1007,13 +1129,22 @@ Kein Plan, sondern Reaktion: wird erst zum Task, wenn der Anlass eintritt.
   Spieler wechselt im Lock-Modus.
 - Fenstergröße je Reiter (T13.2, D120): die Matrix nutzt die Fläche von Legende und Schiffsansicht. Auslöser: Bild- oder
   Spieltest zeigt, dass die Standardgröße für die Matrix nicht reicht.
-- Board-Hub für planetary und local (D121): dort bleibt eine leere Pool-Seite leer. Auslöser: ein Scan zeigt, wo ein
-  solches Board steht.
+- Board-Hub für local (D121): dort bleibt eine leere Pool-Seite leer. Auslöser: ein Scan zeigt, wo ein solches Board
+  steht. (Planetary geschlossen mit K21a, D136: Pool-Seite ≤ 5 Orte oder beobachtete Kanten, kein Hub.)
 - Zähler-Überwachung „HAULING – STELLAR n“ (Phase 13, Design §1.4, §4.3 Schritt 8): ändert sich n, Hinweis zum
   Nachscannen; nur Komfort, keine Planer-Logik (Invariante 4; den Pool gibt es seit U3 nicht mehr). Auslöser:
   Nutzer-Report „Angebote veraltet“.
-- Planetary- und CrossStanton-Verträge im Planer (Phase 13 plant nur Stellar; Design §5: Sichtbarkeitsregel offen,
-  vermutlich Nähe zum Pickup). Auslöser: Sichtbarkeitsregel geklärt oder Nutzer-Report.
+- CrossStanton-Verträge im Planer (Phase 13 plant Stellar, seit K21a auch Planetary; Design §5: Sichtbarkeitsregel
+  offen, vermutlich Nähe zum Pickup). Auslöser: Sichtbarkeitsregel geklärt oder Nutzer-Report.
+- Oberflächen-Ring (K21a, D136): Planetary nur als Direct und Pendel, kein Ring über mehrere Outposts eines Planeten.
+  Auslöser: Nutzer will mehrere Outposts in einer Runde, oder Scans zeigen ab einem Ort drei und mehr Planetary-Ziele.
+- Stationslandung messen wie die Oberfläche; Auslöser: nächster gemessener Ring in runs[].
+- Stellar-Schlüssel zweier Local-Blöcke, an beiden Hubs gescannt (K21a-Befund, D122-Addendum): eine Beobachtung, als
+  Ganzes außerhalb beider Pools, bleibt unzugeordnet wie vor K21a; die Teilung nach Area gilt nur für Planetary.
+  Auslöser: ein echtes routes.json zeigt einen Local-Schlüssel mit „places outside the template's pools“.
+- Planetary-Pendel ab Hub und Stellar-Pendel zum selben Ort sind zwei Zeilen (K21a, D136). Auslöser: Nutzer-Report.
+- Loops-Rechenzeit mit vielen Planetary-Scans (K21a: Median 220 ms mit je Template einem synthetischen Scan, D124-Budget
+  200 ms). Auslöser: gemessene Rechenzeit über 200 ms mit einem echten routes.json.
 - Pyro-Fraktionsgate HH/CFP (Design §7.6): sieht ein Spieler nur eine Seite? Bis dahin Fraktion als Filter in den
   Settings (T13.3). Auslöser: empirischer Befund im Spiel.
 - Red-Wind-Regionen (`RegionA`–`RegionD`) auf dem Pyro-Board (T13.3, Design §5, §7.6): heute nur `Solar`, der Reiter sagt

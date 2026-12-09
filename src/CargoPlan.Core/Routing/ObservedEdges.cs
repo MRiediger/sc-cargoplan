@@ -75,26 +75,53 @@ public sealed class ObservedEdges
         List<(ObservationKey, string)> unmatched = [];
         foreach (var observation in observations.Entries)
         {
-            IReadOnlyList<HaulTemplate> those;
-            switch (TemplateMatch.Find(observation, templates, positions))
+            // K21a: one key on two planets is one observation; where the whole is none, each area's places alone, for a
+            // planetary template only: every stellar answer stays as it was (one key of two local blocks is the backlog's).
+            var whole = TemplateMatch.Find(observation, templates, positions);
+            (Observation Part, MatchResult Result)[] parts = whole is MatchResult.None && TemplateMatch.ByArea(observation, positions) is { Count: > 1 } split
+                ? [.. split.Select(part => (part, TemplateMatch.Find(part, templates, positions) is var result && IsPlanetary(result) ? result : whole))]
+                : [(observation, whole)];
+            (Observation Part, IReadOnlyList<HaulTemplate> Those)[] found =
+            [
+                .. parts.Select(p => (p.Part, p.Result switch
+                {
+                    MatchResult.Matched m => [m.Template],
+                    MatchResult.Ambiguous a when FactionTwins(a.Candidates) => a.Candidates,
+                    _ => (IReadOnlyList<HaulTemplate>)[],
+                })).Where(p => p.Item2.Count > 0),
+            ];
+            if (found.Length == 0)
             {
-                case MatchResult.Matched m:
-                    those = [m.Template];
-                    break;
-                case MatchResult.Ambiguous a when FactionTwins(a.Candidates):
-                    those = a.Candidates;
-                    break;
-                case MatchResult.Ambiguous:
+                if (parts.Any(p => p.Result is MatchResult.Ambiguous))
+                {
                     ambiguous++;
-                    continue;
-                case MatchResult.None n:
-                    unmatched.Add((observation.Key, n.Reason));
-                    continue;
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(observations), "Not a match result.");
+                }
+                else
+                {
+                    unmatched.Add((observation.Key, whole is MatchResult.None n ? n.Reason : "no match"));
+                }
+
+                continue;
             }
 
             matched++;
+            foreach (var (part, those) in found)
+            {
+                Add(part, those);
+            }
+        }
+
+        return new(edges.ToDictionary(e => e.Key, e => e.Value.Values.ToList()), rewards, bands, matched, ambiguous, unmatched);
+
+        static bool IsPlanetary(MatchResult result) => result switch
+        {
+            MatchResult.Matched m => m.Template.MissionType == HaulMissionType.Planetary,
+            MatchResult.Ambiguous a => a.Candidates.All(t => t.MissionType == HaulMissionType.Planetary),
+            _ => false,
+        };
+
+        void Add(Observation observation, IReadOnlyList<HaulTemplate> those)
+        {
             var system = observation.Key.System;
             string[] from = [.. Resolved(observation.Pickups, system, positions)];
             string[] to = [.. Resolved(observation.Destinations, system, positions)];
@@ -119,8 +146,6 @@ public sealed class ObservedEdges
                 }
             }
         }
-
-        return new(edges.ToDictionary(e => e.Key, e => e.Value.Values.ToList()), rewards, bands, matched, ambiguous, unmatched);
     }
 
     /// <summary>Templates equal but for their faction (and identity): the two sides of one Red Wind variant.</summary>

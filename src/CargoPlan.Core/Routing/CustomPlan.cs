@@ -45,9 +45,10 @@ public enum CustomOffer
 
 /// <summary>
 /// The player's own route from the map (T13.7c, D130; D129 for the rest), pure: missions taken one by one (a panel's or
-/// a list's [+]), on one board, <see cref="AreaKey"/>: a Stanton area's Covalex stellar and the system-wide ones, Pyro's
-/// Red Wind <c>Solar</c>; any other is "different board". It starts at the board's hub (Stanton), Pyro's boards have none
-/// (D121): there at the first mission's pickup. A mission from elsewhere is accepted at its pickup (acceptAt), one only to
+/// a list's [+]), on one board, <see cref="AreaKey"/>: a Stanton area's Covalex stellar and planetary (K21a) and the
+/// system-wide ones, Pyro's Red Wind <c>Solar</c>; any other is "different board". It starts at the board's hub (Stanton),
+/// or at the first mission's pickup where that is a surface (K21a, D136); Pyro's boards have none (D121): there at the
+/// first mission's pickup. A mission from elsewhere is accepted at its pickup (acceptAt), one only to
 /// the start is a way back. The stops are the missions' pickups and destinations; their order the shortest round trip
 /// with each pickup before its stops (<see cref="Loops.Order"/>), not the order of the clicks. Along it the SCU aboard
 /// and the planner's first fit at each pickup: a mission that likely doesn't fit there is taken and marked, never refused.
@@ -60,10 +61,16 @@ public sealed record CustomPlan(StarSystem System, string AreaKey, IReadOnlyList
 
     public static CustomPlan Empty(StarSystem system, string areaKey) => new(system, areaKey, []);
 
-    /// <summary>The board's hub (Stanton); Pyro: the first mission's pickup; null for Pyro without one.</summary>
-    public string? Start => System == StarSystem.Stanton
-        ? BoardHubs.ByArea.GetValueOrDefault(AreaKey)
-        : Picks.FirstOrDefault()?.Pickup;
+    /// <summary>
+    /// Stanton: the board's hub, or the first mission's pickup where that is a surface (K21a, D136: a planetary route
+    /// begins at the outpost); Pyro: the first mission's pickup; null for Pyro without one.
+    /// </summary>
+    public string? Start(Positions positions) => System switch
+    {
+        StarSystem.Stanton when Picks.FirstOrDefault() is { } first && positions.Find(StarSystem.Stanton, first.Pickup) is { } at && !MapNodes.IsStation(at) => first.Pickup,
+        StarSystem.Stanton => BoardHubs.ByArea.GetValueOrDefault(AreaKey),
+        _ => Picks.FirstOrDefault()?.Pickup,
+    };
 
     /// <summary>The template is on the plan's board (<see cref="Board.On"/>).</summary>
     public bool OnBoard(HaulTemplate template) => Board.On(System, AreaKey, template);
@@ -117,7 +124,7 @@ public sealed record CustomPlan(StarSystem System, string AreaKey, IReadOnlyList
 
     public CustomResult Evaluate(CustomContext context)
     {
-        var start = Start ?? "";
+        var start = Start(context.Positions) ?? "";
         var cap = CrateCap.Of(context.Ship);
         HashSet<string> known = [.. Picks.SelectMany(p => new[] { p.Pickup, p.Dropoff })];
         var roles = Picks.Select(p => (Pick: p, Role: Role(p, start, known, context, cap))).ToList();

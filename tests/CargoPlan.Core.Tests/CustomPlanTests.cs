@@ -67,7 +67,7 @@ public class CustomPlanTests(ITestOutputHelper output)
         // Martin's R1: the hub of the board; a mission from elsewhere is accepted at its pickup.
         var plan = Plan(Leo, (Seraphim, Everus));
 
-        plan.Start.Should().Be(Everus);
+        plan.Start(Places).Should().Be(Everus);
         var result = plan.Evaluate(Context(HullB));
         result.Loop.Start.Should().Be(Everus);
         result.Loop.Stations.Should().Equal(Seraphim);
@@ -119,7 +119,7 @@ public class CustomPlanTests(ITestOutputHelper output)
         plan.Offer(new CustomPick(Baijini, Tressler, elsewhere), Context(HullB)).Should().Be((CustomOffer.DifferentBoard, (string?)null));
         plan.Add(new CustomPick(Everus, Baijini, local)).Picks.Should().ContainSingle();
         plan.Add(new CustomPick(Everus, Baijini, JuniorMedium)).Picks.Should().ContainSingle("system-wide: on every Stanton board");
-        CustomPlan.Empty(StarSystem.Stanton, "Stanton3").Add(new CustomPick(Baijini, Tressler, elsewhere)).Start.Should().Be(Baijini);
+        CustomPlan.Empty(StarSystem.Stanton, "Stanton3").Add(new CustomPick(Baijini, Tressler, elsewhere)).Start(Places).Should().Be(Baijini);
     }
 
     [Fact]
@@ -129,9 +129,9 @@ public class CustomPlanTests(ITestOutputHelper output)
         var covalex = T(["Ruin Station"], ["Checkmate"], 10_000, system: StarSystem.Pyro, areaKey: Board.PyroSolar);
         var plan = CustomPlan.Empty(StarSystem.Pyro, Board.PyroSolar);
 
-        plan.Start.Should().BeNull();
+        plan.Start(Places).Should().BeNull();
         plan.Add(new CustomPick("Ruin Station", "Checkmate", covalex)).Should().BeSameAs(plan);
-        plan.Add(new CustomPick("Ruin Station", "Checkmate", redWind)).Start.Should().Be("Ruin Station");
+        plan.Add(new CustomPick("Ruin Station", "Checkmate", redWind)).Start(Places).Should().Be("Ruin Station");
     }
 
     [Fact]

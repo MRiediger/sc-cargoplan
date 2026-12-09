@@ -805,6 +805,27 @@ public sealed class SettingsSessionTests : IDisposable
     }
 
     [Fact]
+    public void The_settings_windows_surface_time_goes_into_the_routes_section_only_when_not_the_default()
+    {
+        // K21a (D136): "Per surface landing", 7 min by default; the default stays out of settings.json.
+        var session = Create();
+        RoutesSettingsViewModel Window() => new(session.Current.Routes,
+            ChangeRoutes(session),
+            handler => session.RoutesChanged += handler, handler => session.RoutesChanged -= handler);
+        var (window, other) = (Window(), Window());
+        (window.Surface, window.SurfaceText).Should().Be((7d, "7 min"));
+
+        window.Surface = 12;
+
+        session.Current.Routes.Times.Should().Be(RoutesTimes.Default with { Surface = 12 });
+        (other.Surface, other.SurfaceText).Should().Be((12d, "12 min"));
+
+        window.Surface = 7;
+
+        session.Current.Routes.Times.Should().Be(RoutesTimes.Default, "7 is the default, written as nothing");
+    }
+
+    [Fact]
     public void The_measured_times_switch_goes_into_the_routes_section_and_another_window_follows()
     {
         // T13.6c: set in the window only, as the times; the Plan tab follows through RoutesChanged (RoutesViewModelTests).

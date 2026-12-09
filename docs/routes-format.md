@@ -202,6 +202,12 @@ names each one once.
 The words are those of the hauling data (`docs/hauling-data-format.md`), so a template and an observation compare
 without translating.
 
+**The area of a planetary contract is not in the file** (K21a, D136). A Covalex card names none, so the app derives it
+at every match from the places of the entry: each place's planet (its parent, its moon's parent, its L code, else the
+nearest planet) and the board whose hub lies on that planet. Scans of one variant on two planets share a key and so an
+entry; its places then lie in two areas, and each area's places are matched alone. Nothing new is written: schema 3
+stays as it is.
+
 ## Which scans are observed
 
 Every scan the overlay reads, whatever tab is selected, if all of this holds:

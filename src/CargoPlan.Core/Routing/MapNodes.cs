@@ -24,8 +24,6 @@ public sealed record MapNode(string Key, string Label, MapNodeKind Kind, double 
 /// <summary>Places to the map's nodes (T13.7): stations stay, the rest joins the nearest planet.</summary>
 public static class MapNodes
 {
-    private const string PlanetType = "Planet";
-
     private const string StationType = "Manmade";
 
     /// <summary>A station of the starmap: <c>Manmade</c> or <c>Manmade_VisibleOnInteraction</c>.</summary>
@@ -41,7 +39,7 @@ public static class MapNodes
     /// </summary>
     public static IReadOnlyDictionary<string, MapNode> For(IEnumerable<string> places, Positions positions, StarSystem system)
     {
-        StarPosition[] planets = [.. positions.All.Where(p => p.System == system && p.Type == PlanetType)];
+        var planets = Planets.OfSystem(system, positions);
         var byKey = new Dictionary<string, (StarPosition At, MapNodeKind Kind, string Label, SortedSet<string> Places)>(StringComparer.Ordinal);
         var keyOf = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var place in places.Distinct(StringComparer.Ordinal))
@@ -59,7 +57,7 @@ public static class MapNodes
             }
             else
             {
-                var planet = Nearest(position, planets);
+                var planet = Planets.Nearest(position, planets)!;
                 node = (SurfaceOf(planet.Name), planet, MapNodeKind.Surface, SurfaceOf(planet.Name));
             }
 
@@ -75,8 +73,4 @@ public static class MapNodes
         var nodes = byKey.ToDictionary(e => e.Key, e => new MapNode(e.Key, e.Value.Label, e.Value.Kind, e.Value.At.X, e.Value.At.Y, e.Value.At.Z, [.. e.Value.Places]), StringComparer.Ordinal);
         return keyOf.OrderBy(k => k.Key, PlaceNames.Order).ToDictionary(k => k.Key, k => nodes[k.Value], StringComparer.Ordinal);
     }
-
-    // The planet with the least distance, the first in place order on a tie.
-    private static StarPosition Nearest(StarPosition position, StarPosition[] planets) =>
-        planets.OrderBy(p => Positions.DistanceGm(position, p)).ThenBy(p => p.Name, PlaceNames.Order).First();
 }

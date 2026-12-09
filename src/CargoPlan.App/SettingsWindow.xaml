@@ -477,13 +477,20 @@
                             <ComboBox ItemsSource="{x:Static vm:RoutesSettingsViewModel.FactionChoices}" DisplayMemberPath="Text"
                                       SelectedValuePath="Value" SelectedValue="{Binding Faction}" />
                         </DockPanel>
-                        <!-- The loops' times (T13.4, design §4.7): ~aUEC/h = aUEC per loop ÷ (landings × per landing + crates × per crate
-                             + long jumps × per long jump). The Plan tab shows them in its filter line. -->
+                        <!-- The loops' times (T13.4, design §4.7): ~aUEC/h = aUEC per loop ÷ (station landings × per landing + surface
+                             landings × per surface landing + crates × per crate + long jumps × per long jump; K21a, D136). The Plan tab shows
+                             them in its filter line. -->
                         <DockPanel Style="{StaticResource RowStyle}" ToolTip="Loops: docking, the elevator and the short jumps near a station, per landing">
                             <TextBlock Text="Per landing" Style="{StaticResource LabelStyle}" />
                             <TextBlock DockPanel.Dock="Right" Text="{Binding StationText}" Style="{StaticResource ValueTextStyle}" />
                             <Slider Minimum="{x:Static vm:RoutesSettingsViewModel.MinStation}" Maximum="{x:Static vm:RoutesSettingsViewModel.MaxStation}"
                                     Value="{Binding Station}" Style="{StaticResource ValueSliderStyle}" />
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource RowStyle}" ToolTip="Loops: a landing on a planet or moon – an outpost, a city, a distribution centre (7 min measured with a Hull B)">
+                            <TextBlock Text="Per surface landing" Style="{StaticResource LabelStyle}" />
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding SurfaceText}" Style="{StaticResource ValueTextStyle}" />
+                            <Slider Minimum="{x:Static vm:RoutesSettingsViewModel.MinSurface}" Maximum="{x:Static vm:RoutesSettingsViewModel.MaxSurface}"
+                                    Value="{Binding Surface}" Style="{StaticResource ValueSliderStyle}" />
                         </DockPanel>
                         <DockPanel Style="{StaticResource RowStyle}" ToolTip="Loops: loading and unloading one crate">
                             <TextBlock Text="Per crate" Style="{StaticResource LabelStyle}" />

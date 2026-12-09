@@ -35,7 +35,12 @@ public abstract record MatchResult
 /// three repeats a station for four stops, design §2); several scans together at least that many.</item>
 /// <item>Places: each in the template's pool, or the board's hub on an empty side (D121); a side without a pool and
 /// hub (the system-wide templates) takes any place.</item>
+/// <item>Area (K21a, D136, D122 addendum): a planetary template only where the places the positions know lie in its area,
+/// one area for all (<see cref="BoardHubs.AreaOf"/>); the card names none.</item>
 /// </list>
+/// Where stellar and planetary templates both pass, the stellar ones are the answer: every match of a scan before K21a
+/// stays as it was (Rookie Direct XS Silicon for 50,250 is both on Hurston's L stations). Several left of one area are
+/// ambiguous, as faction twins are (U5).
 /// </summary>
 public static class TemplateMatch
 {
@@ -46,6 +51,7 @@ public static class TemplateMatch
         var once = observation.Count == 1;
         var pickups = Resolved(observation.Pickups, system, positions);
         var destinations = Resolved(observation.Destinations, system, positions);
+        var areas = Areas(pickups.Concat(destinations), system, positions);
 
         IEnumerable<HaulTemplate> candidates = Board.Matchable(templates, key.Contractor)
             .Where(t => t.Rank == key.Rank && t.Size == key.Size && (key.Direct is not { } direct || t.Direct == direct));
@@ -58,6 +64,9 @@ public static class TemplateMatch
             (t => FitsStops(t, pickups.Count, destinations.Count, once), () => $"{pickups.Count} pickups and {destinations.Count} drop-offs fit no such template's stops"),
             (t => InPools(BoardHubs.Pickups(t).Places, pickups) && InPools(BoardHubs.Dropoffs(t).Places, destinations),
                 () => $"places outside the template's pools: {string.Join(", ", observation.Pickups.Concat(observation.Destinations))}"),
+            (t => t.MissionType != HaulMissionType.Planetary || areas is [var area] && t.AreaKey == area, () => areas.Count == 0
+                ? $"no planet's area among the places: {string.Join(", ", observation.Pickups.Concat(observation.Destinations))}"
+                : $"places in more than one planet's area: {string.Join(", ", areas)}"),
         ];
 
         foreach (var (passes, reason) in tests)
@@ -72,12 +81,46 @@ public static class TemplateMatch
         }
 
         var found = candidates.ToList();
+        if (found.Any(t => t.MissionType != HaulMissionType.Planetary))
+        {
+            found = [.. found.Where(t => t.MissionType != HaulMissionType.Planetary)];
+        }
+
         return found.Count == 1 ? new MatchResult.Matched(found[0]) : new MatchResult.Ambiguous(found);
+    }
+
+    /// <summary>
+    /// <paramref name="observation"/> split by the area of its places (K21a, D136): one part per area its known places lie
+    /// in, each with only those places; the whole where they lie in one area or none. The key has no area, so scans of one
+    /// planetary variant on two planets are one observation; its parts are each planet's (<see cref="ObservedEdges.From"/>).
+    /// </summary>
+    internal static IReadOnlyList<Observation> ByArea(Observation observation, Positions positions)
+    {
+        var system = observation.Key.System;
+        string? AreaOf(string place) => positions.Resolve(system, place) is { } position ? BoardHubs.AreaOf(position, positions) : null;
+        var areas = Areas(Resolved(observation.Pickups.Concat(observation.Destinations), system, positions), system, positions);
+        return areas.Count < 2
+            ? [observation]
+            : [.. areas.Select(area => observation with
+            {
+                Pickups = [.. observation.Pickups.Where(p => AreaOf(p) == area)],
+                Destinations = [.. observation.Destinations.Where(p => AreaOf(p) == area)],
+            })];
     }
 
     /// <summary>The places a list names, each once: its position's name, or the name as read where no position answers to it.</summary>
     private static List<Place> Resolved(IEnumerable<string> places, StarSystem system, Positions positions) =>
         [.. places.Select(p => positions.Resolve(system, p) is { } position ? new Place(position.Name, true) : new Place(p, false)).Distinct()];
+
+    /// <summary>The areas of the places a position answers to, each once, in order (K21a).</summary>
+    private static List<string> Areas(IEnumerable<Place> places, StarSystem system, Positions positions) =>
+    [
+        .. places.Where(p => p.Known)
+            .Select(p => positions.Find(system, p.Name) is { } position ? BoardHubs.AreaOf(position, positions) : null)
+            .OfType<string>()
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal),
+    ];
 
     private static IEnumerable<HaulLeg> LegsOf(HaulTemplate template, string commodity) =>
         template.Legs.Where(l => OcrText.AnchorForm(l.Commodity) == OcrText.AnchorForm(commodity));

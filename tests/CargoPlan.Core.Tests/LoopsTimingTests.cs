@@ -17,36 +17,41 @@ public class LoopsTimingTests(ITestOutputHelper output)
     private static readonly Lazy<HaulingData> Data = new(() =>
         ((HaulingLoad.Loaded)HaulingFiles.Load(ActiveShipData.ReadBaseline(ActiveShipData.BaselineFolder))).Data);
 
+    // K21a: with a scan of every planetary template too (SyntheticScans), so the planetary loops have edges to work on.
     [Theory]
-    [InlineData("hull_b", HaulRank.Senior)]
-    [InlineData("hull_b", HaulRank.Master)]
-    [InlineData("hull_a", HaulRank.Master)]
-    [InlineData("hull_c", HaulRank.Master)]
-    public void All_loops_with_their_time(string shipId, HaulRank rank)
+    [InlineData("hull_b", HaulRank.Senior, false)]
+    [InlineData("hull_b", HaulRank.Master, false)]
+    [InlineData("hull_a", HaulRank.Master, false)]
+    [InlineData("hull_c", HaulRank.Master, false)]
+    [InlineData("hull_b", HaulRank.Senior, true)]
+    [InlineData("hull_b", HaulRank.Master, true)]
+    [InlineData("hull_a", HaulRank.Master, true)]
+    public void All_loops_with_their_time(string shipId, HaulRank rank, bool planetaryScans)
     {
         var ship = FrozenShips.Load(shipId);
         var data = Data.Value;
+        var edges = planetaryScans ? ObservedEdges.From(SyntheticScans.Planetary(data.Templates), data.Templates, data.Positions) : ObservedEdges.Empty;
 
         var first = Stopwatch.StartNew();
-        var loops = Loops.For(data.Templates, data.Positions, ObservedEdges.Empty, ship, rank, null, "Everus Harbor");
+        var loops = Loops.For(data.Templates, data.Positions, edges, ship, rank, null, "Everus Harbor");
         var firstMs = first.Elapsed.TotalMilliseconds;
         List<double> runs = [];
         for (var i = 0; i < 5; i++)
         {
             var watch = Stopwatch.StartNew();
-            Loops.For(data.Templates, data.Positions, ObservedEdges.Empty, ship, rank, null, "Everus Harbor");
+            Loops.For(data.Templates, data.Positions, edges, ship, rank, null, "Everus Harbor");
             runs.Add(watch.Elapsed.TotalMilliseconds);
         }
 
         // As in the app: the tab keeps the planner's answers, so the ranking after a scan asks almost nothing new.
         var fits = new FitCache();
-        Loops.For(data.Templates, data.Positions, ObservedEdges.Empty, ship, rank, null, "Everus Harbor", fits);
+        Loops.For(data.Templates, data.Positions, edges, ship, rank, null, "Everus Harbor", fits);
         var cached = Stopwatch.StartNew();
-        Loops.For(data.Templates, data.Positions, ObservedEdges.Empty, ship, rank, null, "Everus Harbor", fits);
+        Loops.For(data.Templates, data.Positions, edges, ship, rank, null, "Everus Harbor", fits);
         var cachedMs = cached.Elapsed.TotalMilliseconds;
 
         output.WriteLine(string.Create(CultureInfo.InvariantCulture,
-            $"{ship.Name}, {rank}: {loops.Count} loops ({loops.Count(l => l.System == StarSystem.Stanton)} Stanton, {loops.Count(l => l.System == StarSystem.Pyro)} Pyro); first {firstMs:F0} ms, median {runs.Order().ElementAt(2):F0} ms, max {runs.Max():F0} ms; again with the cache {cachedMs:F0} ms ({fits.Count} answers)"));
+            $"{ship.Name}, {rank}{(planetaryScans ? $", planetary scans ({edges.Matched} matched)" : "")}: {loops.Count} loops ({loops.Count(l => l.Contracts.Any(c => c.Template.MissionType == HaulMissionType.Planetary))} planetary) ({loops.Count(l => l.System == StarSystem.Stanton)} Stanton, {loops.Count(l => l.System == StarSystem.Pyro)} Pyro); first {firstMs:F0} ms, median {runs.Order().ElementAt(2):F0} ms, max {runs.Max():F0} ms; again with the cache {cachedMs:F0} ms ({fits.Count} answers)"));
         loops.Should().NotBeEmpty("the LEO ring is always there");
     }
 

@@ -1104,6 +1104,43 @@ public sealed class SettingsStoreTests : IDisposable
         again.Should().Be(loaded);
     }
 
+    // K21a (D136): a surface landing's time, Martin's measurement (7 min) by default; v0.9.2 refuses an unknown key in
+    // routes.times, so the default stays out of the file.
+    [Fact]
+    public void The_surface_time_is_7_minutes_when_missing_and_a_set_one_round_trips()
+    {
+        WriteFile("""{ "schemaVersion": 3, "routes": { "times": { "station": 10, "crate": 20, "jump": 4 } } }""");
+        var (missing, _) = SettingsStore.Load(SettingsPath);
+
+        missing.Routes.Times.Should().Be(RoutesTimes.Default);
+        (missing.Routes.Times.SurfaceMinutes, missing.Routes.Times.Loop.SurfaceMinutes).Should().Be((7, 7));
+
+        WriteFile("""{ "schemaVersion": 3, "routes": { "times": { "station": 10, "crate": 20, "jump": 4, "surface": 12 } } }""");
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+        SettingsStore.Save(SettingsPath, loaded);
+        var (again, _) = SettingsStore.Load(SettingsPath);
+
+        problem.Should().BeNull();
+        loaded.Routes.Times.Loop.Should().Be(new LoopTimes(10, 20, 4, 12));
+        JsonNode.Parse(File.ReadAllText(SettingsPath))!["routes"]!["times"]!["surface"]!.GetValue<int>().Should().Be(12);
+        again.Should().Be(loaded);
+    }
+
+    [Fact]
+    public void The_default_surface_time_is_read_and_never_written()
+    {
+        WriteFile("""{ "schemaVersion": 3, "routes": { "times": { "surface": 7 } } }""");
+
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+        SettingsStore.Save(SettingsPath, loaded);
+
+        problem.Should().BeNull();
+        loaded.Routes.Times.Should().Be(RoutesTimes.Default);
+        JsonNode.Parse(File.ReadAllText(SettingsPath))!["routes"]!["times"]!.AsObject().ContainsKey("surface").Should().BeFalse();
+        (RoutesTimes.Default with { }).WithSurface(7).Should().Be(RoutesTimes.Default);
+        RoutesTimes.Default.WithSurface(12).WithSurface(7).Should().Be(RoutesTimes.Default);
+    }
+
     [Fact]
     public void The_loops_type_all_is_read_and_never_written()
     {
@@ -1123,6 +1160,8 @@ public sealed class SettingsStoreTests : IDisposable
     [InlineData("times", """{ "station": 0 }""", "routes.times.station 0 is not 1–60 minutes, using 10.")]
     [InlineData("times", """{ "crate": 121 }""", "routes.times.crate 121 is not 5–120 seconds, using 20.")]
     [InlineData("times", """{ "jump": 31 }""", "routes.times.jump 31 is not 1–30 minutes, using 4.")]
+    [InlineData("times", """{ "surface": 0 }""", "routes.times.surface 0 is not 1–60 minutes, using 7.")]
+    [InlineData("times", """{ "surface": 61 }""", "routes.times.surface 61 is not 1–60 minutes, using 7.")]
     [InlineData("times", "null", null)]
     [InlineData("loopsSort", "\"aUEC\"", "routes.loopsSort \"aUEC\" is not hour, loop, landing or crate, using hour.")]
     [InlineData("planBlock", "\"folded\"", "routes.planBlock \"folded\" is not open or closed, using open.")]

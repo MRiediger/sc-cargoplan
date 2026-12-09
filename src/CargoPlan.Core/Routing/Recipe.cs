@@ -38,6 +38,13 @@ public sealed record Recipe(string? Hub, IReadOnlyList<RecipeRole> Outbound, IRe
     /// <summary>Contracts one player holds at once (design §3, §4.1: "ACCEPTED (n/10)").</summary>
     public const int MaxContracts = 10;
 
+    /// <summary>
+    /// The area's planetary contracts the scans saw leave the hub (K21a, D136), picked as the recipe picks on an empty
+    /// ship: a trip to the surface of its own, apart from <see cref="Outbound"/> and its sums; empty without such a scan
+    /// (no planetary pool holds a hub).
+    /// </summary>
+    public IReadOnlyList<RecipeRole> Planetary { get; init; } = [];
+
     /// <summary>The known rewards of what leaves the hub; the ways back are not in it.</summary>
     public long RewardSum => Outbound.Sum(r => r.Template.Reward ?? 0);
 
@@ -58,10 +65,26 @@ public sealed record Recipe(string? Hub, IReadOnlyList<RecipeRole> Outbound, IRe
     /// <item>Smalls: by aUEC per crate, each that fits, up to <see cref="MaxContracts"/> in all.</item>
     /// </list>
     /// "Fits" is the load planner's first fit on the worst case of all roles so far, never a sum: racks lay crates, not SCU. Ties go to
-    /// the template's uuid, so a board always gives the same recipe.
+    /// the template's uuid, so a board always gives the same recipe. With <see cref="Planetary"/>, the trip to the surface
+    /// (K21a, D136).
     /// </summary>
     public static Recipe For(Board board, Ship ship, ObservedEdges edges) =>
-        board.Hub is { } hub ? At(board, hub, ship, edges) : new(null, [], [], "Recipe: Stanton hubs only");
+        board.Hub is { } hub
+            ? At(board, hub, ship, edges) with { Planetary = PlanetaryAt(board, hub, ship, edges) }
+            : new(null, [], [], "Recipe: Stanton hubs only");
+
+    // The area's planetary contracts from the hub (only where a scan saw them leave it), greedy on the empty ship.
+    private static IReadOnlyList<RecipeRole> PlanetaryAt(Board board, string hub, Ship ship, ObservedEdges edges)
+    {
+        var cap = CrateCap.Of(ship);
+        RecipeRole[] candidates =
+        [
+            .. board.Planetary.Where(t => t.Size is not (HaulSize.Large or HaulSize.Bulk) && PlanetaryReach.PicksUpAt(t, hub, edges))
+                .Select(t => Role(t, PlanetaryReach.To(t, hub, edges), cap, hub))
+                .Where(r => r.Destinations.Count > 0),
+        ];
+        return candidates.Length == 0 ? [] : Pick(candidates, ship, cap, []);
+    }
 
     /// <summary>
     /// The recipe of <paramref name="board"/> from <paramref name="hub"/>, a place of its pools (T13.4): <see cref="For"/>
@@ -97,19 +120,35 @@ public sealed record Recipe(string? Hub, IReadOnlyList<RecipeRole> Outbound, IRe
     /// and collects at the next stations of the ring in its pool, as many as it has stops; where too few follow, it is
     /// not a way back from there. A ring of one station (a direct run's) takes only one-pickup ways back.
     /// </summary>
-    internal static IReadOnlyList<RecipeRole> WaysBack(Board board, IReadOnlyList<string> ring, string hub, Ship ship, CrateCap cap, FitCache? fits = null)
+    internal static IReadOnlyList<RecipeRole> WaysBack(Board board, IReadOnlyList<string> ring, string hub, Ship ship, CrateCap cap, FitCache? fits = null) =>
+        WaysBack(board.Local, ring, hub, (t, station) => BoardHubs.Pickups(t).Places.Contains(station), (t, _) => BoardHubs.Dropoffs(t).Places.Contains(hub), ship, cap, fits);
+
+    /// <summary>
+    /// <see cref="WaysBack(Board, IReadOnlyList{string}, string, Ship, CrateCap, FitCache?)"/> over <paramref name="templates"/>:
+    /// <paramref name="picksUpAt"/> says where one picks up, <paramref name="toHubFrom"/> whether it goes to the hub from
+    /// a station (the planetary runs, K21a, D136: their pools of up to five places and what the scans saw).
+    /// </summary>
+    internal static IReadOnlyList<RecipeRole> WaysBack(
+        IEnumerable<HaulTemplate> templates,
+        IReadOnlyList<string> ring,
+        string hub,
+        Func<HaulTemplate, string, bool> picksUpAt,
+        Func<HaulTemplate, string, bool> toHubFrom,
+        Ship ship,
+        CrateCap cap,
+        FitCache? fits = null)
     {
         HashSet<string> taken = [];
         List<RecipeRole> back = [];
         for (var i = 0; i < ring.Count; i++)
         {
             var station = ring[i];
-            var way = board.Local
+            var way = templates
                 .Where(t => !taken.Contains(t.Uuid) && t.Size is not (HaulSize.Large or HaulSize.Bulk)
-                    && BoardHubs.Pickups(t).Places.Contains(station) && BoardHubs.Dropoffs(t).Places.Contains(hub))
+                    && picksUpAt(t, station) && toHubFrom(t, station))
                 .OrderByDescending(t => t.Reward ?? 0)
                 .ThenBy(t => t.Uuid, StringComparer.Ordinal)
-                .Select(t => (Template: t, Collect: (IReadOnlyList<string>)[.. ring.Skip(i + 1).Where(BoardHubs.Pickups(t).Places.Contains).Take(Pickups(t) - 1)]))
+                .Select(t => (Template: t, Collect: (IReadOnlyList<string>)[.. ring.Skip(i + 1).Where(s => picksUpAt(t, s)).Take(Pickups(t) - 1)]))
                 .Where(x => x.Collect.Count == Pickups(x.Template) - 1)
                 .Select(x => Role(x.Template, [], cap, hub) with { Kind = RecipeKind.Return, Destinations = [hub], AcceptAt = station, CollectAt = x.Collect })
                 .FirstOrDefault(r => Fits(ship, cap, [r], fits)); // the first that fits of the best-paying: the same one, fewer first fits

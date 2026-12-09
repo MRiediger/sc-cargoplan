@@ -340,6 +340,14 @@ public static class SettingsStore
             times = times with { Jump = RoutesTimes.Default.Jump };
         }
 
+        // K21a (D136): the default read as written stays out of the file (WithSurface).
+        if (times.SurfaceMinutes is < RoutesTimes.MinSurface or > RoutesTimes.MaxSurface)
+        {
+            problems.Add($"routes.times.surface {times.SurfaceMinutes} is not {RoutesTimes.MinSurface}–{RoutesTimes.MaxSurface} minutes, using {LoopTimes.DefaultSurfaceMinutes}.");
+            times = times with { Surface = null };
+        }
+
+        times = times.WithSurface(times.SurfaceMinutes);
         routes = routes with { Times = times };
         if (routes.LoopsSort is not (RoutesSettings.SortByHour or RoutesSettings.SortByLoop or RoutesSettings.SortByLanding or RoutesSettings.SortByCrate))
         {

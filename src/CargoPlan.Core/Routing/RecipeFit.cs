@@ -20,7 +20,7 @@ public abstract record RecipeFit
 
     /// <summary>
     /// The fit of what a scan matched: a template of the recipe fits as its role; any other takes the place of the recipe's
-    /// last role of its kind (the bulk, the direct, the small that pays least per crate), or comes on top where the
+    /// (a planetary one: of its planetary section's, K21a) last role of its kind (the bulk, the direct, the small that pays least per crate), or comes on top where the
     /// recipe has none, and the planner's first fit decides (<see cref="Recipe.Fits"/>). A Large or Bulk size never fits
     /// (design §3). Null where there is nothing to say: no single template, no recipe, a template outside Stanton.
     /// </summary>
@@ -38,15 +38,17 @@ public abstract record RecipeFit
             return tooBig;
         }
 
-        if (recipe.Outbound.FirstOrDefault(r => r.Template.Uuid == template.Uuid) is { } own)
+        // A planetary one goes on the trip to the surface (K21a, D136), never in place of a stellar role.
+        var section = template.MissionType == HaulMissionType.Planetary ? recipe.Planetary : recipe.Outbound;
+        if (section.FirstOrDefault(r => r.Template.Uuid == template.Uuid) is { } own)
         {
             return new FitsAs(own.Kind);
         }
 
         var cap = CrateCap.Of(ship);
         var role = Recipe.Role(template, PlacesOf(template, hub, scanned ?? []), cap, hub);
-        var replaced = recipe.Outbound.LastOrDefault(r => r.Kind == role.Kind);
-        List<RecipeRole> roles = [.. recipe.Outbound.Where(r => !ReferenceEquals(r, replaced)), role];
+        var replaced = section.LastOrDefault(r => r.Kind == role.Kind);
+        List<RecipeRole> roles = [.. section.Where(r => !ReferenceEquals(r, replaced)), role];
         return Recipe.Fits(ship, cap, roles) ? new FitsAs(role.Kind) : tooBig;
     }
 

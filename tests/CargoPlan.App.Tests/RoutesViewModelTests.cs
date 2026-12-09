@@ -416,6 +416,131 @@ public sealed class RoutesViewModelTests
         model.FitOf(scan).Should().Be(new RecipeFit.TooBig(432, CrateSize.Sixteen, HullA.Name));
     }
 
+    // --- Planetary (K21a, D136) ---
+
+    // Hurston with its hub, HUR-L1, the landing zone Lorville and the moon Ita: a scan's places give a planetary one its area.
+    private static readonly Positions Hurston = new(
+    [
+        new StarPosition("Hurston", "Hurston", StarSystem.Stanton, "Planet", "Stanton", 12.85e9, 0, 0, []),
+        new StarPosition("Everus Harbor", "Everus Harbor", StarSystem.Stanton, "Manmade", "Hurston", 12.849e9, 0.001e9, 0, []),
+        new StarPosition(L1, L1, StarSystem.Stanton, "Manmade_VisibleOnInteraction", "Stanton", 11.56e9, 0, 0, []),
+        new StarPosition("Lorville", "Lorville", StarSystem.Stanton, "LandingZone", "Hurston", 12.85e9, 0.0005e9, 0, []),
+        new StarPosition("Ita", "Ita", StarSystem.Stanton, "Moon", "Hurston", 12.86e9, 0.01e9, 0, []),
+    ]);
+
+    // A planetary Senior Direct Small of 32 SCU Gold; no place in its pools, only a scan tells where it goes.
+    private static readonly HaulTemplate Quartz = T([], [], reward: 40_000, min: 1, max: 32, type: HaulMissionType.Planetary, title: "Senior Rank - Direct Small Cargo Haul") with
+    {
+        Uuid = "quartz",
+        Size = HaulSize.Small,
+        Direct = true,
+        Legs = [new HaulLeg("Gold", 1, 32, CrateSize.Four)],
+    };
+
+    private static ObservedEdges SeenOnHurston(HaulTemplate template, string from, string to)
+    {
+        var key = new ObservationKey(HaulContractor.Covalex, template.Rank, template.Size, template.Direct, template.Reward!.Value, ["Gold"]);
+        var scan = new ObservedScan(key, null, [from], [new ObservedDelivery(to, "Gold", 30)], Monday);
+        return ObservedEdges.From(new Observations([Observation.Of(scan)]), [template], Hurston);
+    }
+
+    [Fact]
+    public void The_recipe_shows_what_the_scans_saw_leave_the_hub_for_the_surface_in_a_section_of_its_own()
+    {
+        var model = Model([SeniorBulk, Quartz], observed: SeenOnHurston(Quartz, "Everus Harbor", "Lorville"), positions: Hurston);
+        model.ShowShip(HullB);
+
+        model.NextCommand.Execute("view");
+
+        model.RecipeLines.Should().Equal(
+            "Bulk · Senior Rank - Medium Cargo Haul · 325,250 aUEC · 41–432 SCU in 16s · HUR-L1",
+            "Planetary (surface)",
+            "Direct · Senior Rank - Direct Small Cargo Haul · 40,000 aUEC · 1–32 SCU in 4s · Lorville",
+            "Σ 40,000 aUEC · worst case 32/512 SCU in 8 crates");
+        model.RecipeSummary.Should().Be("Σ 325,250 out · +0 back = 325,250 aUEC · worst case 432/512 SCU in 27 crates · fits MISC Hull B", "the planetary section is apart");
+    }
+
+    [Fact]
+    public void A_loop_that_lands_on_a_surface_says_so_and_one_from_an_outpost_opens_no_recipe()
+    {
+        var bulk = SeniorBulk with { Uuid = "bulk", DropoffPool = ["Lorville"] };
+        var model = Model([bulk, Quartz], observed: SeenOnHurston(Quartz, "Lorville", "Ita"), positions: Hurston);
+        model.NextCommand.Execute("view");
+        model.NextCommand.Execute("view");
+        model.ShowShip(HullB);
+        Compute(model);
+
+        var everus = model.LoopRows.Single(r => r.Title == "Everus Harbor ring");
+        everus.Details.Should().Be("2 landings (1 surface) · 27 crates · 2 jumps (0 long) · travel – · templates");
+        everus.Figures.Should().Contain("~750k/h", "325,250 aUEC in 10 + 7 min + 27 crates × 20 s = 26 min");
+        model.PreviousCommand.Execute("area");
+        var run = model.LoopRows.Single(r => r.Loop.Start == "Lorville");
+        run.Title.Should().Be("Lorville → Ita · Senior Direct Small");
+        run.Details.Should().StartWith("2 landings (2 surface) · ");
+        run.CanOpen.Should().BeFalse("no recipe stands at a landing zone");
+    }
+
+    [Fact]
+    public void The_area_filter_shows_a_row_with_a_planetary_contract_under_planetary_and_all_areas_and_only_filters()
+    {
+        // E3 of K21a: one area for matrix, map and loops, Stellar by default (T13.2); a ring that lands on a surface is stellar.
+        var bulk = SeniorBulk with { Uuid = "bulk", DropoffPool = ["Lorville"] };
+        var model = Model([bulk, Quartz], observed: SeenOnHurston(Quartz, "Lorville", "Ita"), positions: Hurston);
+        model.NextCommand.Execute("view");
+        model.NextCommand.Execute("view");
+        model.ShowShip(HullB);
+        Compute(model);
+        List<LoopInputs> asked = [];
+        model.LoopInputsChanged += (_, inputs) => asked.Add(inputs);
+
+        model.AreaLabel.Should().Be("Stellar");
+        model.LoopRows.Should().Contain(r => r.Title == "Everus Harbor ring").And.NotContain(r => r.Loop.Start == "Lorville");
+
+        model.PreviousCommand.Execute("area");
+        model.AreaLabel.Should().Be("Planetary");
+        model.LoopRows.Should().ContainSingle().Which.Title.Should().Be("Lorville → Ita · Senior Direct Small");
+        model.StartPlanToolTip.Should().Be("Start plan: Lorville → Ita · Senior Direct Small – its contracts as placeholders in the Cargo tab");
+
+        model.PreviousCommand.Execute("area");
+        model.PreviousCommand.Execute("area");
+        model.AreaLabel.Should().Be("All areas");
+        model.LoopRows.Should().Contain(r => r.Title == "Everus Harbor ring").And.Contain(r => r.Loop.Start == "Lorville");
+        asked.Should().BeEmpty("the area only filters the loops worked out");
+    }
+
+    [Fact]
+    public void An_empty_loop_list_says_why_for_its_area_and_the_line_goes_once_a_row_is_there()
+    {
+        // E4 of K21a: in place of the list, as the LEO ring's "needs scans", no notice.
+        var bulk = SeniorBulk with { Uuid = "bulk", DropoffPool = ["Lorville"] };
+        var model = Model([bulk, Quartz], positions: Hurston);
+        model.NextCommand.Execute("view");
+        model.NextCommand.Execute("view");
+        model.ShowShip(HullB);
+        Compute(model);
+        model.LoopsNote.Should().BeNull("Stellar has its rows");
+
+        model.PreviousCommand.Execute("area");
+        (model.AreaLabel, model.LoopRows.Count).Should().Be(("Planetary", 0));
+        model.LoopsNote.Should().Be("No planetary loops yet – scan offers at a surface location (Lorville, an outpost); loops appear from your scans.");
+
+        model.ShowObserved(SeenOnHurston(Quartz, "Lorville", "Ita"));
+        Compute(model);
+        model.LoopRows.Should().ContainSingle();
+        model.LoopsNote.Should().BeNull();
+
+        const string NotPlanned = "Loops plan stellar and planetary contracts; local and interstellar show in the matrix and on the map.";
+        model.PreviousCommand.Execute("area");
+        (model.AreaLabel, model.LoopRows.Count, model.LoopsNote).Should().Be(("Local", 0, NotPlanned));
+        model.NextCommand.Execute("area");
+        model.NextCommand.Execute("area");
+        model.NextCommand.Execute("area");
+        (model.AreaLabel, model.LoopRows.Count, model.LoopsNote).Should().Be(("Interstellar", 0, NotPlanned));
+        model.NextCommand.Execute("area");
+        model.AreaLabel.Should().Be("All areas");
+        model.LoopsNote.Should().BeNull();
+    }
+
     // --- Loops (T13.4, D124) ---
 
     private const string ArcL1 = "ARC-L1 Wide Forest Station";
@@ -557,10 +682,10 @@ public sealed class RoutesViewModelTests
         _saved.Last().LoopsSort.Should().Be("loop");
 
         // Baijini's two long jumps weigh little when a jump is short, much when it is long.
-        model.TimesText.Should().Be("10 min · 20 s · 4 min");
+        model.TimesText.Should().Be("10/7 min · 20 s · 4 min", "per landing at a station and on a surface (K21a)");
         model.PreviousCommand.Execute("sort");
         model.Follow(RoutesSettings.Default with { Times = new RoutesTimes(10, 20, 1) });
-        model.TimesText.Should().Be("10 min · 20 s · 1 min");
+        model.TimesText.Should().Be("10/7 min · 20 s · 1 min");
         model.LoopRows.Select(r => r.Title).Take(2).Should().Equal("Everus Harbor ring", "Baijini Point ring");
         asked.Should().Be(0, "times and sort only rank");
     }

@@ -136,6 +136,10 @@ public sealed partial class RoutesSettingsViewModel : ObservableObject
 
     public static double MaxJump => RoutesTimes.MaxJump;
 
+    public static double MinSurface => RoutesTimes.MinSurface;
+
+    public static double MaxSurface => RoutesTimes.MaxSurface;
+
     /// <summary>Minutes per landing (a slider's value, whole minutes).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StationText))]
@@ -150,6 +154,11 @@ public sealed partial class RoutesSettingsViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(JumpText))]
     public partial double Jump { get; set; } = RoutesTimes.Default.Jump;
+
+    /// <summary>Minutes per landing on a surface (K21a, D136).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SurfaceText))]
+    public partial double Surface { get; set; } = RoutesTimes.Default.SurfaceMinutes;
 
     /// <summary>Loops flown 3 times or more rank by the player's median time (T13.6c, routes.useMeasured).</summary>
     [ObservableProperty]
@@ -174,6 +183,8 @@ public sealed partial class RoutesSettingsViewModel : ObservableObject
     public string CrateText => string.Create(CultureInfo.InvariantCulture, $"{Crate:0} s");
 
     public string JumpText => string.Create(CultureInfo.InvariantCulture, $"{Jump:0} min");
+
+    public string SurfaceText => string.Create(CultureInfo.InvariantCulture, $"{Surface:0} min");
 
     /// <summary>The window closed: no more following the session.</summary>
     public void Detach()
@@ -202,6 +213,8 @@ public sealed partial class RoutesSettingsViewModel : ObservableObject
 
     partial void OnJumpChanged(double value) => Write();
 
+    partial void OnSurfaceChanged(double value) => Write();
+
     partial void OnUseMeasuredChanged(bool value) => Write();
 
     partial void OnMapLegendHeightPercentChanged(int value) => Write();
@@ -218,7 +231,7 @@ public sealed partial class RoutesSettingsViewModel : ObservableObject
         var defaults = RoutesSettings.Default;
         _following = true;
         (Rank, Faction, BlockStart) = (defaults.Rank, AnyFaction, RoutesSettings.BlockAuto);
-        (Station, Crate, Jump) = (defaults.Times.Station, defaults.Times.Crate, defaults.Times.Jump);
+        (Station, Crate, Jump, Surface) = (defaults.Times.Station, defaults.Times.Crate, defaults.Times.Jump, defaults.Times.SurfaceMinutes);
         UseMeasured = defaults.UseMeasured;
         MapLegendHeightPercent = (int)Math.Round(defaults.MapLegendHeight * 100);
         _following = false;
@@ -258,7 +271,8 @@ public sealed partial class RoutesSettingsViewModel : ObservableObject
     {
         if (!_following)
         {
-            _change(Rank, Faction == AnyFaction ? null : Faction, new RoutesTimes((int)Math.Round(Station), (int)Math.Round(Crate), (int)Math.Round(Jump)), UseMeasured, MapLegendHeightPercent / 100.0,
+            var times = new RoutesTimes((int)Math.Round(Station), (int)Math.Round(Crate), (int)Math.Round(Jump)).WithSurface((int)Math.Round(Surface));
+            _change(Rank, Faction == AnyFaction ? null : Faction, times, UseMeasured, MapLegendHeightPercent / 100.0,
                 _showPlanTab ? null : false, BlockStart == RoutesSettings.BlockAuto ? null : BlockStart);
         }
     }
@@ -270,7 +284,7 @@ public sealed partial class RoutesSettingsViewModel : ObservableObject
         _following = true;
         Rank = settings.Rank;
         Faction = settings.Faction ?? AnyFaction;
-        (Station, Crate, Jump) = (settings.Times.Station, settings.Times.Crate, settings.Times.Jump);
+        (Station, Crate, Jump, Surface) = (settings.Times.Station, settings.Times.Crate, settings.Times.Jump, settings.Times.SurfaceMinutes);
         UseMeasured = settings.UseMeasured;
         MapLegendHeightPercent = (int)Math.Round(settings.MapLegendHeight * 100);
         BlockStart = settings.PlanBlockStart ?? RoutesSettings.BlockAuto;
