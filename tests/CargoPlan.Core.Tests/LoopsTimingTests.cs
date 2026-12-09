@@ -17,20 +17,29 @@ public class LoopsTimingTests(ITestOutputHelper output)
     private static readonly Lazy<HaulingData> Data = new(() =>
         ((HaulingLoad.Loaded)HaulingFiles.Load(ActiveShipData.ReadBaseline(ActiveShipData.BaselineFolder))).Data);
 
-    // K21a: with a scan of every planetary template too (SyntheticScans), so the planetary loops have edges to work on.
+    // K21a: with a scan of every planetary template too (SyntheticScans), so the planetary loops have edges to work on;
+    // K21c (D138): the same with every local template.
     [Theory]
-    [InlineData("hull_b", HaulRank.Senior, false)]
-    [InlineData("hull_b", HaulRank.Master, false)]
-    [InlineData("hull_a", HaulRank.Master, false)]
-    [InlineData("hull_c", HaulRank.Master, false)]
-    [InlineData("hull_b", HaulRank.Senior, true)]
-    [InlineData("hull_b", HaulRank.Master, true)]
-    [InlineData("hull_a", HaulRank.Master, true)]
-    public void All_loops_with_their_time(string shipId, HaulRank rank, bool planetaryScans)
+    [InlineData("hull_b", HaulRank.Senior, "none")]
+    [InlineData("hull_b", HaulRank.Master, "none")]
+    [InlineData("hull_a", HaulRank.Master, "none")]
+    [InlineData("hull_c", HaulRank.Master, "none")]
+    [InlineData("hull_b", HaulRank.Senior, "planetary")]
+    [InlineData("hull_b", HaulRank.Master, "planetary")]
+    [InlineData("hull_a", HaulRank.Master, "planetary")]
+    [InlineData("hull_b", HaulRank.Senior, "local")]
+    [InlineData("hull_b", HaulRank.Master, "local")]
+    [InlineData("hull_a", HaulRank.Master, "local")]
+    public void All_loops_with_their_time(string shipId, HaulRank rank, string scans)
     {
         var ship = FrozenShips.Load(shipId);
         var data = Data.Value;
-        var edges = planetaryScans ? ObservedEdges.From(SyntheticScans.Planetary(data.Templates), data.Templates, data.Positions) : ObservedEdges.Empty;
+        var edges = scans switch
+        {
+            "planetary" => ObservedEdges.From(SyntheticScans.Planetary(data.Templates), data.Templates, data.Positions),
+            "local" => ObservedEdges.From(SyntheticScans.Local(data.Templates), data.Templates, data.Positions),
+            _ => ObservedEdges.Empty,
+        };
 
         var first = Stopwatch.StartNew();
         var loops = Loops.For(data.Templates, data.Positions, edges, ship, rank, null, "Everus Harbor");
@@ -51,9 +60,11 @@ public class LoopsTimingTests(ITestOutputHelper output)
         var cachedMs = cached.Elapsed.TotalMilliseconds;
 
         output.WriteLine(string.Create(CultureInfo.InvariantCulture,
-            $"{ship.Name}, {rank}{(planetaryScans ? $", planetary scans ({edges.Matched} matched)" : "")}: {loops.Count} loops ({loops.Count(l => l.Contracts.Any(c => c.Template.MissionType == HaulMissionType.Planetary))} planetary) ({loops.Count(l => l.System == StarSystem.Stanton)} Stanton, {loops.Count(l => l.System == StarSystem.Pyro)} Pyro); first {firstMs:F0} ms, median {runs.Order().ElementAt(2):F0} ms, max {runs.Max():F0} ms; again with the cache {cachedMs:F0} ms ({fits.Count} answers)"));
+            $"{ship.Name}, {rank}{(scans != "none" ? $", {scans} scans ({edges.Matched} matched)" : "")}: {loops.Count} loops ({Of(loops, HaulMissionType.Planetary)} planetary, {Of(loops, HaulMissionType.Local)} local) ({loops.Count(l => l.System == StarSystem.Stanton)} Stanton, {loops.Count(l => l.System == StarSystem.Pyro)} Pyro); first {firstMs:F0} ms, median {runs.Order().ElementAt(2):F0} ms, max {runs.Max():F0} ms; again with the cache {cachedMs:F0} ms ({fits.Count} answers)"));
         loops.Should().NotBeEmpty("the LEO ring is always there");
     }
+
+    private static int Of(IEnumerable<LoopCandidate> loops, HaulMissionType type) => loops.Count(l => l.Contracts.Any(c => c.Template.MissionType == type));
 
     [Fact]
     public void Ranking_with_measured_times()

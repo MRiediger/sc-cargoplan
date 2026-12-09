@@ -35,12 +35,12 @@ public abstract record MatchResult
 /// three repeats a station for four stops, design §2); several scans together at least that many.</item>
 /// <item>Places: each in the template's pool, or the board's hub on an empty side (D121); a side without a pool and
 /// hub (the system-wide templates) takes any place.</item>
-/// <item>Area (K21a, D136, D122 addendum): a planetary template only where the places the positions know lie in its area,
-/// one area for all (<see cref="BoardHubs.AreaOf"/>); the card names none.</item>
+/// <item>Area (K21a, D136, D122 addendum): a planetary or local (K21c, D138) template only where the places the positions
+/// know lie in its area, one area for all (<see cref="BoardHubs.AreaOf"/>); the card names none.</item>
 /// </list>
-/// Where stellar and planetary templates both pass, the stellar ones are the answer: every match of a scan before K21a
-/// stays as it was (Rookie Direct XS Silicon for 50,250 is both on Hurston's L stations). Several left of one area are
-/// ambiguous, as faction twins are (U5).
+/// Where templates of several types pass, stellar goes before planetary and planetary before local: every match of a
+/// scan before K21a and K21c stays as it was (Rookie Direct XS Silicon for 50,250 is stellar and planetary on Hurston's
+/// L stations; no local key is another's in the pin). Several left of one type are ambiguous, as faction twins are (U5).
 /// </summary>
 public static class TemplateMatch
 {
@@ -64,7 +64,7 @@ public static class TemplateMatch
             (t => FitsStops(t, pickups.Count, destinations.Count, once), () => $"{pickups.Count} pickups and {destinations.Count} drop-offs fit no such template's stops"),
             (t => InPools(BoardHubs.Pickups(t).Places, pickups) && InPools(BoardHubs.Dropoffs(t).Places, destinations),
                 () => $"places outside the template's pools: {string.Join(", ", observation.Pickups.Concat(observation.Destinations))}"),
-            (t => t.MissionType != HaulMissionType.Planetary || areas is [var area] && t.AreaKey == area, () => areas.Count == 0
+            (t => !OfThePlanet(t) || areas is [var area] && t.AreaKey == area, () => areas.Count == 0
                 ? $"no planet's area among the places: {string.Join(", ", observation.Pickups.Concat(observation.Destinations))}"
                 : $"places in more than one planet's area: {string.Join(", ", areas)}"),
         ];
@@ -80,19 +80,20 @@ public static class TemplateMatch
             candidates = left;
         }
 
-        var found = candidates.ToList();
-        if (found.Any(t => t.MissionType != HaulMissionType.Planetary))
-        {
-            found = [.. found.Where(t => t.MissionType != HaulMissionType.Planetary)];
-        }
-
+        var found = Precedence.Select(type => candidates.Where(t => t.MissionType == type).ToList()).First(those => those.Count > 0);
         return found.Count == 1 ? new MatchResult.Matched(found[0]) : new MatchResult.Ambiguous(found);
     }
+
+    /// <summary>Whether <paramref name="template"/> is planetary (K21a) or local (K21c): its area comes from a scan's places.</summary>
+    internal static bool OfThePlanet(HaulTemplate template) => template.MissionType is HaulMissionType.Planetary or HaulMissionType.Local;
+
+    // D122 addendum (K21c): which type answers where several pass; candidates are only of these (Board.Matchable).
+    private static readonly HaulMissionType[] Precedence = [HaulMissionType.Stellar, HaulMissionType.Planetary, HaulMissionType.Local];
 
     /// <summary>
     /// <paramref name="observation"/> split by the area of its places (K21a, D136): one part per area its known places lie
     /// in, each with only those places; the whole where they lie in one area or none. The key has no area, so scans of one
-    /// planetary variant on two planets are one observation; its parts are each planet's (<see cref="ObservedEdges.From"/>).
+    /// planetary or local variant on two planets are one observation; its parts are each planet's (<see cref="ObservedEdges.From"/>).
     /// </summary>
     internal static IReadOnlyList<Observation> ByArea(Observation observation, Positions positions)
     {
