@@ -121,6 +121,73 @@ Stand 08.12.2026: `ships-2026.12.1` ist nicht veröffentlicht (Latest `ships-202
 Planphase, ratifiziert durch Freigabe):** B21 wird in diesem Repo gebaut und gegen `ships-2026.12` getestet, ohne auf
 die Shipdata-Session zu warten; K20 kommt nach B21 auf `main`.
 
+### [x] K21b Planetary und Local auf der Karte (D139) (09.12.2026)
+
+**Warum:** Seit K21a/K21c plant der Planer Planetary und Local, die Karte faltete aber jeden Oberflächenort auf
+„<Planet> (surface)“ (D128 K1); Verträge zwischen zwei Orten eines Planeten waren eine Zahl („… not drawn“). Martin will
+sie sehen und per Panel in den Plan nehmen.
+
+**Plan (09.12.2026, Branch `feat/k21b-surface-map` ab `0aa9955`, Freigabe „K21b mit D139 und P1–P10, dazu K1“; alle
+Punkte Präzisierung in der Planphase, ratifiziert durch Freigabe):**
+- A1-Befunde: Surface-Knoten in `MapNodes.For` auf den Koordinaten des Planeten; Layout `MapLayout.For` (polar,
+  `Spread`, Labels in zwei Durchgängen); kein Bild-Baseline im Repo, nur Zahlen-Tests. Orte je Planet (Pin, alle Areas,
+  ohne Scans): Hurston 25, microTech 16, ArcCorp 4, Pyro 14 (Crusader 9 nur mit Scans: leere Pool-Seite, kein Hub, D121).
+  **Maßstäblich trennen sie sich nie:** 6,5 px/Gm bei 1100 × 700, Hurston-Orte Median 54 Mm (8,4 px bei 24×),
+  Oberflächen-Outposts ≈ 1.000 km vom Zentrum, microTech Median 1,3 Mm; 22 px bräuchten 63× bis 3.500×. Stellar-Templates
+  nennen 23 der 25 Hurston-Orte. Leser von `MapNodeKind.Surface`: Radius, Priorität, Label, `MapClusters`, `Collapse`,
+  Zeichnen, Tooltip.
+- Rückfragen: Ring um den Planeten (statt Log-Skala oder eigener Planetenansicht); Orte nur bei Area ≠ Stellar.
+- P1 `MapNodeKind.Place`, `MapNodes.Places`. P2 `MapLayout.WithPlaces` (Ring, realer Winkel, Mindestwinkel, Labels).
+  P3 `PlaceZoom` 8, Hysterese bis 8/1,44. P4 zweiter Graph außerhalb Stellar. P5 drei Ebenen, Sammelknoten „· n“,
+  Klick zoomt. P6 Cluster aus dem Place-Graph. P7 Panel, Fokus, Tooltip. P8 MapNote. P9 Pyro gleich. P10 Timing je Area.
+- **K1 (Freigabe):** bei 8× hält jeder Ort ≥ 22 px Abstand zu jedem Hub- und Stationsknoten und zu deren Labels.
+  Gewählt: der Radius wächst (0,25 px bis 30 px), die Winkel bleiben. Präzisierung zur Rechnung der Freigabe: 8,4 px
+  ist der ungespreizte Abstand Hurston ↔ HUR-L1; nach `Spread` liegt der Surface-Knoten 30 px von Everus.
+
+**Stand (09.12.2026, vor der Abnahme):**
+- **Commit 0** (`a0272a0`): Golden von Hand (`RouteMapViewTests.The_pins_map_under_Stellar_matches_its_golden_pictures`,
+  `CARGOPLAN_MAP_GOLDEN`, nie ins Repo): 18 Stellar-Szenen (Stanton, Pyro: Fit, 2×, 3×, Surface und Hub bei 8× und
+  24×, Fokus, Everus-Ring), auf `0aa9955` erzeugt und zweimal gleich; 6 All-areas-Szenen nur geschrieben. Timing je Area.
+- **Commit 1** (`13198e1`, P1–P3, P6, K1): Tests rot (15), dann grün. Befund beim Bau: „Hurston“ und „microTech“ stehen
+  als Ort in den Pools; der Ort-Knoten hätte den Schlüssel des Clusters → „Hurston (planet)“.
+- **Commit 2** (`4fb1f29`, P4, P5, P7, P8, P10): Tests rot (5), dann grün. Golden: **18 verglichen, 0 verschieden.**
+- Pin (K1-Test): Hurston 25 Orte auf 10,97 px, microTech 16 durch K1 auf 17,30 px gewachsen, alle 22 px auseinander
+  und ≥ 23,8 px von Stationen und Labels bei 8×; 38 von 45 Stanton-Labels frei bei 8×, alle ab 16×.
+- **Befund Winkel:** der Ring hält die Reihenfolge um den Planeten, den realen Winkel nur grob (Hurston Median 16°, max
+  49°; microTech Median 53°, max 113°; ArcCorp 60°): die Orte drängen sich in schmalen Sektoren.
+- **Befund Bild:** Hurstons Planetary-Pools sind fast vollständige Graphen; im Ring liegen bei 8× 936 Ortspaare als
+  dichtes Knäuel, einzelne Labels landen innen. Ein Ort zeigt seine Kanten per Zeiger oder Klick.
+- Laufzeit (`RouteMapTimingTests`, Release, Median je Lauf; **Star Citizen lief bei allen Messungen**, daher etwa 2–3×
+  über den K19c.2-Zahlen ohne Spiel):
+
+  | Messung | vorher (3 Läufe) | nachher (3 Läufe) |
+  |---|---|---|
+  | Aufbau Stanton Stellar | 18,6–19,4 ms | 17,2–25,0 ms |
+  | Raste Stanton Stellar ab Fit / um 24× | 1,96–2,14 / 3,95–4,51 ms | 1,84–2,80 / 3,13–5,19 ms |
+  | Aufbau Stanton All areas | 28,4–33,6 ms | 43,4–64,2 ms (≈ 1,9×, Budget 2×) |
+  | Raste Stanton All areas um 24× | 3,86–4,71 ms | 6,5–8,5 ms |
+  | Raste Stanton All areas bei 8× an Hurston | 3,74–4,37 ms | 8,9–10,9 ms |
+  | Pyro, alle Spalten | ≈ 2–3,5 ms | ≈ 2–3 ms |
+
+  Die Place-Ebene in Stanton verfehlt das Ziel 5 ms je Raste unter Spiellast (innerhalb eines 60-Hz-Frames). Dagegen
+  im Commit 2: ein Pinsel und Stift je Look statt je Kante, keine Bögen ganz außerhalb der Sicht (pixelneutral, Golden
+  unverändert); damit 24× von 12–13 auf 6,5–8,5 ms, 8× von 12 auf 9–11 ms. Die Ringe werden erst mit der ersten Szene
+  mit Place-Ebene gelegt: der Stellar-Aufbau stieg zuerst auf 28–39 ms, danach wieder wie vorher.
+- Mutationen, je zurückgenommen: K1 aus → 2 rot; kein Mindestwinkel → 3; ohne Gleichverteilung → 2; Stellar mit
+  Place-Graph → 3; Place-Hysterese aus → 1; Cluster ohne Orte → 1; Sammelknoten-Klick = Fokus → 1; Panel ohne
+  Place-Graph → 1. Beim Bau gefunden: der Start nach dem breitesten Bogen zählte bei gleichen Winkeln jeden Bogen als
+  volle Runde; der Test lief nur über die Gleichverteilung grün, korrigiert vor Commit 1.
+- Zeilen für die v0.10.0-Notes: *Map: outside "Stellar" a planet's surface opens into its places from 8× – "Hurston
+  (surface) · 25" below, a click zooms in; outpost → outpost contracts are lines you can click and take into your plan;
+  a cluster counts them inside.*
+- Nächste freie D-Nummer: D140.
+
+**Gate (Martin):** Area „All areas“, Fit: Cluster wie K19c.2 (Label zählt Oberflächenverträge); Klick Hurston →
+Stationen + „Hurston (surface) · n“; Klick darauf → Outposts einzeln mit Kanten, Outpost-Kante anklickbar, „+“ in den
+Plan; Area „Stellar“: Karte wie vor K21b; gesperrt über dem Spiel lesbar mit den K19c.1b-Reglern; Rad flüssig.
+
+**Abnahme (09.12.2026, Martin):** K21b abgenommen. Danach Release v0.10.0.
+
 ### [x] K21c Local hauling im Planer (D138) (09.12.2026)
 
 **Warum:** Martin will auch die Covalex-Local-Verträge („Hauling - Local“, Design §7.2) mitplanen. Vorher legte ein
@@ -1247,5 +1314,9 @@ Kein Plan, sondern Reaktion: wird erst zum Task, wenn der Anlass eintritt.
   200 ms). Auslöser: gemessene Rechenzeit über 200 ms mit einem echten routes.json.
 - Pyro-Fraktionsgate HH/CFP (Design §7.6): sieht ein Spieler nur eine Seite? Bis dahin Fraktion als Filter in den
   Settings (T13.3). Auslöser: empirischer Befund im Spiel.
+- Karte, Place-Ebene (K21b, D139): Hurstons Ring ist ein Knäuel (936 Ortspaare), die Raste bei 8× liegt unter Spiellast
+  bei 9–11 ms. Optionen: blasse Kanten je Look als eine Geometrie (andere Überlagerung der Linien) oder Ort-Ort-Kanten
+  erst mit Zeiger oder Fokus. Auslöser: Gate K21b oder Nutzer-Report „Rad ruckelt“.
+- Place-Labels im Ring (K21b): ohne Platz außen sucht ein Label innen und liegt über dem Knäuel. Auslöser: Gate K21b.
 - Red-Wind-Regionen (`RegionA`–`RegionD`) auf dem Pyro-Board (T13.3, Design §5, §7.6): heute nur `Solar`, der Reiter sagt
   es. Auslöser: erster Pyro-Scan einer Region-Variante zeigt, welche Station welche Region hat.

@@ -192,7 +192,8 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
     // Every node of a system for the map's layout, from everything its templates and the scans name, and their planets'
     // clusters (K19c.2); made anew with them.
     private (StarSystem System, ObservedEdges Observed, IReadOnlyDictionary<string, MapNode> NodeOf, IReadOnlyList<MapNode> Universe,
-        IReadOnlyDictionary<string, MapNode> Clusters)? _mapNodes;
+        IReadOnlyDictionary<string, MapNode> Clusters, MapPlaces Places, IReadOnlyDictionary<string, MapNode> PlaceClusters,
+        IReadOnlyDictionary<string, string> SurfaceOf)? _mapNodes;
 
     /// <param name="save">Called with the new section when rank or faction change; null in tests that don't save.</param>
     /// <param name="observed">What the scans in routes.json add (T13.3); none without.</param>
@@ -949,39 +950,61 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
             var everything = PortMatrix.Build(_templates, RouteFilter.Everything(system), _observed);
             var nodeOf = MapNodes.For(everything.Pickups.Concat(everything.Dropoffs), _positions, system);
             MapNode[] universe = [.. nodeOf.Values.Distinct()];
-            _mapNodes = nodes = (system, _observed, nodeOf, universe, MapClusters.For(universe, _positions, system));
+
+            // K21b (D139): the place level, every surface place a node; its clusters take the places in.
+            var places = MapNodes.Places(nodeOf, _positions, system);
+            var surfaceOf = places.BySurface.SelectMany(s => s.Value.Select(p => (p.Key, Surface: s.Key))).ToDictionary(p => p.Key, p => p.Surface, StringComparer.Ordinal);
+            _mapNodes = nodes = (system, _observed, nodeOf, universe, MapClusters.For(universe, _positions, system), places,
+                MapClusters.For([.. places.PlaceOf.Values.Distinct()], _positions, system), surfaceOf);
         }
 
         // The custom route for the overlay's ship (T13.7b, T13.7c): its stops light the edges from them too.
         var context = CustomContextNow();
         _customResult = _custom is { Picks.Count: > 0 } custom && context is not null ? custom.Evaluate(context) : null;
         var draft = _customResult is { } drafted ? MapPlan.Of(drafted.Loop) : null;
-        var graph = RouteMap.Build(matrix, nodes.NodeOf, system, _mapFocus, _route, draft, _extras);
+        // K21b (D139, P4): outside Stellar a second graph with the surfaces' places as nodes, drawn from PlaceZoom on. A place
+        // in focus is its surface's in the folded graph.
+        var placeGraph = Filter.MissionType != HaulMissionType.Stellar && nodes.Places.BySurface.Count > 0
+            ? RouteMap.Build(matrix, nodes.Places.PlaceOf, system, _mapFocus, _route, draft, _extras)
+            : null;
+        var focus = placeGraph is not null && _mapFocus is { } key ? nodes.SurfaceOf.GetValueOrDefault(key, key) : _mapFocus;
+        var graph = RouteMap.Build(matrix, nodes.NodeOf, system, focus, _route, draft, _extras);
         var hub = system == StarSystem.Stanton ? Hubs[_shownHub ?? _hub].Name : null;
         var canPick = context is not null;
         var plan = _custom ?? (BoardOf(system) is { } board ? CustomPlan.Empty(system, board) : null);
 
-        // K19c.2: the cluster level, made whatever the focus, so a bundle's panel outlasts the draft its [+] begins (P3).
-        var clusters = graph.Collapse(nodes.Clusters) is var collapsed && collapsed.Nodes.Any(n => n.Kind == MapNodeKind.Cluster) ? collapsed : null;
+        // K19c.2: the cluster level, made whatever the focus, so a bundle's panel outlasts the draft its [+] begins (P3). With
+        // the place level, of its graph: a cluster counts the contracts between its surface's places inside (K21b, P6).
+        var clusters = (placeGraph?.Collapse(nodes.PlaceClusters) ?? graph.Collapse(nodes.Clusters)) is var collapsed && collapsed.Nodes.Any(n => n.Kind == MapNodeKind.Cluster)
+            ? collapsed
+            : null;
         bool Bundle(MapEdge e) => clusters is { } c && (c.Cluster(e.From) is not null || c.Cluster(e.To) is not null);
         Map = new MapScene(
             graph, nodes.Universe, system, hub,
-            e => (graph.Extra(e.From, e.To) is { } extra ? ExtraToolTip(extra) + "\n" : "") + (Bundle(e) ? BundleToolTip(e) : EdgeToolTip(e))
-                + Invariant($"\n{plan?.Count(e) ?? 0}/{e.Count} in plan") + (canPick ? PickHint : ""),
-            n => clusters?.Cluster(n.Key) is { } figures ? ClusterToolTip(clusters, n, figures) : NodeToolTip(graph, n), canPick, ExtraToolTip, clusters);
-        EdgePanel = _panelEdge is var (from, to) && (graph.Edge(from, to) ?? clusters?.Edge(from, to)) is { } open
+            e => ((placeGraph?.Extra(e.From, e.To) ?? graph.Extra(e.From, e.To)) is { } extra ? ExtraToolTip(extra) + "\n" : "")
+                + (Bundle(e) ? BundleToolTip(e) : EdgeToolTip(e)) + Invariant($"\n{plan?.Count(e) ?? 0}/{e.Count} in plan") + (canPick ? PickHint : ""),
+            n => clusters?.Cluster(n.Key) is { } figures ? ClusterToolTip(clusters, n, figures)
+                : n.Kind == MapNodeKind.Place && placeGraph is not null ? PlaceToolTip(placeGraph, n, nodes.SurfaceOf[n.Key])
+                : NodeToolTip(graph, n, placeGraph is not null),
+            canPick, ExtraToolTip, clusters, placeGraph, nodes.Places);
+        EdgePanel = _panelEdge is var (from, to) && (placeGraph?.Edge(from, to) ?? graph.Edge(from, to) ?? clusters?.Edge(from, to)) is { } open
             ? new EdgePanelView(from, to, Invariant($"{open.From} → {open.To} · {plan?.Count(open) ?? 0}/{open.Count} in plan"),
                 [.. CustomPlan.Missions(open).Select(p => MissionRow(p, plan, context))])
             : null;
-        (FocusMissionsHeader, FocusMissions) = graph.Focus is { } focus
-            ? ($"Missions at {PlaceNames.Short(focus)}", [.. graph.Edges.Where(e => e.From == focus || e.To == focus).SelectMany(CustomPlan.Missions)
+        var focused = placeGraph is { Focus: not null } ? placeGraph : graph;
+        (FocusMissionsHeader, FocusMissions) = focused.Focus is { } start
+            ? ($"Missions at {PlaceNames.Short(start)}", [.. focused.Edges.Where(e => e.From == start || e.To == start).SelectMany(CustomPlan.Missions)
                 .DistinctBy(p => (p.Pickup, p.Dropoff, p.Template.Uuid)).Select(p => MissionRow(p, plan, null))])
             : ((string?)null, (IReadOnlyList<MissionRowView>)[]);
-        MapNote = graph.InsideOneNode switch
+        MapNote = (graph.InsideOneNode, placeGraph is not null) switch
         {
-            0 => null,
-            1 => "1 contract between places of one planet's surface is not drawn.",
-            var n => Invariant($"{n} contracts between places of one planet's surface are not drawn."),
+            (0, _) => null,
+            (1, false) => "1 contract between places of one planet's surface is not drawn.",
+            (var n, false) => Invariant($"{n} contracts between places of one planet's surface are not drawn."),
+
+            // K21b (P8): the place level draws them.
+            (1, true) => "1 contract between places of one planet's surface: zoom into the surface to see it.",
+            (var n, true) => Invariant($"{n} contracts between places of one planet's surface: zoom into the surface to see them."),
         };
         (CustomRows, CustomSummary) = _customResult is { } result && context is not null ? Custom(result, context.Ship) : ([], null);
         OnPropertyChanged(nameof(HasCustom));
@@ -1393,8 +1416,9 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
         return tip.ToString();
     }
 
-    // "Everus Harbor · 12 out · 9 in · Σ out 1,234,500 aUEC", the places of a surface, and what a click does.
-    private static string NodeToolTip(RouteMap graph, MapNode node)
+    // "Everus Harbor · 12 out · 9 in · Σ out 1,234,500 aUEC", the places of a surface, and what a click does; a surface with
+    // a place level zooms into its places (K21b, P5).
+    private static string NodeToolTip(RouteMap graph, MapNode node, bool places)
     {
         var figures = graph.Figures(node.Key);
         var reward = figures.OutReward is { } sum ? Invariant($" · Σ out {sum:N0} aUEC") : "";
@@ -1402,9 +1426,22 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
         if (node.Kind == MapNodeKind.Surface)
         {
             tip.Append(Invariant($"\nsurface and moons: {string.Join(", ", node.Places)}"));
+            if (places)
+            {
+                return tip.Append("\nclick: zoom into its places").ToString();
+            }
         }
 
         tip.Append(graph.Focus == node.Key ? "\nclick: show every contract again" : "\nclick: only what leaves here and comes back");
         return tip.ToString();
+    }
+
+    // K21b (P7): "Ludlow · Hurston (surface) · 3 out · 2 in · Σ out … aUEC", a place and the surface it lies on.
+    private static string PlaceToolTip(RouteMap places, MapNode place, string surface)
+    {
+        var figures = places.Figures(place.Key);
+        var reward = figures.OutReward is { } sum ? Invariant($" · Σ out {sum:N0} aUEC") : "";
+        var click = places.Focus == place.Key ? "click: show every contract again" : "click: only what leaves here and comes back";
+        return Invariant($"{place.Label} · {surface} · {figures.Out} out · {figures.In} in{reward}\n{click}");
     }
 }

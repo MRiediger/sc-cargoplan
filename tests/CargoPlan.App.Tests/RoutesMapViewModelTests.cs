@@ -34,6 +34,9 @@ public sealed class RoutesMapViewModelTests
         P(ArcL1, "Manmade_VisibleOnInteraction", 17.4, -6.7, "Stanton"),
     ]);
 
+    // K21b: Hurston's surface with an outpost beside Lorville (1,000 km from the planet).
+    private static readonly Positions Surfaces = new([.. Places.All, P("Ludlow", "Outpost", 12.8501, 0.0007)]);
+
     private static int _uuid;
 
     [Fact]
@@ -299,6 +302,40 @@ public sealed class RoutesMapViewModelTests
     }
 
     [Fact]
+    public void Under_all_areas_an_outpost_edge_opens_its_missions_and_plus_takes_a_planetary_template_into_the_plan()
+    {
+        // K21b (D139, P7): the place level's edge, its panel and [+] as any edge's; the plan starts at the outpost (K21a P9).
+        var model = AllAreas(Map([T([Everus], [L1]), T(["Lorville"], ["Ludlow"], reward: 45_000, type: HaulMissionType.Planetary)], Surfaces));
+        model.ShowShip(HullB);
+        var edge = model.Map!.PlaceGraph!.Edge("Lorville", "Ludlow")!;
+
+        model.OpenEdgeCommand.Execute(edge);
+
+        model.EdgePanel!.Header.Should().Be("Lorville → Ludlow · 0/1 in plan");
+        model.EdgePanel.Rows.Should().ContainSingle().Which.Should().BeEquivalentTo(new { State = " · fits", CanAdd = true });
+        model.AddMissionCommand.Execute(model.EdgePanel.Rows[0]);
+        model.EdgePanel!.Header.Should().EndWith("1/1 in plan");
+        model.CustomSummary.Should().StartWith("Own plan from Lorville: Lorville → Ludlow");
+        model.Map!.PlaceGraph!.Draft.Legs.Should().Contain(("Lorville", "Ludlow"), "the draft on the place level");
+    }
+
+    [Fact]
+    public void The_note_says_how_to_see_the_contracts_inside_a_surface_and_the_tool_tips_name_the_places()
+    {
+        var templates = new[] { T(["Lorville"], ["Ludlow"], type: HaulMissionType.Planetary), T(["Lorville"], ["Ita"], type: HaulMissionType.Planetary), T([Everus], ["Lorville"]) };
+        var model = Map(templates, Surfaces);
+        model.MapNote.Should().BeNull("under Stellar no contract lies inside a surface here");
+
+        AllAreas(model);
+
+        model.MapNote.Should().Be("2 contracts between places of one planet's surface: zoom into the surface to see them.");
+        var surface = model.Map!.Graph.Nodes.Single(n => n.Key == "Hurston (surface)");
+        model.Map.NodeToolTip(surface).Should().Be("Hurston (surface) · 0 out · 1 in\nsurface and moons: Ita, Lorville, Ludlow\nclick: zoom into its places");
+        var ludlow = model.Map.PlaceGraph!.Nodes.Single(n => n.Key == "Ludlow");
+        model.Map.NodeToolTip(ludlow).Should().Be("Ludlow · Hurston (surface) · 0 out · 1 in\nclick: only what leaves here and comes back");
+    }
+
+    [Fact]
     public void A_clusters_tool_tip_names_its_stations_its_contracts_and_those_inside_and_a_bundles_its_pairs()
     {
         var model = Map([T([Everus], [Baijini], reward: 100_000), T([L1], [ArcL1], reward: 60_000), T([Everus], [L1], reward: 30_000), T([L1], [Everus], reward: null)], Boards);
@@ -340,9 +377,21 @@ public sealed class RoutesMapViewModelTests
         HaulContractor contractor = HaulContractor.Covalex,
         HaulFaction? faction = null,
         string areaKey = "Stanton1",
-        string title = "Senior Rank - Medium Cargo Haul") => new(
+        string title = "Senior Rank - Medium Cargo Haul",
+        HaulMissionType type = HaulMissionType.Stellar) => new(
         $"m{Interlocked.Increment(ref _uuid):D4}", "d", contractor, title, rank, HaulSize.Medium, false, HaulShape.AToB, 1, StarSystem.Stanton, areaKey,
-        HaulMissionType.Stellar, faction, reward, [new HaulLeg("Gold", 10, 64, CrateSize.Sixteen)], pickups, dropoffs);
+        type, faction, reward, [new HaulLeg("Gold", 10, 64, CrateSize.Sixteen)], pickups, dropoffs);
+
+    // The area filter on "All areas" (K21b).
+    private static RoutesViewModel AllAreas(RoutesViewModel model)
+    {
+        while (model.AreaLabel != "All areas")
+        {
+            model.NextCommand.Execute("area");
+        }
+
+        return model;
+    }
 
     private static StarPosition P(string name, string type, double xGm, double yGm, string? parent = null) =>
         new(name, name, StarSystem.Stanton, type, parent, xGm * 1e9, yGm * 1e9, 0, []);

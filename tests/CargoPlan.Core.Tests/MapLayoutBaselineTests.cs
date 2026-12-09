@@ -84,6 +84,58 @@ public class MapLayoutBaselineTests(ITestOutputHelper output)
         Math.Sqrt(Math.Pow(ruin.X - terminus.X, 2) + Math.Pow(ruin.Y - terminus.Y, 2)).Should().BeApproximately(MapLayout.SpreadPx, 1e-6);
     }
 
+    [Theory]
+    [InlineData(StarSystem.Stanton)]
+    [InlineData(StarSystem.Pyro)]
+    public void At_PlaceZoom_every_surfaces_places_lie_PlaceGap_apart_and_clear_of_every_station_and_its_label(StarSystem system)
+    {
+        // K21b (D139, P2, P3, K1): the pin's rings at 1100 × 700; Hurston (25 places) and microTech (16) are the case.
+        var nodes = Universe(system);
+        var places = MapNodes.Places(NodeOf(system), Data.Value.Positions, system);
+        var layout = MapLayout.For(nodes, Wide, TestLabels.Size).WithPlaces(nodes, places, TestLabels.Size);
+        MapNode[] stations = [.. nodes.Where(n => n.Kind is MapNodeKind.Hub or MapNodeKind.Station)];
+        MapPoint At(string key) => layout.Project(layout.Points[key], MapLayout.PlaceZoom, default);
+
+        output.WriteLine("| Surface | places | ring px at 1× | least apart px | least to a station px | least to a station's label px |");
+        output.WriteLine("|---|---|---|---|---|---|");
+        foreach (var (surface, ring) in places.BySurface.OrderBy(s => s.Key, PlaceNames.Order))
+        {
+            var points = ring.Select(p => At(p.Key)).ToList();
+            var apart = points.SelectMany((a, i) => points.Skip(i + 1).Select(b => Distance(a, b))).DefaultIfEmpty(double.PositiveInfinity).Min();
+            var toStation = points.SelectMany(p => stations.Select(s => Distance(p, At(s.Key)))).Min();
+            var toLabel = points.SelectMany(p => stations.Select(s => ToBox(p, layout.Labels[s.Key].Box(At(s.Key))))).Min();
+            var radius = Distance(layout.Points[ring[0].Key], layout.Points[surface]);
+            output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"| {surface} | {ring.Count} | {radius:0.00} | {apart:0.0} | {toStation:0.0} | {toLabel:0.0} |"));
+            apart.Should().BeGreaterThanOrEqualTo(MapLayout.PlaceGapPx - 1e-6, surface);
+            toStation.Should().BeGreaterThanOrEqualTo(MapLayout.PlaceGapPx - 1e-6, surface);
+            toLabel.Should().BeGreaterThanOrEqualTo(MapLayout.PlaceGapPx - 1e-6, surface);
+        }
+
+        places.BySurface.Keys.Should().Contain(system == StarSystem.Stanton ? ["Hurston (surface)", "microTech (surface)"] : ["Bloom (surface)"]);
+        layout.Crowded.Should().BeEmpty();
+
+        // The labels shown at PlaceZoom: the stations' and the free places', none on another (the surfaces are not drawn there).
+        MapRect[] boxes = [.. layout.ShownLabels(MapLayout.PlaceZoom).Where(k => !k.EndsWith(" (surface)", StringComparison.Ordinal)).Select(k => layout.Labels[k].Box(At(k)))];
+        var placeKeys = places.BySurface.Values.SelectMany(r => r).Select(p => p.Key).ToHashSet();
+        output.WriteLine($"{system}: {placeKeys.Count(layout.ShownLabels(MapLayout.PlaceZoom).Contains)} of {placeKeys.Count} place labels shown at {MapLayout.PlaceZoom}×, all from {MapLayout.PlaceLabelsZoom}×");
+        boxes.SelectMany((a, i) => boxes.Skip(i + 1).Where(a.Intersects)).Should().BeEmpty();
+    }
+
+    private static IReadOnlyDictionary<string, MapNode> NodeOf(StarSystem system)
+    {
+        var matrix = PortMatrix.Build(Data.Value.Templates, RouteFilter.Everything(system));
+        return MapNodes.For(matrix.Pickups.Concat(matrix.Dropoffs), Data.Value.Positions, system);
+    }
+
+    private static double Distance(MapPoint a, MapPoint b) => Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2));
+
+    private static double ToBox(MapPoint p, MapRect box)
+    {
+        var dx = Math.Max(Math.Max(box.X - p.X, 0), p.X - box.Right);
+        var dy = Math.Max(Math.Max(box.Y - p.Y, 0), p.Y - box.Bottom);
+        return Math.Sqrt((dx * dx) + (dy * dy));
+    }
+
     internal static IReadOnlyList<MapNode> Universe(StarSystem system)
     {
         var matrix = PortMatrix.Build(Data.Value.Templates, RouteFilter.Everything(system));

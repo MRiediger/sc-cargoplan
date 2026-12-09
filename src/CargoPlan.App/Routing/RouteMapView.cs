@@ -7,6 +7,7 @@ using System.Windows.Threading;
 using CargoPlan.App.Settings;
 using CargoPlan.App.ShipView;
 using CargoPlan.Core.Routing;
+using static System.FormattableString;
 
 namespace CargoPlan.App.Routing;
 
@@ -52,6 +53,15 @@ public sealed class RouteMapView : Canvas
     /// </summary>
     public static readonly double CollapseZoom = ExpandZoom / (ZoomStep * ZoomStep);
 
+    /// <summary>
+    /// A surface's places are drawn from this zoom on, where the scene has a place level (K21b, D139, P3): two of a ring
+    /// lie <see cref="MapLayout.PlaceGapPx"/> apart here.
+    /// </summary>
+    public const double PlaceZoom = MapLayout.PlaceZoom;
+
+    /// <summary>The place level closes below this zoom only, two notches below <see cref="PlaceZoom"/> (≈ 5.6×), as the clusters do.</summary>
+    public static readonly double PlaceCloseZoom = PlaceZoom / (ZoomStep * ZoomStep);
+
     /// <summary>A press that moves less than this is a click, more is a pan.</summary>
     private const double DragPx = 4;
 
@@ -85,6 +95,9 @@ public sealed class RouteMapView : Canvas
     private const double ObservedMarkRadius = 2.5;
 
     private const double RingGap = 4;
+
+    // An arc this far outside the view is not drawn: more than half an arrow head and the thickest line (K21b).
+    private const double CullPx = 2 * ArrowLength;
 
     private const string LabelStyleKey = "LegendTextStyle";
 
@@ -151,6 +164,15 @@ public sealed class RouteMapView : Canvas
 
     // The hysteresis's side (K19c.2): opened at ExpandZoom, closed below CollapseZoom; fit closes it.
     private bool _open;
+
+    // The place level's side (K21b): opened at PlaceZoom, closed below PlaceCloseZoom.
+    private bool _places;
+
+    // The graph the pills were made for: they follow the graph drawn (K21b, the place level numbers its places).
+    private RouteMap? _badgesOf;
+
+    // The layout has the surfaces' rings (K21b): made with the first scene that has a place level.
+    private bool _ringsLaidOut;
 
     // Every node's place at zoom 1 and its label, the layout's and the clusters' (K19c.2), by key; made with the scene.
     private Dictionary<string, MapPoint> _points = new(StringComparer.Ordinal);
@@ -267,8 +289,8 @@ public sealed class RouteMapView : Canvas
     /// <summary>Where the node <paramref name="key"/> is drawn, a cluster's too.</summary>
     internal Point ScreenOf(string key) => P(At(key));
 
-    // The graph drawn: its cluster level at rest below the zoom (K19c.2), else the scene's.
-    private RouteMap? Shown => Scene is { } scene ? (Clustered ? scene.Clusters : scene.Graph) : null;
+    // The graph drawn: its cluster level at rest below the zoom (K19c.2), its place level from PlaceZoom (K21b), else the scene's.
+    private RouteMap? Shown => Scene is { } scene ? (Clustered ? scene.Clusters : _places && scene.PlaceGraph is { } places ? places : scene.Graph) : null;
 
     /// <summary>The tool tip's text for what lies under <paramref name="point"/>: a node first, else the nearest edge; null for free room.</summary>
     internal string? ToolTipAt(Point point) => Hit(point) switch
@@ -289,19 +311,18 @@ public sealed class RouteMapView : Canvas
 
     /// <summary>
     /// A click at <paramref name="at"/>, no drag: a cluster zooms to <see cref="ExpandZoom"/> with its place under the
-    /// pointer (K19c.2, P4); a node = <see cref="FocusCommand"/>; an edge = <see cref="EdgeCommand"/>; free room =
-    /// <see cref="FreeCommand"/>.
+    /// pointer (K19c.2, P4), a surface with a place level to <see cref="PlaceZoom"/> (K21b, P5); a node =
+    /// <see cref="FocusCommand"/>; an edge = <see cref="EdgeCommand"/>; free room = <see cref="FreeCommand"/>.
     /// </summary>
     internal void ClickAt(Point at)
     {
         switch (Hit(at))
         {
-            case MapNode { Kind: MapNodeKind.Cluster } cluster when _layout is { } layout:
-                // at = c + zoom (p − c) + pan, for the cluster's p at the new zoom.
-                var (c, p) = (layout.Centre, _points[cluster.Key]);
-                _pan = new MapPoint(at.X - c.X - (ExpandZoom * (p.X - c.X)), at.Y - c.Y - (ExpandZoom * (p.Y - c.Y)));
-                SetZoom(ExpandZoom);
-                Redraw();
+            case MapNode { Kind: MapNodeKind.Cluster } cluster:
+                ZoomInto(cluster.Key, ExpandZoom, at);
+                break;
+            case MapNode { Kind: MapNodeKind.Surface } surface when Scene is { PlaceGraph: not null }:
+                ZoomInto(surface.Key, PlaceZoom, at);
                 break;
             case MapNode node when FocusCommand is { } focus && focus.CanExecute(node.Key):
                 focus.Execute(node.Key);
@@ -328,11 +349,26 @@ public sealed class RouteMapView : Canvas
         return true;
     }
 
-    // Every change of the zoom passes here: the hysteresis's side follows it (K19c.2).
+    // A node's place under the pointer at the new zoom: at = c + zoom (p − c) + pan, for the node's p.
+    private void ZoomInto(string key, double zoom, Point at)
+    {
+        if (_layout is not { } layout)
+        {
+            return;
+        }
+
+        var (c, p) = (layout.Centre, _points[key]);
+        _pan = new MapPoint(at.X - c.X - (zoom * (p.X - c.X)), at.Y - c.Y - (zoom * (p.Y - c.Y)));
+        SetZoom(zoom);
+        Redraw();
+    }
+
+    // Every change of the zoom passes here: the hysteresis's sides follow it (K19c.2, K21b).
     private void SetZoom(double zoom)
     {
         Zoom = zoom;
         _open = _open ? Zoom >= CollapseZoom : Zoom >= ExpandZoom;
+        _places = _places ? Zoom >= PlaceCloseZoom : Zoom >= PlaceZoom;
     }
 
     /// <summary>One wheel's worth of zoom about <paramref name="at"/>: what lies under the pointer stays there.</summary>
@@ -470,17 +506,46 @@ public sealed class RouteMapView : Canvas
             var style = TryFindResource(LabelStyleKey) as Style;
             var before = _layout;
             _layout = MapLayout.For(scene.Universe, new MapSize(size.Width, size.Height), text => Measure(text, style));
-            (_laidOut, _laidOutFor) = (scene.Universe, size);
+            (_laidOut, _laidOutFor, _ringsLaidOut) = (scene.Universe, size, false);
             var ratio = before is { PixelsPerGm: > 0 } old ? _layout.PixelsPerGm / old.PixelsPerGm : 0;
             _pan = new MapPoint(_pan.X * ratio, _pan.Y * ratio);
+        }
+
+        // K21b (D139): the surfaces' places on their rings once a scene has a place level (not under Stellar, whose layout
+        // and its time stay as they were); the points and labels laid out before stay.
+        if (!_ringsLaidOut && scene is { PlaceGraph: not null, Places: { } places })
+        {
+            var style = TryFindResource(LabelStyleKey) as Style;
+            _layout = _layout!.WithPlaces(scene.Universe, places, text => Measure(text, style));
+            _ringsLaidOut = true;
+            if (_layout.Crowded.Count > 0)
+            {
+                AppLog.Write("Routes", $"map {scene.System}: no ring clear of the stations for {string.Join(", ", _layout.Crowded)}");
+            }
         }
 
         ClearLabels();
         _points = new Dictionary<string, MapPoint>(_layout!.Points, StringComparer.Ordinal);
         _labelOf = new Dictionary<string, MapLabel>(_layout.Labels, StringComparer.Ordinal);
-        foreach (var node in scene.Graph.Nodes.Where(n => _points.ContainsKey(n.Key)))
+        foreach (var node in scene.Graph.Nodes.Concat(scene.PlaceGraph?.Nodes ?? []).Where(n => _points.ContainsKey(n.Key)).DistinctBy(n => n.Key))
         {
             _labels[node.Key] = Label(node.Label, LabelStyleKey);
+        }
+
+        // K21b (P5): with a place level a surface names how many of its places it draws there, "Hurston (surface) · 25";
+        // the wider label keeps its side towards the node.
+        if (scene.PlaceGraph is { } placeGraph)
+        {
+            foreach (var surface in scene.Graph.Nodes.Where(n => n.Kind == MapNodeKind.Surface && _labels.ContainsKey(n.Key)))
+            {
+                var count = placeGraph.Nodes.Count(n => n.Kind == MapNodeKind.Place && surface.Places.Contains(n.Places[0]));
+                if (count > 0)
+                {
+                    var text = Invariant($"{surface.Label} · {count}");
+                    _labels[surface.Key].Text = text;
+                    _labelOf[surface.Key] = _labelOf[surface.Key].Widened(Measure(text, TryFindResource(LabelStyleKey) as Style).Width);
+                }
+            }
         }
 
         // K19c.2: a cluster lies at its planet, its label ("Hurston · 6 · 23 inside") placed for its text, per scene.
@@ -492,17 +557,30 @@ public sealed class RouteMapView : Canvas
             _labels[cluster.Key] = Label(cluster.Label, LabelStyleKey);
         }
 
-        foreach (var (key, number) in scene.Graph.Active.Numbers)
+        Redraw();
+    }
+
+    // The plans' pills of the graph drawn, made anew when it changes (K21b: the place level numbers its places).
+    private void MakeBadges(RouteMap graph)
+    {
+        foreach (var badge in _badges.Values.Concat(_draftBadges.Values))
+        {
+            Children.Remove(badge);
+        }
+
+        _badges.Clear();
+        _draftBadges.Clear();
+        foreach (var (key, number) in graph.Active.Numbers)
         {
             _badges[key] = Badge(number, RouteBrushKey);
         }
 
-        foreach (var (key, number) in scene.Graph.Draft.Numbers)
+        foreach (var (key, number) in graph.Draft.Numbers)
         {
             _draftBadges[key] = Badge(number, LineBrushKey);
         }
 
-        Redraw();
+        _badgesOf = graph;
     }
 
     // A station's number in a pill of the plan's colour, the number dark in it (gate finding 7a/7b).
@@ -535,6 +613,7 @@ public sealed class RouteMapView : Canvas
         _labels.Clear();
         _badges.Clear();
         _draftBadges.Clear();
+        _badgesOf = null;
     }
 
     private static MapSize Measure(string text, Style? style)
@@ -567,6 +646,11 @@ public sealed class RouteMapView : Canvas
         }
 
         Redraws++;
+        if (!ReferenceEquals(_badgesOf, graph))
+        {
+            MakeBadges(graph);
+        }
+
         var line = TryFindResource(LineBrushKey) as Brush ?? Brushes.White;
         var route = TryFindResource(RouteBrushKey) as Brush ?? Brushes.Magenta;
         var halo = TryFindResource(HaloBrushKey) as Brush ?? Brushes.Black;
@@ -579,6 +663,10 @@ public sealed class RouteMapView : Canvas
             bool Lifted(MapEdge e) => _lift.Node is { } node ? e.From == node || e.To == node : e.From == _lift.From && e.To == _lift.To;
             int Rank(MapEdge e) => Lifted(e) ? 2 : graph.Dims && graph.IsLit(e) ? 1 : 0;
             var faint = graph.Dims || _lift != default ? DimOpacity : RestOpacity;
+            // K21b: the place level draws ten times the edges (Stanton all areas 1,368); one brush and pen per look, not per
+            // edge, and no arc wholly outside the view (its pixels are clipped anyway).
+            Dictionary<HaulRank, Brush> brushes = [];
+            Dictionary<(HaulRank, double, bool), Pen> pens = [];
             foreach (var edge in graph.Edges.OrderBy(Rank))
             {
                 if (!_points.ContainsKey(edge.From) || !_points.ContainsKey(edge.To))
@@ -587,10 +675,23 @@ public sealed class RouteMapView : Canvas
                 }
 
                 var arc = MapGeometry.Arc(At(edge.From), At(edge.To), MapLayout.Radius(kinds[edge.From]), MapLayout.Radius(kinds[edge.To]), edge.TwoWay, Star);
+                if (Outside(arc))
+                {
+                    continue;
+                }
+
                 _lines.Add((edge, arc));
                 var lit = Rank(edge) > 0;
-                var brush = Frozen(new SolidColorBrush(Palette.ColorOf((int)edge.TopRank)));
-                var pen = Frozen(new Pen(brush, lit ? Thickness[edge.Strength - 1] : RestThickness) { DashStyle = edge.Observed ? DashStyles.Solid : Dashed });
+                if (!brushes.TryGetValue(edge.TopRank, out var brush))
+                {
+                    brushes[edge.TopRank] = brush = Frozen(new SolidColorBrush(Palette.ColorOf((int)edge.TopRank)));
+                }
+
+                var look = (edge.TopRank, lit ? Thickness[edge.Strength - 1] : RestThickness, edge.Observed);
+                if (!pens.TryGetValue(look, out var pen))
+                {
+                    pens[look] = pen = Frozen(new Pen(brush, look.Item2) { DashStyle = edge.Observed ? DashStyles.Solid : Dashed });
+                }
                 if (!lit)
                 {
                     dc.PushOpacity(faint);
@@ -836,6 +937,20 @@ public sealed class RouteMapView : Canvas
     }
 
     private static Point P(MapPoint p) => new(p.X, p.Y);
+
+    // An arc whose hull (its ends and control point hold it) lies wholly outside the view and its margin: a line's
+    // thickness, an arrow head and the observed mark reach no pixel inside (K21b).
+    private bool Outside(MapArc arc)
+    {
+        if (ActualWidth <= 0 || ActualHeight <= 0)
+        {
+            return false;
+        }
+
+        var (left, right) = (Math.Min(arc.A.X, Math.Min(arc.Control.X, arc.B.X)), Math.Max(arc.A.X, Math.Max(arc.Control.X, arc.B.X)));
+        var (top, bottom) = (Math.Min(arc.A.Y, Math.Min(arc.Control.Y, arc.B.Y)), Math.Max(arc.A.Y, Math.Max(arc.Control.Y, arc.B.Y)));
+        return right < -CullPx || bottom < -CullPx || left > ActualWidth + CullPx || top > ActualHeight + CullPx;
+    }
 
     private static T Frozen<T>(T freezable)
         where T : Freezable

@@ -64,6 +64,19 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
     private static readonly HaulTemplate[] BoardTemplates =
         [T([Everus], [Baijini]), T([L1], [ArcL1]), T([Everus], [L1]), T([Baijini], [Everus]), T([L5], [Everus])];
 
+    private const string Surface = "Hurston (surface)";
+
+    // K21b: the boards with places on Hurston's surface (1,000 km from it) and its moon Ita.
+    private static readonly Positions Surfaces = new(
+    [
+        .. Boards.All, P("Lorville", "LandingZone", 12.8497, -0.0007, "Hurston"), P("Ludlow", "Outpost", 12.8501, 0.0007, "Hurston"),
+        P("Ita", "Moon", 12.83, 0.11, "Hurston"),
+    ]);
+
+    // Everus → Lorville stellar; Lorville → Ludlow and Lorville → Ita planetary (Hurston's area).
+    private static readonly HaulTemplate[] SurfaceTemplates =
+        [T([Everus], ["Lorville"]), T(["Lorville"], ["Ludlow"], type: HaulMissionType.Planetary), T(["Lorville"], ["Ita"], type: HaulMissionType.Planetary)];
+
     [Theory]
     [InlineData(StarSystem.Stanton)]
     [InlineData(StarSystem.Pyro)]
@@ -149,6 +162,80 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
         view.Labels[Everus].Visibility.Should().Be(Visibility.Collapsed, "a member's label waits for the open map");
         Lines(view).Select(l => (l.From, l.To, l.Opacity, l.Thickness)).Should().BeEquivalentTo(
             [("Hurston", "ArcCorp", Rest, 1.0), ("ArcCorp", "Hurston", Rest, 1.0)]);
+    });
+
+    [Fact]
+    public void Under_Stellar_there_is_no_place_level_and_a_click_on_the_surface_focuses_it() => Sta.Run(() =>
+    {
+        // K21b (D139): the Stellar map as before, at every zoom.
+        var model = Model(SurfaceTemplates, places: Surfaces);
+        var view = Shown(model.Map!);
+        view.FocusCommand = model.FocusCommand;
+
+        model.Map!.PlaceGraph.Should().BeNull();
+        CentreOn(view, Surface, MapLayout.PlaceZoom);
+        view.ShownNodes.Select(n => n.Key).Should().Contain(Surface).And.NotContain("Lorville");
+        view.Labels[Surface].Text.Should().Be(Surface);
+
+        view.ClickAt(view.ScreenOf(Surface));
+        model.Map!.Graph.Focus.Should().Be(Surface);
+    });
+
+    [Fact]
+    public void Under_all_areas_the_surface_counts_its_places_and_a_click_zooms_in_where_they_and_their_edges_are_drawn() => Sta.Run(() =>
+    {
+        // K21b (D139, P5): open map → "Hurston (surface) · 3"; its click → the places at PlaceZoom, outpost → outpost an edge.
+        var model = AllAreas(Model(SurfaceTemplates, places: Surfaces));
+        var view = Shown(model.Map!);
+        view.FocusCommand = model.FocusCommand;
+        MapEdge? opened = null;
+        view.EdgeCommand = new RelayCommand<MapEdge>(e => opened = e);
+        CentreOn(view, Surface, RouteMapView.ExpandZoom);
+        view.ShownNodes.Select(n => n.Key).Should().Contain(Surface);
+        view.Labels[Surface].Text.Should().Be($"{Surface} · 3");
+        Box(view.Labels[Surface]).Contains(view.ScreenOf(Surface)).Should().BeFalse("the wider label keeps clear of its disc");
+
+        var pointer = view.ScreenOf(Surface);
+        view.ClickAt(pointer);
+
+        view.Zoom.Should().Be(MapLayout.PlaceZoom);
+        (view.ScreenOf(Surface) - pointer).Length.Should().BeLessThan(1e-9, "the surface's place under the pointer");
+        model.Map!.Graph.Focus.Should().BeNull("a click on a surface with places zooms, it focuses nothing");
+        view.ShownNodes.Select(n => n.Key).Should().Contain(["Lorville", "Ludlow", "Ita", Everus]).And.NotContain(Surface);
+        view.Labels["Ludlow"].Visibility.Should().Be(Visibility.Visible);
+        var line = Lines(view).Single(l => l.From == "Lorville" && l.To == "Ludlow");
+        view.ClickAt(line.Mid);
+        opened!.Parts.Select(p => (p.Pickup, p.Dropoff)).Should().Equal(("Lorville", "Ludlow"));
+        view.ToolTipAt(view.ScreenOf("Ludlow")).Should().StartWith("Ludlow · Hurston (surface) · 0 out · 1 in");
+    });
+
+    [Fact]
+    public void The_places_open_from_PlaceZoom_and_close_only_two_notches_below() => Sta.Run(() =>
+    {
+        var view = Shown(AllAreas(Model(SurfaceTemplates, places: Surfaces)).Map!);
+        var at = view.ScreenOf(Surface);
+
+        // From fit: 1.2^12 = 8.9 opens, 7.4 and 6.2 stay (≥ 8 / 1.44), 5.2 closes, 6.2 and 7.4 stay closed, 8.9 opens.
+        view.ZoomAt(at, 11 * Mouse.MouseWheelDeltaForOneLine);
+        bool[] places = [.. new[] { 1, -1, -1, -1, 1, 1, 1 }.Select(notch =>
+        {
+            view.ZoomAt(at, notch * Mouse.MouseWheelDeltaForOneLine);
+            return view.ShownNodes.Any(n => n.Kind == MapNodeKind.Place);
+        })];
+
+        places.Should().Equal(true, true, true, false, false, false, true);
+        view.Fit();
+        view.ShownNodes.Should().NotContain(n => n.Kind == MapNodeKind.Place);
+    });
+
+    [Fact]
+    public void At_fit_a_clusters_inside_counts_its_surfaces_contracts_under_all_areas() => Sta.Run(() =>
+    {
+        // K21b (P6): Everus → L1, L5 → Everus, Everus → Lorville inside under Stellar; Lorville → Ludlow and → Ita too under all areas.
+        var model = Model([.. BoardTemplates, .. SurfaceTemplates], places: Surfaces);
+        Shown(model.Map!).Labels["Hurston"].Text.Should().Be("Hurston · 3 · 3 inside");
+
+        Shown(AllAreas(model).Map!).Labels["Hurston"].Text.Should().Be("Hurston · 3 · 5 inside");
     });
 
     [Fact]
@@ -590,10 +677,10 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
                 var drawn = Lines(view).Where(l => !l.Route && !l.Halo).ToList();
                 foreach (var edge in edges)
                 {
-                    var arc = drawn.Single(l => l.From == edge.From && l.To == edge.To).Arc;
-                    if (table || own[edge][z] == 0)
+                    // K21b: an arc wholly outside the view is not drawn; it has no pixel in the view (OneByOne) either way.
+                    if (drawn.SingleOrDefault(l => l.From == edge.From && l.To == edge.To) is { } line && (table || own[edge][z] == 0))
                     {
-                        own[edge][z] = Math.Max(own[edge][z], OwnPx(view, arc, scene.EdgeToolTip(edge), firstOnly: !table));
+                        own[edge][z] = Math.Max(own[edge][z], OwnPx(view, line.Arc, scene.EdgeToolTip(edge), firstOnly: !table));
                     }
                 }
             }
@@ -617,7 +704,11 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
     {
         // Gate finding 7b (Martin): a little larger, in the middle of the line, not at its end.
         var view = Shown(Model([T([Everus], [Baijini])]).Map!);
-        view.Project(RouteMapView.MaxZoom, default);
+
+        // The edge's middle in the middle of the view at 24x (K21b: an arc wholly outside the view is not drawn).
+        var (c, e, b) = (view.Layout!.Centre, view.Layout.Points[Everus], view.Layout.Points[Baijini]);
+        var (mx, my) = ((e.X + b.X) / 2, (e.Y + b.Y) / 2);
+        view.Project(RouteMapView.MaxZoom, new MapPoint(-RouteMapView.MaxZoom * (mx - c.X), -RouteMapView.MaxZoom * (my - c.Y)));
 
         // K19b: the middle of the arc, its vertex; the head points along the chord (the tangent there).
         var line = Lines(view).Single();
@@ -944,6 +1035,107 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
         return model;
     }
 
+    // By hand (K21b, Commit 0): the pin's map per scene against a golden folder made on the code before; "Stellar" must stay
+    // bit for bit (D139). Env CARGOPLAN_MAP_GOLDEN = a folder outside the repo (CIG names in the pictures): a missing
+    // <name>.sha256 is written with its PNG, a present one compared; a mismatch leaves <name>.actual.png beside it. The
+    // "all areas" scenes are written each run, not compared: their cluster labels count the surfaces' contracts (P6).
+    [Fact]
+    public void The_pins_map_under_Stellar_matches_its_golden_pictures() => Sta.Run(() =>
+    {
+        if (Environment.GetEnvironmentVariable("CARGOPLAN_MAP_GOLDEN") is not { Length: > 0 } folder)
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(folder);
+        List<string> written = [];
+        List<string> differ = [];
+        var compared = 0;
+        void Golden(RouteMapView view, string name, bool compare = true)
+        {
+            view.UpdateLayout();
+            var bitmap = Render(view);
+            var pixels = new byte[(int)Wide.Width * (int)Wide.Height * 4];
+            bitmap.CopyPixels(pixels, (int)Wide.Width * 4, 0);
+            var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(pixels));
+            var sha = Path.Combine(folder, name + ".sha256");
+            if (!compare || !File.Exists(sha))
+            {
+                Save(bitmap, Path.Combine(folder, name + ".png"));
+                File.WriteAllText(sha, hash);
+                written.Add(name);
+                return;
+            }
+
+            compared++;
+            if (File.ReadAllText(sha).Trim() != hash)
+            {
+                Save(bitmap, Path.Combine(folder, name + ".actual.png"));
+                differ.Add(name);
+            }
+        }
+
+        foreach (var system in new[] { StarSystem.Stanton, StarSystem.Pyro })
+        {
+            var model = PinModel(system);
+            var view = Shown(model.Map!);
+            (view.RestOpacity, view.DimOpacity) = (MapAppearance.Default.RestOpacity, MapAppearance.Default.DimOpacity);
+            var surface = model.Map!.Universe.Where(n => n.Kind == MapNodeKind.Surface).MaxBy(n => n.Places.Count)!.Key;
+            var hub = system == StarSystem.Stanton ? Everus : "Ruin Station";
+            Golden(view, $"{system}-stellar-fit");
+            foreach (var zoom in new[] { 2, 3 })
+            {
+                view.Project(zoom, default);
+                Golden(view, $"{system}-stellar-{zoom}x");
+            }
+
+            foreach (var zoom in new[] { 8, 24 })
+            {
+                CentreOn(view, surface, zoom);
+                Golden(view, $"{system}-stellar-surface-{zoom}x");
+                CentreOn(view, hub, zoom);
+                Golden(view, $"{system}-stellar-hub-{zoom}x");
+            }
+
+            view.Fit();
+            model.FocusCommand.Execute(hub);
+            view.Scene = model.Map;
+            Golden(view, $"{system}-stellar-focus");
+            model.FocusCommand.Execute(hub);
+
+            if (system == StarSystem.Stanton)
+            {
+                var data = ((HaulingLoad.Loaded)HaulingFiles.Load(ActiveShipData.ReadBaseline(ActiveShipData.BaselineFolder))).Data;
+                var ring = Loops.For(data.Templates, data.Positions, ObservedEdges.Empty, CargoPlan.Core.Tests.FrozenShips.Load("hull_b"), HaulRank.Senior, null, Everus)
+                    .Single(c => c.Kind == LoopKind.LocalRing && c.Start == Everus);
+                model.ShowRoute(Route.From(ring, "Everus Harbor ring", ObservedEdges.Empty, Monday));
+                view.Scene = model.Map;
+                view.Fit();
+                Golden(view, "Stanton-stellar-everus-ring");
+                CentreOn(view, Everus, 8);
+                Golden(view, "Stanton-stellar-everus-ring-8x");
+                model.ShowRoute(null);
+            }
+
+            // All areas: written for the picture, not compared.
+            while (model.AreaLabel != "All areas")
+            {
+                model.NextCommand.Execute("area");
+            }
+
+            view.Scene = model.Map;
+            view.Fit();
+            Golden(view, $"{system}-all-fit", compare: false);
+            view.Project(2, default);
+            Golden(view, $"{system}-all-2x", compare: false);
+            CentreOn(view, surface, 8);
+            Golden(view, $"{system}-all-surface-8x", compare: false);
+        }
+
+        output.WriteLine($"{folder}: {compared} compared, {differ.Count} differ, {written.Count} written ({string.Join(", ", written)})");
+        differ.Should().BeEmpty("the map under Stellar stays bit for bit (D139)");
+    });
+
     // By hand: the view as a PNG into CARGOPLAN_MAP_PNG, on the overlay's dark background.
     private static void Picture(RouteMapView view, string name)
     {
@@ -952,6 +1144,13 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
             return;
         }
 
+        Directory.CreateDirectory(folder);
+        Save(Render(view), Path.Combine(folder, name));
+    }
+
+    // The view at the wide size on the overlay's dark background.
+    private static RenderTargetBitmap Render(RouteMapView view)
+    {
         var background = new DrawingVisual();
         using (var dc = background.RenderOpen())
         {
@@ -961,16 +1160,31 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
         var bitmap = new RenderTargetBitmap((int)Wide.Width, (int)Wide.Height, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(background);
         bitmap.Render(view);
+        return bitmap;
+    }
+
+    private static void Save(BitmapSource bitmap, string path)
+    {
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
-        Directory.CreateDirectory(folder);
-        using var file = File.Create(Path.Combine(folder, name));
+        using var file = File.Create(path);
         encoder.Save(file);
     }
 
-    private static HaulTemplate T(string[] pickups, string[] dropoffs, string? uuid = null) => new(
+    private static HaulTemplate T(string[] pickups, string[] dropoffs, string? uuid = null, HaulMissionType type = HaulMissionType.Stellar) => new(
         uuid ?? Guid.NewGuid().ToString("N"), "d", HaulContractor.Covalex, "Senior Rank - Medium Cargo Haul", HaulRank.Senior, HaulSize.Medium, false,
-        HaulShape.AToB, 1, StarSystem.Stanton, "Stanton1", HaulMissionType.Stellar, null, 100_000, [new HaulLeg("Gold", 10, 64, CrateSize.Sixteen)], pickups, dropoffs);
+        HaulShape.AToB, 1, StarSystem.Stanton, "Stanton1", type, null, 100_000, [new HaulLeg("Gold", 10, 64, CrateSize.Sixteen)], pickups, dropoffs);
+
+    // The area filter on "All areas" (K21b).
+    private static RoutesViewModel AllAreas(RoutesViewModel model)
+    {
+        while (model.AreaLabel != "All areas")
+        {
+            model.NextCommand.Execute("area");
+        }
+
+        return model;
+    }
 
     private static StarPosition P(string name, string type, double xGm, double yGm, string? parent = null) =>
         new(name, name, StarSystem.Stanton, type, parent, xGm * 1e9, yGm * 1e9, 0, []);

@@ -50,6 +50,29 @@ public class RouteMapBaselineTests(ITestOutputHelper output)
             $"{name}: {map.Nodes.Count} nodes, {map.Edges.Count} edges ({map.Edges.Count(e => e.Parts.Count > 1)} of several cells), {map.InsideOneNode} contracts inside one node"));
     }
 
+    [Theory]
+    [InlineData(StarSystem.Stanton)]
+    [InlineData(StarSystem.Pyro)]
+    public void At_the_place_level_under_all_areas_no_contract_is_lost_and_the_places_shown_are_those_with_a_cell(StarSystem system)
+    {
+        // K21b (D139, P4): outpost → outpost drawn, nothing left inside a node; a place without a cell is no node.
+        var matrix = PortMatrix.Build(Data.Value.Templates, RouteFilter.Everything(system));
+        var nodeOf = NodeOf(system);
+        var places = MapNodes.Places(nodeOf, Data.Value.Positions, system);
+
+        var map = RouteMap.Build(matrix, places.PlaceOf, system);
+
+        var all = matrix.Pickups.SelectMany(p => matrix.Dropoffs.Select(d => matrix.Cell(p, d))).OfType<PortCell>().Sum(c => c.Count);
+        map.Edges.Sum(e => e.Count).Should().Be(all, "no contract of the matrix is lost");
+        map.InsideOneNode.Should().Be(0);
+        var withCell = matrix.Pickups.SelectMany(p => matrix.Dropoffs.Where(d => matrix.Cell(p, d) is not null).SelectMany(d => new[] { p, d }))
+            .Where(p => nodeOf.TryGetValue(p, out var n) && n.Kind == MapNodeKind.Surface).Select(p => places.PlaceOf[p].Key).ToHashSet();
+        map.Nodes.Where(n => n.Kind == MapNodeKind.Place).Select(n => n.Key).Should().BeEquivalentTo(withCell);
+        var folded = RouteMap.Build(matrix, nodeOf, system);
+        output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"{system} all areas: {map.Nodes.Count} nodes ({withCell.Count} places), {map.Edges.Count} edges; folded {folded.Nodes.Count} nodes, {folded.Edges.Count} edges, {folded.InsideOneNode} inside"));
+    }
+
     [Fact]
     public void The_strengths_split_the_Stanton_stellar_edges_into_three()
     {
