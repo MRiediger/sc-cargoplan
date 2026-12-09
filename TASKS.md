@@ -215,6 +215,22 @@ Präzisierung in der Planphase, ratifiziert durch Freigabe):**
 - Wiki (Branch `v0.10.0`, lokal): `Plan-tab.md` Abschnitt „Planetary“, Zeitmodell in Loops; `Preferences.md` Slider.
 - Nächste freie D-Nummer: D138.
 
+**E3 (Gate-Befund Martin, 09.12.2026, vor dem Merge):** Loops hatte keinen Area-Schalter, Planetary-Zeilen wären nach
+Scans nicht ein-/ausblendbar. Der Area-Filter der Matrix gilt auch für Loops (ein Zustand für Matrix, Karte und Loops
+wie der System-Filter, U8; Default Stellar, T13.2), Button in der Loops-Filterzeile direkt vor „Stanton“ (eigener
+Button, nur in Loops sichtbar; Matrix und Karte behalten ihren rechts). Filter im ViewModel in `BuildLoops` wie Type
+(`InArea`, nicht in `Loops.Rank`): eine Zeile mit mindestens einem Planetary-Vertrag ist planetary, jede andere
+stellar, All areas zeigt beide; Local und Interstellar zeigen in Loops keine Zeile. „Start plan“ nimmt die oberste
+Zeile des Filters.
+- Tests zuerst rot (1), danach grün: App `RoutesViewModelTests` (+1: Stellar zeigt den Ring mit Oberflächenlandung,
+  nicht die Lorville-Zeile; Planetary nur die Lorville-Zeile, Start plan nimmt sie; All areas beide; kein Loops-Lauf
+  beim Wechsel), der K21a-Zeilentest schaltet auf Planetary, `OverlayRouteXamlTests` prüft den Loops-Button vor dem
+  System-Button. Golden unverändert (645 Zeilen, 0 Planetary).
+- Mutationen, je zurückgenommen: Area filtert Loops nicht → 1 rot; Oberflächenlandung zählt als Planetary → 2;
+  Area-Wechsel rechnet Loops neu → 1.
+- Release-Notes-Zeile dazu: *Loops: the Area button (Stellar, Planetary, All areas) now filters the loops too.*
+- Gate-Punkt: Area auf Planetary → nach einem Lorville-Scan erscheinen die Zeilen, auf Stellar verschwinden sie wieder.
+
 ### [x] K20 Pendel-Loops (F20, D135) (09.12.2026)
 
 **Warum:** Martin will die besten Pendelrouten zwischen zwei Orten sehen, hin **und** zurück mit den Verträgen, die ins

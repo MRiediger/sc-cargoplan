@@ -473,10 +473,39 @@ public sealed class RoutesViewModelTests
         var everus = model.LoopRows.Single(r => r.Title == "Everus Harbor ring");
         everus.Details.Should().Be("2 landings (1 surface) · 27 crates · 2 jumps (0 long) · travel – · templates");
         everus.Figures.Should().Contain("~750k/h", "325,250 aUEC in 10 + 7 min + 27 crates × 20 s = 26 min");
+        model.PreviousCommand.Execute("area");
         var run = model.LoopRows.Single(r => r.Loop.Start == "Lorville");
         run.Title.Should().Be("Lorville → Ita · Senior Direct Small");
         run.Details.Should().StartWith("2 landings (2 surface) · ");
         run.CanOpen.Should().BeFalse("no recipe stands at a landing zone");
+    }
+
+    [Fact]
+    public void The_area_filter_shows_a_row_with_a_planetary_contract_under_planetary_and_all_areas_and_only_filters()
+    {
+        // E3 of K21a: one area for matrix, map and loops, Stellar by default (T13.2); a ring that lands on a surface is stellar.
+        var bulk = SeniorBulk with { Uuid = "bulk", DropoffPool = ["Lorville"] };
+        var model = Model([bulk, Quartz], observed: SeenOnHurston(Quartz, "Lorville", "Ita"), positions: Hurston);
+        model.NextCommand.Execute("view");
+        model.NextCommand.Execute("view");
+        model.ShowShip(HullB);
+        Compute(model);
+        List<LoopInputs> asked = [];
+        model.LoopInputsChanged += (_, inputs) => asked.Add(inputs);
+
+        model.AreaLabel.Should().Be("Stellar");
+        model.LoopRows.Should().Contain(r => r.Title == "Everus Harbor ring").And.NotContain(r => r.Loop.Start == "Lorville");
+
+        model.PreviousCommand.Execute("area");
+        model.AreaLabel.Should().Be("Planetary");
+        model.LoopRows.Should().ContainSingle().Which.Title.Should().Be("Lorville → Ita · Senior Direct Small");
+        model.StartPlanToolTip.Should().Be("Start plan: Lorville → Ita · Senior Direct Small – its contracts as placeholders in the Cargo tab");
+
+        model.PreviousCommand.Execute("area");
+        model.PreviousCommand.Execute("area");
+        model.AreaLabel.Should().Be("All areas");
+        model.LoopRows.Should().Contain(r => r.Title == "Everus Harbor ring").And.Contain(r => r.Loop.Start == "Lorville");
+        asked.Should().BeEmpty("the area only filters the loops worked out");
     }
 
     // --- Loops (T13.4, D124) ---

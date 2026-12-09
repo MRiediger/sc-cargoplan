@@ -1224,6 +1224,15 @@
                                         </Button.InputBindings>
                                         <TextBlock Text="{Binding RankLabel}" Style="{StaticResource FilterLabelStyle}" />
                                     </Button>
+                                    <!-- E3 of K21a: the matrix's area also filters the loops, next to the system; the matrix and the map
+                                         keep their own button further right. -->
+                                    <Button Command="{Binding NextCommand}" CommandParameter="area" Style="{StaticResource FilterButtonStyle}"
+                                            Visibility="{Binding IsLoops, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                        <Button.InputBindings>
+                                            <MouseBinding Gesture="RightClick" Command="{Binding PreviousCommand}" CommandParameter="area" />
+                                        </Button.InputBindings>
+                                        <TextBlock Text="{Binding AreaLabel}" Style="{StaticResource FilterLabelStyle}" />
+                                    </Button>
                                     <Button Command="{Binding NextCommand}" CommandParameter="system" Style="{StaticResource FilterButtonStyle}">
                                         <Button.InputBindings>
                                             <MouseBinding Gesture="RightClick" Command="{Binding PreviousCommand}" CommandParameter="system" />

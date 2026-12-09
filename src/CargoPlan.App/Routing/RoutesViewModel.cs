@@ -1092,12 +1092,17 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
         var measured = _settings.UseMeasured ? _measured : null;
         LoopRows = system is null
             ? []
-            : [.. Loops.Rank(_loops.Where(l => l.System == system && (Types[_type].Value is not { } type || l.Kind == type)), Sorts[_sort].Value, times, measured)
+            : [.. Loops.Rank(_loops.Where(l => l.System == system && (Types[_type].Value is not { } type || l.Kind == type) && InArea(l)), Sorts[_sort].Value, times, measured)
                 .Select(l => Row(l, times, _measured, _settings.UseMeasured) is var row && IsChosen(row.Loop, row.Title) ? row with { Chosen = true } : row)];
         BuildStart();
     }
 
     private bool IsChosen(LoopCandidate loop, string title) => _chosen == (loop.Kind, loop.Start, title);
+
+    // E3 of K21a (D136): the matrix's area filters the loops too, only the rows worked out. A row with a planetary
+    // contract is planetary, every other stellar (also one that lands on a surface); all areas shows both.
+    private bool InArea(LoopCandidate loop) => Areas[_area].Value is not { } area
+        || area == (loop.Contracts.Any(c => c.Template.MissionType == HaulMissionType.Planetary) ? HaulMissionType.Planetary : HaulMissionType.Stellar);
 
     // K4 of T13.6: in Loops the row clicked last, else the top row with figures; in the recipe the row clicked last if it
     // starts at the hub shown (a direct run), else that hub's ring. The matrix starts nothing.
