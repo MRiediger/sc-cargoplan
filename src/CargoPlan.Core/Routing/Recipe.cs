@@ -79,7 +79,7 @@ public sealed record Recipe(string? Hub, IReadOnlyList<RecipeRole> Outbound, IRe
         var cap = CrateCap.Of(ship);
         RecipeRole[] candidates =
         [
-            .. board.Planetary.Where(t => t.Size is not (HaulSize.Large or HaulSize.Bulk) && PlanetaryReach.PicksUpAt(t, hub, edges))
+            .. board.Block(HaulMissionType.Planetary).Where(t => t.Size is not (HaulSize.Large or HaulSize.Bulk) && PlanetaryReach.PicksUpAt(t, hub, edges))
                 .Select(t => Role(t, PlanetaryReach.To(t, hub, edges), cap, hub))
                 .Where(r => r.Destinations.Count > 0),
         ];
@@ -97,7 +97,7 @@ public sealed record Recipe(string? Hub, IReadOnlyList<RecipeRole> Outbound, IRe
         var cap = CrateCap.Of(ship);
         RecipeRole[] candidates =
         [
-            .. board.Local.Where(t => BoardHubs.Pickups(t).Places.Contains(hub)).Select(t => Role(t, BoardHubs.Dropoffs(t).Places, cap, hub)),
+            .. board.Block(HaulMissionType.Stellar).Where(t => BoardHubs.Pickups(t).Places.Contains(hub)).Select(t => Role(t, BoardHubs.Dropoffs(t).Places, cap, hub)),
             .. board.Templates.Where(t => t.AreaKey == Board.StantonWide)
                 .Select(t => Role(t, [.. edges.Of(t).Where(e => e.From == hub).Select(e => e.To)], cap, hub)),
         ];
@@ -121,7 +121,7 @@ public sealed record Recipe(string? Hub, IReadOnlyList<RecipeRole> Outbound, IRe
     /// not a way back from there. A ring of one station (a direct run's) takes only one-pickup ways back.
     /// </summary>
     internal static IReadOnlyList<RecipeRole> WaysBack(Board board, IReadOnlyList<string> ring, string hub, Ship ship, CrateCap cap, FitCache? fits = null) =>
-        WaysBack(board.Local, ring, hub, (t, station) => BoardHubs.Pickups(t).Places.Contains(station), (t, _) => BoardHubs.Dropoffs(t).Places.Contains(hub), ship, cap, fits);
+        WaysBack(board.Block(HaulMissionType.Stellar), ring, hub, (t, station) => BoardHubs.Pickups(t).Places.Contains(station), (t, _) => BoardHubs.Dropoffs(t).Places.Contains(hub), ship, cap, fits);
 
     /// <summary>
     /// <see cref="WaysBack(Board, IReadOnlyList{string}, string, Ship, CrateCap, FitCache?)"/> over <paramref name="templates"/>:

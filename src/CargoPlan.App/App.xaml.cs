@@ -386,9 +386,10 @@ public partial class App : Application
     private static string Describe(ObservationKey key) => FormattableString.Invariant(
         $"{EnumWords.Word(key.Contractor)} {EnumWords.Word(key.Rank)} {EnumWords.Word(key.Size)} {key.Reward}");
 
-    private static string Describe(MatchResult result) => result switch
+    internal static string Describe(MatchResult result) => result switch
     {
-        MatchResult.Matched { Template: { MissionType: HaulMissionType.Planetary } t } => $"matched {t.DebugName} · {t.AreaKey} planetary",
+        // K21a, K21c (D138): "matched … · Stanton1 planetary" / "… · Stanton1 local", the area the places gave.
+        MatchResult.Matched { Template: { MissionType: HaulMissionType.Planetary or HaulMissionType.Local } t } => $"matched {t.DebugName} · {t.AreaKey} {EnumWords.Word(t.MissionType)}",
         MatchResult.Matched m => $"matched {m.Template.DebugName}",
         MatchResult.Ambiguous a => FormattableString.Invariant($"ambiguous ({a.Candidates.Count}): {string.Join(", ", a.Candidates.Select(c => c.DebugName))}"),
         MatchResult.None n => $"no template: {n.Reason}",

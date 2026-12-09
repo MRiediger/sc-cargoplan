@@ -63,6 +63,24 @@ public sealed class ObservedEdgesTests
         TemplateMatch.Find(seen.Entries[0], [hurston, microTech], PlanetsTests.World).Should().BeOfType<MatchResult.None>("as a whole it lies in two areas");
     }
 
+    // K21c (D138): the same for a local key (Junior Direct Small Stims for 52,500 is local on Hurston and on microTech).
+    [Fact]
+    public void A_local_observation_over_two_areas_gives_each_areas_template_its_own_edges()
+    {
+        var hurston = T([], [], reward: 52_500, rank: HaulRank.Junior, size: HaulSize.Small, direct: true, areaKey: "Stanton1",
+            type: HaulMissionType.Local, legs: [Leg("Stims", 8, 16, CrateSize.Four)]);
+        var microTech = hurston with { Uuid = "microTech", AreaKey = "Stanton4" };
+        var key = new ObservationKey(HaulContractor.Covalex, HaulRank.Junior, HaulSize.Small, true, 52_500, ["Stims"]);
+        var seen = new Observations([Observation.Of(Delivered(key, [PlanetsTests.Lorville], (PlanetsTests.Ita, "Stims", 10)))
+            .With(Delivered(key, [PlanetsTests.NewBabbage], (PlanetsTests.Tressler, "Stims", 12)))]);
+
+        var edges = ObservedEdges.From(seen, [hurston, microTech], PlanetsTests.World);
+
+        edges.Of(hurston).Should().BeEquivalentTo([new ObservedEdge(PlanetsTests.Lorville, PlanetsTests.Ita, 2, Monday)]);
+        edges.Of(microTech).Should().BeEquivalentTo([new ObservedEdge(PlanetsTests.NewBabbage, PlanetsTests.Tressler, 2, Monday)]);
+        (edges.Matched, edges.Ambiguous, edges.None).Should().Be((1, 0, 0));
+    }
+
     [Fact]
     public void A_stellar_key_of_two_local_blocks_seen_at_both_hubs_stays_unmatched_as_before()
     {

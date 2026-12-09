@@ -76,10 +76,11 @@ public sealed class ObservedEdges
         foreach (var observation in observations.Entries)
         {
             // K21a: one key on two planets is one observation; where the whole is none, each area's places alone, for a
-            // planetary template only: every stellar answer stays as it was (one key of two local blocks is the backlog's).
+            // planetary or local (K21c) template only: every stellar answer stays as it was (one key of two stellar blocks
+            // is the backlog's).
             var whole = TemplateMatch.Find(observation, templates, positions);
             (Observation Part, MatchResult Result)[] parts = whole is MatchResult.None && TemplateMatch.ByArea(observation, positions) is { Count: > 1 } split
-                ? [.. split.Select(part => (part, TemplateMatch.Find(part, templates, positions) is var result && IsPlanetary(result) ? result : whole))]
+                ? [.. split.Select(part => (part, TemplateMatch.Find(part, templates, positions) is var result && IsOfThePlanet(result) ? result : whole))]
                 : [(observation, whole)];
             (Observation Part, IReadOnlyList<HaulTemplate> Those)[] found =
             [
@@ -113,10 +114,10 @@ public sealed class ObservedEdges
 
         return new(edges.ToDictionary(e => e.Key, e => e.Value.Values.ToList()), rewards, bands, matched, ambiguous, unmatched);
 
-        static bool IsPlanetary(MatchResult result) => result switch
+        static bool IsOfThePlanet(MatchResult result) => result switch
         {
-            MatchResult.Matched m => m.Template.MissionType == HaulMissionType.Planetary,
-            MatchResult.Ambiguous a => a.Candidates.All(t => t.MissionType == HaulMissionType.Planetary),
+            MatchResult.Matched m => TemplateMatch.OfThePlanet(m.Template),
+            MatchResult.Ambiguous a => a.Candidates.All(TemplateMatch.OfThePlanet),
             _ => false,
         };
 

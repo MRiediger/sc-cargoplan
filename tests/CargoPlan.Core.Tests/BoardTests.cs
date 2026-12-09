@@ -21,23 +21,25 @@ public sealed class BoardTests
         [EverusLocal, EverusMaster, StantonWide, SeraphimLocal, EverusPlanetary, CrusaderPlanetary, EverusLocalCovalex, RedWindHh, RedWindCfp, RedWindRegion];
 
     [Fact]
-    public void A_Stanton_board_is_its_stellar_and_planetary_block_and_the_system_wide_templates_up_to_the_rank()
+    public void A_Stanton_board_is_its_stellar_planetary_and_local_block_and_the_system_wide_templates_up_to_the_rank()
     {
         var board = Board.For(All, StarSystem.Stanton, "Stanton1", HaulRank.Senior, faction: null);
 
-        board.Templates.Should().Equal(EverusLocal, StantonWide, EverusPlanetary);
-        board.Local.Should().Equal([EverusLocal], "the local block is stellar: the rings and the recipe stay as they were (K21a, D136)");
-        board.Planetary.Should().Equal(EverusPlanetary);
+        board.Templates.Should().Equal(EverusLocal, StantonWide, EverusPlanetary, EverusLocalCovalex);
+        board.Block(HaulMissionType.Stellar).Should().Equal([EverusLocal], "the rings and the recipe draw from stellar alone (K21a, K21c)");
+        board.Block(HaulMissionType.Planetary).Should().Equal(EverusPlanetary);
+        board.Block(HaulMissionType.Local).Should().Equal(EverusLocalCovalex);
         board.Hub.Should().Be("Everus Harbor");
     }
 
     [Fact]
-    public void A_planetary_template_is_on_its_own_areas_board_only_and_local_on_none()
+    public void A_planetary_or_local_template_is_on_its_own_areas_board_only()
     {
         Board.On(StarSystem.Stanton, "Stanton1", EverusPlanetary).Should().BeTrue();
         Board.On(StarSystem.Stanton, "Stanton2", EverusPlanetary).Should().BeFalse();
         Board.On(StarSystem.Stanton, "Stanton2", CrusaderPlanetary).Should().BeTrue();
-        Board.On(StarSystem.Stanton, "Stanton1", EverusLocalCovalex).Should().BeFalse("local stays out of K21a");
+        Board.On(StarSystem.Stanton, "Stanton1", EverusLocalCovalex).Should().BeTrue("K21c (D138)");
+        Board.On(StarSystem.Stanton, "Stanton2", EverusLocalCovalex).Should().BeFalse();
     }
 
     [Fact]
@@ -59,7 +61,7 @@ public sealed class BoardTests
     [Fact]
     public void A_scan_may_be_any_template_of_its_contractors_boards_whatever_rank()
     {
-        Board.Matchable(All, HaulContractor.Covalex).Should().Equal(EverusLocal, EverusMaster, StantonWide, SeraphimLocal, EverusPlanetary, CrusaderPlanetary);
+        Board.Matchable(All, HaulContractor.Covalex).Should().Equal(EverusLocal, EverusMaster, StantonWide, SeraphimLocal, EverusPlanetary, CrusaderPlanetary, EverusLocalCovalex);
         Board.Matchable(All, HaulContractor.RedWind).Should().Equal(RedWindHh, RedWindCfp);
     }
 

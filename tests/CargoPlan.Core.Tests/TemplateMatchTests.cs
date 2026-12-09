@@ -225,6 +225,43 @@ public sealed class TemplateMatchTests
             .Should().Be(new MatchResult.Matched(planetary), "Lorville is in no stellar pool");
     }
 
+    // K21c (D138): a local template as a planetary one, the same key on two planets.
+    private static HaulTemplate Local(string areaKey, string[]? dropoffs = null, string commodity = "Quartz") =>
+        Planetary(areaKey, dropoffs, commodity) with { Uuid = $"local-{areaKey}", MissionType = HaulMissionType.Local };
+
+    [Fact]
+    public void A_local_scan_is_the_template_of_the_area_its_places_lie_in()
+    {
+        var hurston = Local("Stanton1");
+        var microTech = Local("Stanton4");
+
+        TemplateMatch.Find(Scan(RookieXs, [PlanetsTests.Lorville], (PlanetsTests.Ita, "Quartz", 10)), [hurston, microTech], PlanetsTests.World)
+            .Should().Be(new MatchResult.Matched(hurston));
+        TemplateMatch.Find(Scan(RookieXs, [PlanetsTests.NewBabbage], (PlanetsTests.Tressler, "Quartz", 10)), [hurston, microTech], PlanetsTests.World)
+            .Should().Be(new MatchResult.Matched(microTech));
+        TemplateMatch.Find(Scan(RookieXs, [PlanetsTests.Lorville], (PlanetsTests.Tressler, "Quartz", 10)), [hurston, microTech], PlanetsTests.World)
+            .Should().BeOfType<MatchResult.None>().Which.Reason.Should().Be("places in more than one planet's area: Stanton1, Stanton4");
+    }
+
+    [Fact]
+    public void Stellar_goes_before_planetary_and_planetary_before_local()
+    {
+        // D122 addendum (K21c): every match before K21c stays as it was. The pin has no such key (A1); a test of the rule.
+        string[] ring = [PlanetsTests.L1, PlanetsTests.L2, PlanetsTests.L3, PlanetsTests.L4, PlanetsTests.L5];
+        var stellar = T([PlanetsTests.L1, PlanetsTests.L2], ring, reward: 50_250, rank: HaulRank.Rookie, size: HaulSize.Xs, direct: true,
+            legs: [Leg("Silicon", 6, 12, CrateSize.Two)]);
+        var planetary = Planetary("Stanton1", [.. ring, PlanetsTests.Ita], "Silicon");
+        var local = Local("Stanton1", [.. ring, PlanetsTests.Ita, PlanetsTests.Ruptura], "Silicon");
+        HaulTemplate[] all = [local, planetary, stellar];
+
+        TemplateMatch.Find(Scan(RookieXs, [PlanetsTests.L1], (PlanetsTests.L3, "Silicon", 10)), all, PlanetsTests.World)
+            .Should().Be(new MatchResult.Matched(stellar));
+        TemplateMatch.Find(Scan(RookieXs, [PlanetsTests.Lorville], (PlanetsTests.Ita, "Silicon", 10)), all, PlanetsTests.World)
+            .Should().Be(new MatchResult.Matched(planetary));
+        TemplateMatch.Find(Scan(RookieXs, [PlanetsTests.Lorville], (PlanetsTests.Ruptura, "Silicon", 10)), all, PlanetsTests.World)
+            .Should().Be(new MatchResult.Matched(local), "Ruptura is in the local pool alone");
+    }
+
     private static ObservationKey Key(HaulRank rank, HaulSize size, bool? direct, long reward) =>
         new(HaulContractor.Covalex, rank, size, direct, reward, []);
 

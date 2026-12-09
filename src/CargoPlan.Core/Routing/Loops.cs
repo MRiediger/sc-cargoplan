@@ -66,7 +66,7 @@ public static class Loops
 
         var pyro = Board.For(templates, StarSystem.Pyro, Board.PyroSolar, rank, faction);
         pyro = pyro with { Templates = OneSide(pyro.Templates) };
-        string[] starts = [.. pyro.Local.Where(Carried).SelectMany(t => BoardHubs.Pickups(t).Places).Distinct(StringComparer.Ordinal).Order(PlaceNames.Order)];
+        string[] starts = [.. pyro.Block(HaulMissionType.Stellar).Where(Carried).SelectMany(t => BoardHubs.Pickups(t).Places).Distinct(StringComparer.Ordinal).Order(PlaceNames.Order)];
         loops.AddRange(starts.Select(start => Ring(pyro, start, context)).OfType<LoopCandidate>());
         loops.AddRange(starts.SelectMany(start => Shuttles(pyro, start, context)));
         return loops;
@@ -217,7 +217,7 @@ public static class Loops
     {
         IEnumerable<(HaulTemplate Template, IReadOnlyList<string> Places)> directs =
         [
-            .. board.Local.Where(t => t.Direct && BoardHubs.Pickups(t).Places.Contains(hub))
+            .. board.Block(HaulMissionType.Stellar).Where(t => t.Direct && BoardHubs.Pickups(t).Places.Contains(hub))
                 .Select(t => (t, Seen(t, hub, context.Edges) is { Count: > 0 } seen ? seen : BoardHubs.Dropoffs(t).Places)),
             .. board.Templates.Where(t => t.Direct && t.AreaKey == Board.StantonWide).Select(t => (t, Seen(t, hub, context.Edges))),
         ];
@@ -261,7 +261,7 @@ public static class Loops
         Shuttles(
             board.System,
             start,
-            board.Local.Where(t => PlaceToPlace(t) && BoardHubs.Pickups(t).Places.Contains(start)).SelectMany(t => BoardHubs.Dropoffs(t).Places)
+            board.Block(HaulMissionType.Stellar).Where(t => PlaceToPlace(t) && BoardHubs.Pickups(t).Places.Contains(start)).SelectMany(t => BoardHubs.Dropoffs(t).Places)
                 .Concat(board.Templates.Where(t => t.AreaKey == Board.StantonWide && PlaceToPlace(t)).SelectMany(t => Seen(t, start, context.Edges))),
             (from, to) => Between(board, from, to, context),
             context);
@@ -287,7 +287,7 @@ public static class Loops
     // hub's ring or the LEO ring. The travel is from routes.hub as for every loop.
     private static IEnumerable<LoopCandidate> Planetary(Board board, Context context)
     {
-        HaulTemplate[] planetary = [.. board.Planetary.Where(Carried)];
+        HaulTemplate[] planetary = [.. board.Block(HaulMissionType.Planetary).Where(Carried)];
         var edges = context.Edges;
         bool PicksUpAt(HaulTemplate t, string place) => PlanetaryReach.PicksUpAt(t, place, edges);
 
@@ -319,7 +319,7 @@ public static class Loops
     // D121), the system-wide ones along an edge a scan saw.
     private static RecipeRole[] Between(Board board, string from, string to, Context context) =>
     [
-        .. board.Local.Where(t => PlaceToPlace(t) && BoardHubs.Pickups(t).Places.Contains(from) && BoardHubs.Dropoffs(t).Places.Contains(to))
+        .. board.Block(HaulMissionType.Stellar).Where(t => PlaceToPlace(t) && BoardHubs.Pickups(t).Places.Contains(from) && BoardHubs.Dropoffs(t).Places.Contains(to))
             .Concat(board.Templates.Where(t => t.AreaKey == Board.StantonWide && PlaceToPlace(t) && context.Edges.Of(t).Any(e => e.From == from && e.To == to)))
             .Select(t => Recipe.Role(t, [to], context.Cap, from)),
     ];
