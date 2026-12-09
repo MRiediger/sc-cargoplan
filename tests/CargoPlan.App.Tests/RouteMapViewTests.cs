@@ -944,6 +944,107 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
         return model;
     }
 
+    // By hand (K21b, Commit 0): the pin's map per scene against a golden folder made on the code before; "Stellar" must stay
+    // bit for bit (D139). Env CARGOPLAN_MAP_GOLDEN = a folder outside the repo (CIG names in the pictures): a missing
+    // <name>.sha256 is written with its PNG, a present one compared; a mismatch leaves <name>.actual.png beside it. The
+    // "all areas" scenes are written each run, not compared: their cluster labels count the surfaces' contracts (P6).
+    [Fact]
+    public void The_pins_map_under_Stellar_matches_its_golden_pictures() => Sta.Run(() =>
+    {
+        if (Environment.GetEnvironmentVariable("CARGOPLAN_MAP_GOLDEN") is not { Length: > 0 } folder)
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(folder);
+        List<string> written = [];
+        List<string> differ = [];
+        var compared = 0;
+        void Golden(RouteMapView view, string name, bool compare = true)
+        {
+            view.UpdateLayout();
+            var bitmap = Render(view);
+            var pixels = new byte[(int)Wide.Width * (int)Wide.Height * 4];
+            bitmap.CopyPixels(pixels, (int)Wide.Width * 4, 0);
+            var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(pixels));
+            var sha = Path.Combine(folder, name + ".sha256");
+            if (!compare || !File.Exists(sha))
+            {
+                Save(bitmap, Path.Combine(folder, name + ".png"));
+                File.WriteAllText(sha, hash);
+                written.Add(name);
+                return;
+            }
+
+            compared++;
+            if (File.ReadAllText(sha).Trim() != hash)
+            {
+                Save(bitmap, Path.Combine(folder, name + ".actual.png"));
+                differ.Add(name);
+            }
+        }
+
+        foreach (var system in new[] { StarSystem.Stanton, StarSystem.Pyro })
+        {
+            var model = PinModel(system);
+            var view = Shown(model.Map!);
+            (view.RestOpacity, view.DimOpacity) = (MapAppearance.Default.RestOpacity, MapAppearance.Default.DimOpacity);
+            var surface = model.Map!.Universe.Where(n => n.Kind == MapNodeKind.Surface).MaxBy(n => n.Places.Count)!.Key;
+            var hub = system == StarSystem.Stanton ? Everus : "Ruin Station";
+            Golden(view, $"{system}-stellar-fit");
+            foreach (var zoom in new[] { 2, 3 })
+            {
+                view.Project(zoom, default);
+                Golden(view, $"{system}-stellar-{zoom}x");
+            }
+
+            foreach (var zoom in new[] { 8, 24 })
+            {
+                CentreOn(view, surface, zoom);
+                Golden(view, $"{system}-stellar-surface-{zoom}x");
+                CentreOn(view, hub, zoom);
+                Golden(view, $"{system}-stellar-hub-{zoom}x");
+            }
+
+            view.Fit();
+            model.FocusCommand.Execute(hub);
+            view.Scene = model.Map;
+            Golden(view, $"{system}-stellar-focus");
+            model.FocusCommand.Execute(hub);
+
+            if (system == StarSystem.Stanton)
+            {
+                var data = ((HaulingLoad.Loaded)HaulingFiles.Load(ActiveShipData.ReadBaseline(ActiveShipData.BaselineFolder))).Data;
+                var ring = Loops.For(data.Templates, data.Positions, ObservedEdges.Empty, CargoPlan.Core.Tests.FrozenShips.Load("hull_b"), HaulRank.Senior, null, Everus)
+                    .Single(c => c.Kind == LoopKind.LocalRing && c.Start == Everus);
+                model.ShowRoute(Route.From(ring, "Everus Harbor ring", ObservedEdges.Empty, Monday));
+                view.Scene = model.Map;
+                view.Fit();
+                Golden(view, "Stanton-stellar-everus-ring");
+                CentreOn(view, Everus, 8);
+                Golden(view, "Stanton-stellar-everus-ring-8x");
+                model.ShowRoute(null);
+            }
+
+            // All areas: written for the picture, not compared.
+            while (model.AreaLabel != "All areas")
+            {
+                model.NextCommand.Execute("area");
+            }
+
+            view.Scene = model.Map;
+            view.Fit();
+            Golden(view, $"{system}-all-fit", compare: false);
+            view.Project(2, default);
+            Golden(view, $"{system}-all-2x", compare: false);
+            CentreOn(view, surface, 8);
+            Golden(view, $"{system}-all-surface-8x", compare: false);
+        }
+
+        output.WriteLine($"{folder}: {compared} compared, {differ.Count} differ, {written.Count} written ({string.Join(", ", written)})");
+        differ.Should().BeEmpty("the map under Stellar stays bit for bit (D139)");
+    });
+
     // By hand: the view as a PNG into CARGOPLAN_MAP_PNG, on the overlay's dark background.
     private static void Picture(RouteMapView view, string name)
     {
@@ -952,6 +1053,13 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
             return;
         }
 
+        Directory.CreateDirectory(folder);
+        Save(Render(view), Path.Combine(folder, name));
+    }
+
+    // The view at the wide size on the overlay's dark background.
+    private static RenderTargetBitmap Render(RouteMapView view)
+    {
         var background = new DrawingVisual();
         using (var dc = background.RenderOpen())
         {
@@ -961,10 +1069,14 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
         var bitmap = new RenderTargetBitmap((int)Wide.Width, (int)Wide.Height, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(background);
         bitmap.Render(view);
+        return bitmap;
+    }
+
+    private static void Save(BitmapSource bitmap, string path)
+    {
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
-        Directory.CreateDirectory(folder);
-        using var file = File.Create(Path.Combine(folder, name));
+        using var file = File.Create(path);
         encoder.Save(file);
     }
 
