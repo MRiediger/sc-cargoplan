@@ -22,6 +22,18 @@ public sealed class RoutesMapViewModelTests
         P(L5, "Manmade_VisibleOnInteraction", 6.43, -11.13), P("Lorville", "LandingZone", 12.85, 0), P("Ita", "Moon", 12.83, 0.11),
     ]);
 
+    private const string Baijini = "Baijini Point";
+    private const string ArcL1 = "ARC-L1 Wide Forest Station";
+
+    // K19c.2: two planets' boards, each station with its parent as in positions.json; the L stations' parent is the star.
+    private static readonly Positions Boards = new(
+    [
+        P("Hurston", "Planet", 12.85, 0, "Stanton"), P(Everus, "Manmade", 12.849, 0.001, "Hurston"),
+        P(L1, "Manmade_VisibleOnInteraction", 11.56, 0, "Stanton"),
+        P("ArcCorp", "Planet", 18.59, -7.15, "Stanton"), P(Baijini, "Manmade", 18.59, -7.14, "ArcCorp"),
+        P(ArcL1, "Manmade_VisibleOnInteraction", 17.4, -6.7, "Stanton"),
+    ]);
+
     private static int _uuid;
 
     [Fact]
@@ -267,13 +279,46 @@ public sealed class RoutesMapViewModelTests
         model.CustomRows.Select(r => r.State).Should().Equal(" · fits", " · likely doesn't fit at Everus Harbor");
         model.CustomSummary.Should().EndWith($"peak 128/64 SCU at Everus Harbor · 1 likely don't fit {HullA.Name}");
     }
+    [Fact]
+    public void A_bundles_panel_lists_the_missions_of_every_part_and_stays_open_when_one_goes_in()
+    {
+        // K19c.2: a click on a line between two planets' boards (Hurston → ArcCorp) at the cluster level.
+        var model = Map([T([Everus], [Baijini], reward: 100_000), T([L1], [ArcL1], reward: 60_000), T([Everus], [L1])], Boards);
+        model.ShowShip(HullB);
+        var bundle = model.Map!.Clusters!.Edge("Hurston", "ArcCorp")!;
+
+        model.OpenEdgeCommand.Execute(bundle);
+
+        model.EdgePanel!.Header.Should().Be("Hurston → ArcCorp · 0/2 in plan");
+        model.EdgePanel.Rows.Select(r => r.Text).Should().Equal(
+            "Senior Rank - Medium Cargo Haul · 100,000 aUEC · 10–64 SCU in 16s · Everus Harbor → Baijini Point",
+            "Senior Rank - Medium Cargo Haul · 60,000 aUEC · 10–64 SCU in 16s · HUR-L1 → ARC-L1");
+        model.AddMissionCommand.Execute(model.EdgePanel.Rows[0]);
+        model.Map!.Graph.Dims.Should().BeTrue("a draft: the map opens (P3)");
+        model.EdgePanel!.Header.Should().Be("Hurston → ArcCorp · 1/2 in plan", "the panel stays on the bundle");
+    }
+
+    [Fact]
+    public void A_clusters_tool_tip_names_its_stations_its_contracts_and_those_inside_and_a_bundles_its_pairs()
+    {
+        var model = Map([T([Everus], [Baijini], reward: 100_000), T([L1], [ArcL1], reward: 60_000), T([Everus], [L1], reward: 30_000), T([L1], [Everus], reward: null)], Boards);
+        var clusters = model.Map!.Clusters!;
+
+        model.Map.NodeToolTip(clusters.Nodes.Single(n => n.Key == "Hurston")).Should().Be(
+            "Hurston · 2 stations · 2 out · 0 in · Σ out 160,000 aUEC\n2 inside · Σ 30,000 aUEC + 1 without a reward\nclick: zoom in");
+        model.Map.NodeToolTip(clusters.Nodes.Single(n => n.Key == "ArcCorp")).Should().Be(
+            "ArcCorp · 2 stations · 0 out · 2 in\nclick: zoom in");
+        model.Map.EdgeToolTip(clusters.Edge("Hurston", "ArcCorp")!).Should().StartWith(
+            "Hurston → ArcCorp · 9.2 Gm · 2 contracts · Σ 160,000 aUEC · most SCU in one contract: 64\n2 pairs · zoom in for each\n0/2 in plan");
+    }
+
     private static readonly Ship HullA = CargoPlan.Core.Tests.FrozenShips.Load("hull_a");
 
     private static readonly Ship HullB = CargoPlan.Core.Tests.FrozenShips.Load("hull_b");
 
-    private static RoutesViewModel Map(IReadOnlyList<HaulTemplate> templates)
+    private static RoutesViewModel Map(IReadOnlyList<HaulTemplate> templates, Positions? places = null)
     {
-        var model = new RoutesViewModel(new HaulingLoad.Loaded(new HaulingData(templates, Places), []), new ShipDataVersion(2026, 11, 2), RoutesSettings.Default, null);
+        var model = new RoutesViewModel(new HaulingLoad.Loaded(new HaulingData(templates, places ?? Places), []), new ShipDataVersion(2026, 11, 2), RoutesSettings.Default, null);
         model.PreviousCommand.Execute("view");
         return model;
     }
@@ -299,6 +344,6 @@ public sealed class RoutesMapViewModelTests
         $"m{Interlocked.Increment(ref _uuid):D4}", "d", contractor, title, rank, HaulSize.Medium, false, HaulShape.AToB, 1, StarSystem.Stanton, areaKey,
         HaulMissionType.Stellar, faction, reward, [new HaulLeg("Gold", 10, 64, CrateSize.Sixteen)], pickups, dropoffs);
 
-    private static StarPosition P(string name, string type, double xGm, double yGm) =>
-        new(name, name, StarSystem.Stanton, type, null, xGm * 1e9, yGm * 1e9, 0, []);
+    private static StarPosition P(string name, string type, double xGm, double yGm, string? parent = null) =>
+        new(name, name, StarSystem.Stanton, type, parent, xGm * 1e9, yGm * 1e9, 0, []);
 }

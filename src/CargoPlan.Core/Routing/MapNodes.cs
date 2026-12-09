@@ -1,11 +1,15 @@
 namespace CargoPlan.Core.Routing;
 
-/// <summary>What a node of the map stands for (T13.7): a board's hub, any other station, or a planet's surface.</summary>
+/// <summary>
+/// What a node of the map stands for (T13.7): a board's hub, any other station, a planet's surface, or at the cluster
+/// level (K19c.2) a planet's board as one node (<see cref="MapClusters"/>).
+/// </summary>
 public enum MapNodeKind
 {
     Hub,
     Station,
     Surface,
+    Cluster,
 }
 
 /// <summary>

@@ -80,9 +80,10 @@ public sealed class MapLayout
 
     public IReadOnlyDictionary<string, MapLabel> Labels { get; }
 
-    /// <summary>The radius a node is drawn with: a hub larger, a surface between.</summary>
+    /// <summary>The radius a node is drawn with: a cluster largest (K19c.2), a hub larger, a surface between.</summary>
     public static double Radius(MapNodeKind kind) => kind switch
     {
+        MapNodeKind.Cluster => 8,
         MapNodeKind.Hub => 6,
         MapNodeKind.Surface => 5,
         _ => 4,
@@ -98,6 +99,25 @@ public sealed class MapLayout
     /// <summary>A point of the layout at <paramref name="zoom"/> about the view's centre, then moved by <paramref name="pan"/>.</summary>
     public MapPoint Project(MapPoint point, double zoom, MapPoint pan) =>
         new(Centre.X + (zoom * (point.X - Centre.X)) + pan.X, Centre.Y + (zoom * (point.Y - Centre.Y)) + pan.Y);
+
+    /// <summary>
+    /// Where <paramref name="node"/> lies at zoom 1: a node of the layout where it was put (spread), any other (a cluster,
+    /// K19c.2) polar about the star by the same scale, unspread.
+    /// </summary>
+    public MapPoint PointOf(MapNode node) => Points.TryGetValue(node.Key, out var at) ? at : Polar(node, Centre, PixelsPerGm);
+
+    /// <summary>
+    /// A cluster's label (K19c.2): beside its disc away from the star, shown at every zoom. Its text changes with the
+    /// filter ("Hurston · 6 · 23 inside"), so it is placed per scene and not kept clear of others: the pin's clusters lie
+    /// far apart (RouteMapViewTests).
+    /// </summary>
+    public MapLabel ClusterLabel(MapNode cluster, MapSize size)
+    {
+        var at = PointOf(cluster);
+        var outward = Math.Round(Math.Atan2(Centre.Y - at.Y, at.X - Centre.X) / Octant) * Octant;
+        var box = Candidate(at, outward, Radius(MapNodeKind.Cluster) + LabelGapPx, size);
+        return new MapLabel(box.X - at.X, box.Y - at.Y, size.Width, size.Height, Always: true, Free: true);
+    }
 
     /// <summary>The nodes whose label shows at <paramref name="zoom"/>: hubs and surfaces always, a station with room or from <see cref="AllLabelsZoom"/>.</summary>
     public IReadOnlyList<string> ShownLabels(double zoom) =>

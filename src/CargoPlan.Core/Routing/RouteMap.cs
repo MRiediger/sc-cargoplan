@@ -7,6 +7,13 @@ public sealed record MapEdgePart(string Pickup, string Dropoff, PortCell Cell);
 public sealed record MapNodeFigures(int Out, int In, long? OutReward);
 
 /// <summary>
+/// A cluster at the cluster level (K19c.2): its stations shown, and the contracts between its own nodes (the hub's local
+/// ring), which no line draws there: their number, their known aUEC (null when none is known, never estimated) and how
+/// many of them have no reward.
+/// </summary>
+public sealed record MapClusterFigures(int Stations, int Inside, long? InsideReward, int InsideWithoutReward);
+
+/// <summary>
 /// One directed edge of the map (T13.7, D128): the port matrix's cell between two stations, or the sum of the cells
 /// of a surface's places (K1). Its figures are the cells', added up; nothing is counted here a second way (A1).
 /// </summary>
@@ -59,11 +66,14 @@ public sealed class RouteMap
     private readonly HashSet<(string, string)>? _lit;
     private readonly Dictionary<string, MapNodeFigures> _figures;
     private readonly Dictionary<(string, string), MapExtraEdge> _extras;
+    private readonly Dictionary<string, MapClusterFigures> _clusters;
 
     private RouteMap(
         IReadOnlyList<MapNode> nodes, Dictionary<(string, string), MapEdge> edges, string? focus, HashSet<(string, string)>? lit,
-        MapPlanLines active, MapPlanLines draft, Dictionary<(string, string), MapExtraEdge> extras, int insideOneNode)
+        MapPlanLines active, MapPlanLines draft, Dictionary<(string, string), MapExtraEdge> extras, int insideOneNode,
+        Dictionary<string, MapClusterFigures>? clusters = null)
     {
+        _clusters = clusters ?? [];
         Nodes = nodes;
         _edges = edges;
         Edges = [.. edges.Values];
@@ -114,6 +124,61 @@ public sealed class RouteMap
     public MapExtraEdge? Extra(string from, string to) => _extras.GetValueOrDefault((from, to));
 
     public MapNodeFigures Figures(string node) => _figures[node];
+
+    /// <summary>A cluster's figures at the cluster level (<see cref="Collapse"/>); null for any other node.</summary>
+    public MapClusterFigures? Cluster(string node) => _clusters.GetValueOrDefault(node);
+
+    /// <summary>
+    /// The cluster level of this graph (K19c.2): each planet of <paramref name="clusterOf"/> with two of its nodes shown,
+    /// a station among them (P8), becomes its cluster, labelled "Hurston · 6 · 23 inside"; an edge between two clusters,
+    /// or a cluster and a node alone, bundles every part of its edges (its figures follow from them, A1); an edge between
+    /// a cluster's own nodes is counted in <see cref="Cluster"/>, not drawn; an edge between two nodes alone stays the same
+    /// edge. Clusters first, by name in place order, then the nodes alone as before. No focus, route, draft or extras:
+    /// the cluster level is the map at rest (P3).
+    /// </summary>
+    /// <param name="clusterOf">Node keys to their cluster (<see cref="MapClusters.For"/>).</param>
+    public RouteMap Collapse(IReadOnlyDictionary<string, MapNode> clusterOf)
+    {
+        var formed = Nodes.Where(n => clusterOf.ContainsKey(n.Key)).GroupBy(n => clusterOf[n.Key])
+            .Where(g => g.Count() >= 2 && g.Any(n => n.Kind != MapNodeKind.Surface))
+            .ToDictionary(g => g.Key.Key, g => (Cluster: g.Key, Stations: g.Count(n => n.Kind != MapNodeKind.Surface)), StringComparer.Ordinal);
+        string KeyOf(string node) => clusterOf.GetValueOrDefault(node) is { } cluster && formed.ContainsKey(cluster.Key) ? cluster.Key : node;
+
+        Dictionary<(string, string), List<MapEdge>> bundled = [];
+        Dictionary<string, List<MapEdge>> inside = [];
+        foreach (var edge in Edges)
+        {
+            var (from, to) = (KeyOf(edge.From), KeyOf(edge.To));
+            if (from == to)
+            {
+                (inside.TryGetValue(from, out var own) ? own : inside[from] = []).Add(edge);
+            }
+            else
+            {
+                (bundled.TryGetValue((from, to), out var list) ? list : bundled[(from, to)] = []).Add(edge);
+            }
+        }
+
+        var figures = formed.ToDictionary(f => f.Key, f => inside.GetValueOrDefault(f.Key) is { } own
+            ? new MapClusterFigures(
+                f.Value.Stations, own.Sum(e => e.Count),
+                own.Any(e => e.RewardSum is not null) ? own.Sum(e => e.RewardSum ?? 0) : null, own.Sum(e => e.UnknownRewards))
+            : new MapClusterFigures(f.Value.Stations, 0, null, 0), StringComparer.Ordinal);
+        var nodes = formed.Values
+            .Select(f => f.Cluster with { Label = figures[f.Cluster.Key] is { Inside: > 0 } c ? $"{f.Cluster.Key} · {c.Stations} · {c.Inside} inside" : $"{f.Cluster.Key} · {f.Stations}" })
+            .OrderBy(n => n.Key, PlaceNames.Order)
+            .Concat(Nodes.Where(n => KeyOf(n.Key) == n.Key))
+            .ToList();
+        var byKey = nodes.ToDictionary(n => n.Key, StringComparer.Ordinal);
+        var edges = bundled.ToDictionary(
+            b => b.Key,
+            b => b.Value is [var alone] && (alone.From, alone.To) == b.Key
+                ? alone
+                : new MapEdge(
+                    b.Key.Item1, b.Key.Item2, [.. b.Value.SelectMany(e => e.Parts).OrderBy(p => p.Pickup, PlaceNames.Order).ThenBy(p => p.Dropoff, PlaceNames.Order)],
+                    DistanceGm(byKey[b.Key.Item1], byKey[b.Key.Item2]), bundled.ContainsKey((b.Key.Item2, b.Key.Item1))));
+        return new RouteMap(nodes, edges, null, null, MapPlanLines.None, MapPlanLines.None, [], InsideOneNode, figures);
+    }
 
     /// <summary>
     /// With a focus: the edge leaves the focus or a station of the draft, leads back to the focus from a place they go to,

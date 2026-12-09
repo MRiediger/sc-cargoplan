@@ -27,13 +27,14 @@ public class RouteMapTimingTests(ITestOutputHelper output)
     public void Build_and_wheel_notch() => Sta.Run(() =>
     {
         var load = HaulingFiles.Load(ActiveShipData.ReadBaseline(ActiveShipData.BaselineFolder));
-        output.WriteLine("| Map | first build ms | build ms (median) | notch ms (median) | notch ms (max) | notch at 24x ms (median) | notch at 24x ms (max) |");
-        output.WriteLine("|---|---|---|---|---|---|---|");
+        output.WriteLine("| Map | first build ms | build ms (median) | notch ms (median) | notch ms (max) | notch at 24x ms (median) | notch at 24x ms (max) | notch opening or closing the clusters ms (median) | (max) |");
+        output.WriteLine("|---|---|---|---|---|---|---|---|---|");
         foreach (var system in new[] { StarSystem.Stanton, StarSystem.Pyro })
         {
             List<double> builds = [];
             List<double> notches = [];
             List<double> deep = [];
+            List<double> switches = [];
             for (var round = 0; round < Rounds; round++)
             {
                 var watch = Stopwatch.StartNew();
@@ -56,10 +57,12 @@ public class RouteMapTimingTests(ITestOutputHelper output)
 
                 for (var notch = 0; notch < 10; notch++)
                 {
+                    // K19c.2: in to 2.49x and out again, so the clusters open (4th notch) and close (9th); those notches apart too.
+                    var clustered = view.Clustered;
                     watch.Restart();
                     view.ZoomAt(new Point(500, 300), notch < 5 ? 120 : -120);
                     view.UpdateLayout();
-                    notches.Add(watch.Elapsed.TotalMilliseconds);
+                    (view.Clustered != clustered ? switches : notches).Add(watch.Elapsed.TotalMilliseconds);
                 }
 
                 // K19: at the end of the zoom, out one notch and in again; most of the map lies outside the view there.
@@ -75,7 +78,7 @@ public class RouteMapTimingTests(ITestOutputHelper output)
             }
 
             output.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                $"| {system} | {builds[0]:0.0} | {Median(builds.Skip(1)):0.0} | {Median(notches):0.00} | {notches.Max():0.00} | {Median(deep):0.00} | {deep.Max():0.00} |"));
+                $"| {system} | {builds[0]:0.0} | {Median(builds.Skip(1)):0.0} | {Median(notches):0.00} | {notches.Max():0.00} | {Median(deep):0.00} | {deep.Max():0.00} | {Median(switches):0.00} | {switches.Max():0.00} |"));
         }
 
         output.WriteLine("Build = switching the view to the map (matrix → graph → scene) plus the view's layout and labels; it runs on the UI thread.");
