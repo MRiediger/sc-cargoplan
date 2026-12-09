@@ -273,6 +273,36 @@ public class RoutesFileTests
     }
 
     [Fact]
+    public void A_shuttle_at_its_place_with_its_ways_back_seen_and_filled_reads_as_written_K20()
+    {
+        // K20 (D135, lesson B18): the state the bar reaches – at the place, departed, three ways back accepted there, one
+        // seen, one filled – written, read, written; "shuttle" additive in schema 3, also for a run.
+        const string Tressler = "Port Tressler";
+        const string MicL2 = "MIC-L2 Long Forest Station";
+        static Placeholder Back(int id, string uuid) => new(id, RecipeKind.Return, uuid, "Rookie Rank - Direct Small Cargo Haul", 44_500,
+            [new HaulLeg("Waste", 1, 16, Models.CrateSize.Sixteen)], [Tressler], AcceptAt: MicL2, CollectAt: []);
+        var route = new Route("Port Tressler ⇄ MIC-L2", Monday, Tressler, LoopKind.Shuttle, StarSystem.Stanton, [MicL2],
+            [
+                new Placeholder(1, RecipeKind.Direct, "t-out", "Rookie Rank - Direct Medium Cargo Haul", 51_250,
+                    [new HaulLeg("Iron", 1, 112, Models.CrateSize.Eight)], [MicL2], FilledBy: "PORTTRESSLER | MIC-L2:IRON | 8 | 51250"),
+                Back(2, "t-back-1") with { SeenBy = "MIC-L2 | PORTTRESSLER:WASTE | 16 | 44500" },
+                Back(3, "t-back-2") with { FilledBy = "MIC-L2 | PORTTRESSLER:WASTE | 12 | 45750" },
+                Back(4, "t-back-3"),
+            ],
+            [], Monday.AddMinutes(5), MicL2);
+        var run = SomeRun() with { Name = route.Name, Hub = Tressler, Kind = LoopKind.Shuttle, Stations = [MicL2], Landings = 2 };
+
+        var json = Write(Observations.Empty, route, [run]);
+        var read = Read(json);
+
+        json.Should().Contain("\"kind\": \"shuttle\"").And.Contain("\"schemaVersion\": 3");
+        read.Route.Should().BeEquivalentTo(route, options => options.WithStrictOrdering());
+        Write(Observations.Empty, read.Route, [.. read.Runs]).Should().Be(json);
+        read.Runs.Single().Should().BeEquivalentTo(run);
+        LoopKey.Of(read.Runs.Single())!.Kind.Should().Be(LoopKind.Shuttle);
+    }
+
+    [Fact]
     public void A_placeholder_seen_at_the_terminal_keeps_its_offers_key_also_once_filled()
     {
         // K17 (D133, lesson B18): every state the terminal reaches – open, seen, seen and filled – written, read, written.

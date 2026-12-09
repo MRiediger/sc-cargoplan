@@ -106,6 +106,7 @@ public sealed class RoutesViewModelTests
     [InlineData(LoopKind.Direct, "direct")]
     [InlineData(LoopKind.SystemWide, "system")]
     [InlineData(LoopKind.Custom, "custom")]
+    [InlineData(LoopKind.Shuttle, "shuttle")]
     public void Every_loop_kind_has_a_type_word(LoopKind kind, string word) => RoutesViewModel.TypeOf(kind).Should().Be(word);
 
     [Fact]
@@ -800,6 +801,80 @@ public sealed class RoutesViewModelTests
 
         started.Select(s => s.Name).Should().Equal(direct.Title, "Baijini Point ring");
         started[1].Loop.Kind.Should().Be(LoopKind.LocalRing);
+    }
+
+    // --- Shuttles (K20, D135) ---
+
+    // Two ways back from HUR-L1 to Everus: a ring takes the better one, a shuttle both.
+    private static readonly HaulTemplate EverusBack = JuniorBack with { Uuid = "everus-back" };
+
+    private static readonly HaulTemplate EverusBackRookie = JuniorBack with { Uuid = "everus-back-rookie", Title = "Rookie Rank - Small Cargo Haul", Reward = 60_000 };
+
+    private RoutesViewModel Shuttles(RoutesSettings? settings = null)
+    {
+        var model = Loops(settings, EverusBulk, EverusDirect, BaijiniBulk, EverusBack, EverusBackRookie);
+        model.ShowShip(HullB);
+        Compute(model);
+        return model;
+    }
+
+    [Fact]
+    public void A_shuttle_row_names_both_ends_and_carries_its_type()
+    {
+        var shuttle = Shuttles().LoopRows.Single(r => r.Loop.Kind == LoopKind.Shuttle);
+
+        (shuttle.Title, shuttle.Type, shuttle.CanOpen).Should().Be(("Everus Harbor ⇄ HUR-L1", "shuttle", true));
+        shuttle.Details.Should().StartWith("2 landings");
+        shuttle.ToolTip.Should().StartWith("Everus Harbor → HUR-L1 → Everus Harbor\nBulk · Senior Rank - Medium Cargo Haul");
+    }
+
+    [Fact]
+    public void A_shuttle_rows_click_shows_its_own_roles_in_the_recipe_and_start_plan_starts_it()
+    {
+        var model = Shuttles();
+        List<PlanStart> started = [];
+        model.StartRequested += (_, start) => started.Add(start);
+        var shuttle = model.LoopRows.Single(r => r.Loop.Kind == LoopKind.Shuttle);
+
+        model.OpenLoopCommand.Execute(shuttle);
+
+        (model.IsRecipe, model.HubLabel).Should().Be((true, "Shuttle: Everus Harbor ⇄ HUR-L1 (from Loops)"));
+        model.RecipeLines.Should().Equal(
+            "Bulk · Senior Rank - Medium Cargo Haul · 325,250 aUEC · 41–432 SCU in 16s · HUR-L1",
+            "Back · Junior Rank - Small Cargo Haul · 72,500 aUEC · 4–16 SCU in 4s · accept at HUR-L1",
+            "Back · Rookie Rank - Small Cargo Haul · 60,000 aUEC · 4–16 SCU in 4s · accept at HUR-L1");
+        model.RecipeSummary.Should().Be("Σ 325,250 out · +132,500 back = 457,750 aUEC · worst case 432/512 SCU in 27 crates · fits MISC Hull B");
+        model.StartPlanCommand.Execute(null);
+        started.Should().ContainSingle().Which.Should().Be(new PlanStart(shuttle.Loop, shuttle.Title, ObservedEdges.Empty));
+
+        model.PreviousCommand.Execute("hub");
+        model.NextCommand.Execute("hub");
+        model.HubLabel.Should().Be("Hub: Everus Harbor", "the hub button ends the shuttle's view");
+        model.RecipeLines.Should().Equal(
+            ["Bulk · Senior Rank - Medium Cargo Haul · 325,250 aUEC · 41–432 SCU in 16s · HUR-L1",
+            "Back · Junior Rank - Small Cargo Haul · 72,500 aUEC · 4–16 SCU in 4s · accept at HUR-L1"],
+            "the hub's recipe again, which takes one way back per station");
+    }
+
+    [Fact]
+    public void The_type_filter_cycles_five_words_is_saved_but_not_as_all_and_start_plan_takes_its_top_row()
+    {
+        var model = Shuttles();
+
+        model.TypeLabel.Should().Be("Type: all");
+        model.LoopRows.Select(r => r.Type).Distinct().Should().BeEquivalentTo(["ring", "direct", "system", "shuttle"]);
+        string[] labels = [.. Enumerable.Range(0, 5).Select(_ =>
+        {
+            model.NextCommand.Execute("type");
+            model.LoopRows.Should().OnlyContain(r => model.TypeLabel == "Type: all" || model.TypeLabel == $"Type: {r.Type}");
+            return model.TypeLabel;
+        })];
+
+        labels.Should().Equal("Type: ring", "Type: direct", "Type: system", "Type: shuttle", "Type: all");
+        _saved.TakeLast(5).Select(s => s.LoopsType).Should().Equal("ring", "direct", "system", "shuttle", null);
+        model.PreviousCommand.Execute("type");
+        model.StartPlanToolTip.Should().Be("Start plan: Everus Harbor ⇄ HUR-L1 – its contracts as placeholders in the Cargo tab");
+        Loops(RoutesSettings.Default with { LoopsType = "shuttle" }).TypeLabel.Should().Be("Type: shuttle", "a restart keeps it");
     }
 
     [Fact]

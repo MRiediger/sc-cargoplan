@@ -141,6 +141,8 @@ public sealed record Recipe(string? Hub, IReadOnlyList<RecipeRole> Outbound, IRe
     /// <paramref name="aboard"/>, what the ship still carries (a loop's later station, T13.4); at most
     /// <see cref="MaxContracts"/> held at once, and only where <paramref name="allowed"/> says yes to the new roles so far
     /// (a Pyro ring: at most five stations, T13.4). Returns the new roles only.
+    /// <paramref name="directs"/>: how many directs it takes; one in a recipe (design §3), more in a shuttle, whose roles
+    /// all go to one place (K20, D135).
     /// </summary>
     internal static IReadOnlyList<RecipeRole> Pick(
         IReadOnlyList<RecipeRole> candidates,
@@ -148,7 +150,8 @@ public sealed record Recipe(string? Hub, IReadOnlyList<RecipeRole> Outbound, IRe
         CrateCap cap,
         IReadOnlyList<RecipeRole> aboard,
         Func<IReadOnlyList<RecipeRole>, bool>? allowed = null,
-        FitCache? fits = null)
+        FitCache? fits = null,
+        int directs = 1)
     {
         List<RecipeRole> chosen = [];
         bool TryAdd(RecipeRole role)
@@ -178,9 +181,10 @@ public sealed record Recipe(string? Hub, IReadOnlyList<RecipeRole> Outbound, IRe
             }
         }
 
+        var taken = 0;
         foreach (var direct in Ranked(candidates, RecipeKind.Direct, PerCrate))
         {
-            if (TryAdd(direct))
+            if (TryAdd(direct) && ++taken == directs)
             {
                 break;
             }

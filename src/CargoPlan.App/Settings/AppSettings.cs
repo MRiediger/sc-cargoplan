@@ -164,6 +164,9 @@ public sealed record AppSettings(
 /// <see cref="PlanBlock"/>, Start plan opens it, the first departure folds it), "open" or "closed" = so at the app start and
 /// at Start plan, never folded at a departure; a click toggles it in every mode. Written only when not auto: v0.9.1 refuses
 /// an unknown key in routes (like <see cref="ShowPlanTab"/>). Set in the settings window only.</param>
+/// <param name="LoopsType">The loop list's type filter (K20, D135): missing or null = "all", else "ring", "direct", "system"
+/// or "shuttle". Written only when not all: v0.9.2 refuses an unknown key in routes (like <see cref="PlanBlockStart"/>). Set
+/// with the Type button in the Loops view.</param>
 public sealed record RoutesSettings(
     string Tab = RoutesSettings.CargoTab,
     string Rank = RoutesSettings.AnyRank,
@@ -175,8 +178,41 @@ public sealed record RoutesSettings(
     bool UseMeasured = true,
     double MapLegendHeight = RoutesSettings.DefaultMapLegendHeight,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? ShowPlanTab = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PlanBlockStart = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PlanBlockStart = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? LoopsType = null)
 {
+    /// <summary>The word of every type (K20); read, never written (null instead).</summary>
+    public const string TypeAll = "all";
+
+    public const string TypeRing = "ring";
+
+    public const string TypeDirect = "direct";
+
+    public const string TypeSystem = "system";
+
+    public const string TypeShuttle = "shuttle";
+
+    /// <summary>The loops the list shows; null for every kind. A word out of the format is all (the load corrected it with a line).</summary>
+    [JsonIgnore]
+    public LoopKind? Type => LoopsType switch
+    {
+        TypeRing => LoopKind.LocalRing,
+        TypeDirect => LoopKind.Direct,
+        TypeSystem => LoopKind.SystemWide,
+        TypeShuttle => LoopKind.Shuttle,
+        _ => null,
+    };
+
+    /// <summary>The settings word of <paramref name="type"/>; null for every kind, so the key stays out of the file.</summary>
+    public static string? Word(LoopKind? type) => type switch
+    {
+        LoopKind.LocalRing => TypeRing,
+        LoopKind.Direct => TypeDirect,
+        LoopKind.SystemWide => TypeSystem,
+        LoopKind.Shuttle => TypeShuttle,
+        _ => null,
+    };
+
     /// <summary>The word of <see cref="PlanBlockMode.Auto"/>; read, never written (null instead).</summary>
     public const string BlockAuto = "auto";
 

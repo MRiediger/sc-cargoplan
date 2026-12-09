@@ -14,6 +14,12 @@ public enum LoopKind
 
     /// <summary>The player's own, clicked on the map (T13.7b, D129): never a row of the ranking, measured by its key.</summary>
     Custom,
+
+    /// <summary>
+    /// From a start to one place and back (K20, D135): as many direct contracts there as fit the empty ship, and as many
+    /// back, accepted at the place. Last in the enum: ties of the older kinds rank as before.
+    /// </summary>
+    Shuttle,
 }
 
 /// <summary>What the loop list is sorted by: aUEC per hour, per loop, per landing or per crate (K16).</summary>

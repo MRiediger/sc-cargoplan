@@ -57,14 +57,16 @@ public static class Loops
             }
 
             loops.AddRange(Directs(board, start, context));
+            loops.AddRange(Shuttles(board, start, context));
         }
 
         loops.Add(LeoRing(Board.For(templates, StarSystem.Stanton, BoardHubs.ByArea.Keys.Min(StringComparer.Ordinal)!, rank, null), hub, context));
 
         var pyro = Board.For(templates, StarSystem.Pyro, Board.PyroSolar, rank, faction);
         pyro = pyro with { Templates = OneSide(pyro.Templates) };
-        var starts = pyro.Local.Where(Carried).SelectMany(t => BoardHubs.Pickups(t).Places).Distinct(StringComparer.Ordinal).Order(PlaceNames.Order);
+        string[] starts = [.. pyro.Local.Where(Carried).SelectMany(t => BoardHubs.Pickups(t).Places).Distinct(StringComparer.Ordinal).Order(PlaceNames.Order)];
         loops.AddRange(starts.Select(start => Ring(pyro, start, context)).OfType<LoopCandidate>());
+        loops.AddRange(starts.SelectMany(start => Shuttles(pyro, start, context)));
         return loops;
     }
 
@@ -241,6 +243,43 @@ public static class Loops
             .GroupBy(r => (r.Contracts[0].Template.Title, r.Reward, r.Stations[0], r.Crates, r.Observed, Back: r.Contracts.Count > 1 ? r.Contracts[1].Template.Uuid : null))
             .Select(g => g.MinBy(r => r.Contracts[0].Template.Uuid, StringComparer.Ordinal)! with { Alike = g.Count() });
     }
+
+    // From start to each place a contract of the board goes to and back (K20, D135): every contract there that fits the
+    // empty ship (directs too, all go to one place), then every one back, which is empty again there, accepted at the
+    // place; a row only where both ways have one, else it is a direct run.
+    private static IEnumerable<LoopCandidate> Shuttles(Board board, string start, Context context)
+    {
+        string[] places =
+        [
+            .. board.Local.Where(t => PlaceToPlace(t) && BoardHubs.Pickups(t).Places.Contains(start)).SelectMany(t => BoardHubs.Dropoffs(t).Places)
+                .Concat(board.Templates.Where(t => t.AreaKey == Board.StantonWide && PlaceToPlace(t)).SelectMany(t => Seen(t, start, context.Edges)))
+                .Where(p => p != start).Distinct(StringComparer.Ordinal).Order(PlaceNames.Order),
+        ];
+
+        foreach (var place in places)
+        {
+            var outbound = Recipe.Pick(Between(board, start, place, context), context.Ship, context.Cap, [], fits: context.Fits, directs: Recipe.MaxContracts);
+            var back = outbound.Count == 0
+                ? []
+                : Recipe.Pick(Between(board, place, start, context), context.Ship, context.Cap, [], fits: context.Fits, directs: Recipe.MaxContracts);
+            if (back.Count > 0)
+            {
+                yield return Candidate(LoopKind.Shuttle, board.System, start, [place], [.. outbound, .. back.Select(r => Recipe.AcceptedAt(r, place, start))], context);
+            }
+        }
+    }
+
+    // The board's contracts from one place to another: the local block's by their pools (the hub for an empty side,
+    // D121), the system-wide ones along an edge a scan saw.
+    private static RecipeRole[] Between(Board board, string from, string to, Context context) =>
+    [
+        .. board.Local.Where(t => PlaceToPlace(t) && BoardHubs.Pickups(t).Places.Contains(from) && BoardHubs.Dropoffs(t).Places.Contains(to))
+            .Concat(board.Templates.Where(t => t.AreaKey == Board.StantonWide && PlaceToPlace(t) && context.Edges.Of(t).Any(e => e.From == from && e.To == to)))
+            .Select(t => Recipe.Role(t, [to], context.Cap, from)),
+    ];
+
+    // A shuttle's contract: one pickup, one drop-off (never several stops), a size the recipe carries.
+    private static bool PlaceToPlace(HaulTemplate template) => template.Shape == HaulShape.AToB && Carried(template);
 
     // The four Stanton hubs from the player's, in the shortest order; at each the system-wide contracts a scan saw from
     // there to a hub still ahead, picked as the recipe picks, with what is still aboard (design §8.6). Without an edge

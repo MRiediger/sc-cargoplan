@@ -364,6 +364,17 @@ public static class SettingsStore
             routes = routes with { PlanBlockStart = null };
         }
 
+        // K20 (D135): all is what a missing key says, kept as null so the next save leaves the key out for v0.9.2.
+        if (routes.LoopsType is not (null or RoutesSettings.TypeRing or RoutesSettings.TypeDirect or RoutesSettings.TypeSystem or RoutesSettings.TypeShuttle))
+        {
+            if (routes.LoopsType != RoutesSettings.TypeAll)
+            {
+                problems.Add($"routes.loopsType \"{routes.LoopsType}\" is not all, ring, direct, system or shuttle, using all.");
+            }
+
+            routes = routes with { LoopsType = null };
+        }
+
         // The custom route's bar under the map (gate finding 7b): a share out of its range falls back to the default.
         if (double.IsNaN(routes.MapLegendHeight) || routes.MapLegendHeight is < RoutesSettings.MinMapLegendHeight or > RoutesSettings.MaxMapLegendHeight)
         {

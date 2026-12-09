@@ -63,6 +63,25 @@ public class RecipeTests
         (recipe.RewardSum, recipe.WorstScu, recipe.Crates).Should().Be((520_000L, 352, 20 + 5 + 6 + 8));
     }
 
+    [Fact]
+    public void Pick_takes_one_direct_unless_a_shuttle_asks_for_more_K20()
+    {
+        // Design §3: one direct per recipe. A shuttle (K20, D135) sends every role to one place and takes each that fits.
+        var cap = CrateCap.Of(HullB);
+        RecipeRole[] candidates =
+        [
+            .. new[]
+            {
+                Local(HaulSize.Small, 20, 60_000, CrateSize.Four, direct: true),
+                Local(HaulSize.Small, 16, 50_000, CrateSize.Four, direct: true),
+                Local(HaulSize.Medium, 112, 51_250, CrateSize.Eight, direct: true),
+            }.Select(t => Recipe.Role(t, [L1], cap, Everus)),
+        ];
+
+        Recipe.Pick(candidates, HullB, cap, []).Should().ContainSingle();
+        Recipe.Pick(candidates, HullB, cap, [], directs: Recipe.MaxContracts).Should().HaveCount(3);
+    }
+
     [Theory]
     [InlineData(250, 240, true)]
     [InlineData(300, 200, false)]

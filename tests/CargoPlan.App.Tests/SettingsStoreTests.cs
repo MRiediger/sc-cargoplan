@@ -1084,7 +1084,42 @@ public sealed class SettingsStoreTests : IDisposable
         again.Should().Be(loaded);
     }
 
+    // K20 (D135, lesson B18): every word the type button reaches, read, written and read again.
     [Theory]
+    [InlineData("ring", LoopKind.LocalRing)]
+    [InlineData("direct", LoopKind.Direct)]
+    [InlineData("system", LoopKind.SystemWide)]
+    [InlineData("shuttle", LoopKind.Shuttle)]
+    public void Every_loops_type_word_round_trips(string word, LoopKind kind)
+    {
+        WriteFile($$"""{ "schemaVersion": 3, "routes": { "loopsType": "{{word}}" } }""");
+
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+        SettingsStore.Save(SettingsPath, loaded);
+        var (again, _) = SettingsStore.Load(SettingsPath);
+
+        problem.Should().BeNull();
+        loaded.Routes.Type.Should().Be(kind);
+        JsonNode.Parse(File.ReadAllText(SettingsPath))!["routes"]!["loopsType"]!.GetValue<string>().Should().Be(word);
+        again.Should().Be(loaded);
+    }
+
+    [Fact]
+    public void The_loops_type_all_is_read_and_never_written()
+    {
+        // B-c of the K20 plan: v0.9.2 refuses an unknown key in routes, so the default stays out of the file.
+        WriteFile("""{ "schemaVersion": 3, "routes": { "loopsType": "all" } }""");
+
+        var (loaded, problem) = SettingsStore.Load(SettingsPath);
+        SettingsStore.Save(SettingsPath, loaded);
+
+        problem.Should().BeNull();
+        (loaded.Routes.LoopsType, loaded.Routes.Type).Should().Be(((string?)null, (LoopKind?)null));
+        JsonNode.Parse(File.ReadAllText(SettingsPath))!["routes"]!.AsObject().ContainsKey("loopsType").Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("loopsType", "\"planetary\"", "routes.loopsType \"planetary\" is not all, ring, direct, system or shuttle, using all.")]
     [InlineData("times", """{ "station": 0 }""", "routes.times.station 0 is not 1–60 minutes, using 10.")]
     [InlineData("times", """{ "crate": 121 }""", "routes.times.crate 121 is not 5–120 seconds, using 20.")]
     [InlineData("times", """{ "jump": 31 }""", "routes.times.jump 31 is not 1–30 minutes, using 4.")]
