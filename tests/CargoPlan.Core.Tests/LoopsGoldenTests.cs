@@ -6,12 +6,12 @@ using Xunit.Abstractions;
 namespace CargoPlan.Core.Tests;
 
 /// <summary>
-/// K21a (D136): planetary contracts are new rows, every other row stays as it was (K20 asked the same for the shuttles).
-/// With <c>CARGOPLAN_LOOPS_GOLDEN</c> naming a file that isn't there, every loop of the pinned release is written to it
-/// (Hull A/B/C, Senior and Master, every field), once without scans and once with a scan of every Covalex stellar
-/// template, and how each of those scans matches; with the file there, the same without the rows that carry a planetary
-/// contract must equal it line for line. By hand only: the file comes from the code before the change, and a new pin
-/// changes it. Without the variable it does nothing.
+/// K21a (D136), K21c (D138): planetary and local contracts are new rows, every other row stays as it was (K20 asked the
+/// same for the shuttles). With <c>CARGOPLAN_LOOPS_GOLDEN</c> naming a file that isn't there, every loop of the pinned
+/// release without a local contract is written to it (Hull A/B/C, Senior and Master, every field), without scans and with
+/// a scan of every Covalex stellar, planetary and local template in turn, and how each stellar and planetary scan
+/// matches; with the file there, the same must equal it line for line. By hand only: the file comes from the code before
+/// the change, and a new pin changes it. Without the variable it does nothing.
 /// </summary>
 public class LoopsGoldenTests(ITestOutputHelper output)
 {
@@ -21,7 +21,7 @@ public class LoopsGoldenTests(ITestOutputHelper output)
         ((HaulingLoad.Loaded)HaulingFiles.Load(ActiveShipData.ReadBaseline(ActiveShipData.BaselineFolder))).Data);
 
     [Fact]
-    public void Every_loop_without_a_planetary_contract_is_as_before()
+    public void Every_loop_without_a_local_contract_is_as_before()
     {
         if (Environment.GetEnvironmentVariable(GoldenVariable) is not { Length: > 0 } path)
         {
@@ -29,15 +29,24 @@ public class LoopsGoldenTests(ITestOutputHelper output)
         }
 
         var (templates, positions) = (Data.Value.Templates, Data.Value.Positions);
-        var scans = SyntheticScans.Stellar(templates);
+        var stellar = SyntheticScans.Stellar(templates);
+        var planetary = SyntheticScans.Planetary(templates);
+        var local = SyntheticScans.Local(templates);
         List<string> lines = [];
-        List<string> planetary = [];
-        foreach (var observation in scans.Entries)
+        var localRows = 0;
+        foreach (var observation in stellar.Entries.Concat(planetary.Entries))
         {
             lines.Add($"match {observation.Key} -> {Matched(TemplateMatch.Find(observation, templates, positions))}");
         }
 
-        foreach (var (name, edges) in new[] { ("no scans", ObservedEdges.Empty), ("stellar scans", ObservedEdges.From(scans, templates, positions)) })
+        (string Name, ObservedEdges Edges)[] scenarios =
+        [
+            ("no scans", ObservedEdges.Empty),
+            ("stellar scans", ObservedEdges.From(stellar, templates, positions)),
+            ("planetary scans", ObservedEdges.From(planetary, templates, positions)),
+            ("local scans", ObservedEdges.From(local, templates, positions)),
+        ];
+        foreach (var (name, edges) in scenarios)
         {
             foreach (var shipId in new[] { "hull_a", "hull_b", "hull_c" })
             {
@@ -47,7 +56,14 @@ public class LoopsGoldenTests(ITestOutputHelper output)
                     lines.Add($"# {name} {shipId} {rank}");
                     foreach (var loop in Loops.For(templates, positions, edges, ship, rank, null, "Everus Harbor"))
                     {
-                        (loop.Contracts.Any(c => c.Template.MissionType == HaulMissionType.Planetary) ? planetary : lines).Add(Line(loop));
+                        if (loop.Contracts.Any(c => c.Template.MissionType == HaulMissionType.Local))
+                        {
+                            localRows++;
+                        }
+                        else
+                        {
+                            lines.Add(Line(loop));
+                        }
                     }
                 }
             }
@@ -60,7 +76,7 @@ public class LoopsGoldenTests(ITestOutputHelper output)
             return;
         }
 
-        output.WriteLine($"{planetary.Count} planetary rows besides {lines.Count} lines");
+        output.WriteLine($"{localRows} local rows besides {lines.Count} lines");
         lines.Should().Equal(File.ReadAllLines(path));
     }
 

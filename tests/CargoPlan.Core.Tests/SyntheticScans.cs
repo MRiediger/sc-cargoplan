@@ -54,6 +54,28 @@ internal static class SyntheticScans
         return observations;
     }
 
+    /// <summary>
+    /// Every local template (K21c, D138), in uuid order: from its pickup pool, else the first place the area's local pools
+    /// name in place order (no hub stands in, D121), to its drop-off pool, else those places.
+    /// </summary>
+    public static Observations Local(IReadOnlyList<HaulTemplate> templates)
+    {
+        var observations = Observations.Empty;
+        foreach (var t in Of(templates, HaulMissionType.Local))
+        {
+            string[] area =
+            [
+                .. templates.Where(o => o.MissionType == HaulMissionType.Local && o.AreaKey == t.AreaKey)
+                    .SelectMany(o => o.PickupPool.Concat(o.DropoffPool)).Distinct().Order(PlaceNames.Order),
+            ];
+            IReadOnlyList<string> pickups = t.PickupPool.Count > 0 ? t.PickupPool : [area[0]];
+            string[] dropoffs = [.. (t.DropoffPool.Count > 0 ? t.DropoffPool : area).Where(p => p != pickups[0]).Distinct()];
+            observations = Record(observations, t, pickups, dropoffs);
+        }
+
+        return observations;
+    }
+
     private static IEnumerable<HaulTemplate> Of(IEnumerable<HaulTemplate> templates, HaulMissionType type) =>
         templates.Where(t => t.Contractor == HaulContractor.Covalex && t.MissionType == type && t.System == StarSystem.Stanton)
             .OrderBy(t => t.Uuid, StringComparer.Ordinal);
