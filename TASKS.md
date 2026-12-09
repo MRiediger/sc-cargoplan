@@ -108,7 +108,7 @@ Reihenfolge (Startprompt Martin, 07.12.2026): Shipdata-Session `ships-2026.12.1`
 Loader-Duplikat (bis 17.12.2026) → **T13.9** Hauling-Daten nach dem ersten Frame, danach Dependabot-PR #37 → **K19**
 Karte: Panel-Farben und Zoom (F18, F19) → **K19b** Bogenkanten (F19, vor K21b, Martin 08.12.2026; vorgezogen, Startprompt
 08.12.2026) → **K19c** Semantisches Zoom (F19-Folge, Martin 08.12.2026: c.1 Fokus-Dimmen, c.1b Lock-Fallback nur bei
-Bedarf, c.2 Cluster-Ebene, c.3 Ports optional) → **K20** Pendel-Loops (F20, D135) → **K21a** Planetary im Planer (F21,
+Bedarf, c.2 Cluster-Ebene, c.3 Ports optional; c.4 Plan auf Cluster und c.5 Pyro bündelt nur bei Auslöser) → **K20** Pendel-Loops (F20, D135) → **K21a** Planetary im Planer (F21,
 D136) → **K21b** Planetary auf der Karte (hinter K19c: K19c ändert die Fit-Ansicht, K21b verlangt „Karte bitgleich“) →
 **Release v0.10.0**. Ein Task pro Session, A7-Stopp ab drei Dateien, Merge `--no-ff`
 erst nach Abnahme. **Version 0.10.0 (Minor, Martin 07.12.2026) ohne Schema-Bump:** routes.json und settings.json bleiben
@@ -416,6 +416,11 @@ entscheidbar ist. Drei Teiltasks, je eigene Session und Freigabe (A7):
   Schwelle wechselt nicht hin und her). Bild-Gate: Fit, 2×, 3× auf Stanton.
 - **K19c.3 Ports am Cluster-Rand** (optional, erst nach dem Gate von c.2): im aufgeklappten Cluster enden Außenkanten
   gebündelt am Cluster-Rand mit Beschriftung „→ ArcCorp · 12“, Panel wie in c.2. Entfällt, wenn c.2 im Gate schon reicht.
+- **K19c.4 Plan auf Cluster** (bedingt, Martin 09.12.2026): Route, Entwurf und Nummern-Pillen auf Cluster abbilden
+  (c.2 klappt bei Fokus, Route oder Entwurf auf). **Auslöser:** Nutzer will bei laufender Route die Fit-Übersicht.
+- **K19c.5 Pyro bündelt** (bedingt, Martin 09.12.2026): Pyro-Stationen mit Stern-Parent dem nächsten Planeten zuordnen,
+  wie Oberflächen in `MapNodes.Nearest`; dann bündelt Pyro-Fit. **Auslöser:** Pyro-Fit im Gate von c.2 unbrauchbar, oder
+  erste Pyro-Session.
 
 #### [x] K19c.1 Fokus-Dimmen als Default
 
@@ -556,6 +561,49 @@ Abgenommen (E1, E2).
   Zeile, im Look wie die Farben (`SettingsStoreTests`, `LookFileTests`, `ThemeResourcesTests`).
 - [x] Reglerwechsel wirkt sofort (`The_opacities_at_rest_and_dimmed_come_from_the_look_and_a_change_redraws_at_once`).
 - [x] Gate gesperrt über dem Spiel (E1, E2), Defaults daraus (40 % / 40 %).
+
+#### [ ] K19c.2 Cluster-Ebene
+
+**Plan (09.12.2026, Branch `feat/k19c2-clusters` ab `8e72be8`, Freigabe mit P1–P8 und K1):**
+
+0. TASKS.md (dieser Abschnitt, K19c.4, K19c.5).
+1. Vorher-Bilder auf `main`: Stanton Fit, 2×, 3×, Pyro Fit.
+2. Tests zuerst rot: `MapClustersTests` (Mitglieder je Planet, Parent-Kette, Stern-Parent einzeln, P8), Datentest K1 gegen
+   den Pin, `RouteMapTests` (Collapse: Σ Bündel = Σ Teile, beobachtet, Zweiweg, Innen-Zahl und -Σ, Stationen je Cluster,
+   Einzelkanten bleiben), `RouteMapViewTests` (Cluster bei Fit, auf ab 2×, Hysterese, aufgeklappt bei Fokus/Route/Entwurf,
+   Klick zoomt auf 2× mit dem Cluster unter dem Zeiger, Doppelklick = Fit = Cluster, Zeiger hebt Bündelkanten, Klick auf
+   Bündelkante → `EdgeCommand`, Cluster-Labels ohne Überdeckung), `RoutesMapViewModelTests` (Panel einer Bündelkante,
+   bleibt bei [+], Tooltips).
+3. Core: `MapClusters` (Knoten → Planet, Cluster-Knoten `MapNodeKind.Cluster` an der Planetposition),
+   `RouteMap.Collapse` (Bündelkanten = `MapEdge` mit allen Teilen, Innen-Zahlen), `PlaceNames.PlanetCode`,
+   `MapLayout.PointOf` / `ClusterLabel`.
+4. App: `MapScene.Clusters`; `RouteMapView` zeichnet den Cluster-Graphen in Ruhe bei zugeklappter Hysterese (auf ≥ 2,
+   zu < 2 / 1,2² ≈ 1,39), Klick auf Cluster zoomt; VM: Panel-Kante aus beiden Graphen, Tooltips von Cluster und Bündel.
+5. Mutationen: Hysterese ohne Band; Collapse zählt nur eine Richtung; Cluster trotz Fokus; Klick auf Cluster = Fokus.
+6. Messung `RouteMapTimingTests` (Raste auch über die Schwelle, Budget 5 ms) gegen K19c.1 (1,15 / 1,21 / 2,13 / 2,25 ms).
+7. Bild-Gate Martin: Stanton Fit, 2×, 3×, Pyro Fit (Pflicht), gesperrt über dem Spiel bei Fit.
+8. Doku: D128-Addendum K19c.2 (Cluster = Board des Planeten; Pyro nur zwei Cluster und warum), CLAUDE.md, Wiki.
+
+Präzisierungen in der Planphase, ratifiziert durch Freigabe:
+- P1 Mitglieder: Hub, L1–L5 und die Oberfläche des Planeten; gezählt nur Stationen, die unter dem Filter gezeigt werden.
+  Das Cluster ist das Board des Planeten (Hub + lokaler Block, D121), semantisch, nicht geometrisch; Entfernungen rechnet
+  `Positions`, nie die Karte. Zuordnung: `Parent` ist ein Planet; sonst `Parent` ein Mond mit Planet als Parent; sonst das
+  L-Kürzel (HUR/CRU/ARC/MIC, `Parent` der L-Stationen ist `Stanton`). Stern-Parent bleibt einzeln (Gateways, Wikelo, in
+  Pyro Checkmate, Gaslight …). Pin: Stanton 4 Cluster, Pyro 2 (Terminus: Ruin Station + Oberfläche; Bloom: Orbituary +
+  Oberfläche).
+- P2 Innenkanten als Zahl: Label „Hurston · 6 · 23 inside“, Tooltip mit Σ aUEC der Innen-Verträge ohne Schätzung.
+- P3 Cluster nur in Ruhe; mit Fokus, Route oder Entwurf aufgeklappt wie heute, c.1 dimmt den Rest (K19c.4 bedingt).
+- P4 Klick auf Cluster zoomt auf die Schwelle, der Cluster danach unter dem Zeiger; Doppelklick = Fit bleibt der Rückweg.
+- P5 Stärke-Schwellen bleiben (60k / 350k); Bündel sind fast immer Stärke 3, sichtbar nur beim Zeigen.
+- P6 Planetenzuordnung neu (Parent, Kette, Kürzel), nicht aus `MapLayout` (das spreizt nur nach Pixelabstand).
+- P7 D128-Addendum statt neuer D-Nummer.
+- P8 Ein Cluster entsteht nur mit mindestens zwei gezeigten Knoten, davon mindestens eine Station; sonst bleibt der Knoten
+  einzeln unter seinem Namen.
+- K1 Datentest gegen den Pin: jede Stanton-Station `Manmade_VisibleOnInteraction` genau einem der vier Planeten (HUR →
+  Hurston, CRU → Crusader, ARC → ArcCorp, MIC → microTech), keine doppelt; Pyro genau Ruin Station → Terminus und
+  Orbituary → Bloom. Das Kürzel ist eine Annahme über fremde Daten (A11): ein neuer Pin bricht den Test laut. Zu K1: die
+  drei Wikelo-Stationen (gleicher Typ, Stern-Parent, kein Kürzel) stehen auf einer ausdrücklichen Ausnahmeliste, dazu
+  die Zahl je Planet (HUR 5, CRU 3, ARC 5, MIC 5).
 
 ---
 
