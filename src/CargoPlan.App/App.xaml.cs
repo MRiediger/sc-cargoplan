@@ -388,6 +388,7 @@ public partial class App : Application
 
     private static string Describe(MatchResult result) => result switch
     {
+        MatchResult.Matched { Template: { MissionType: HaulMissionType.Planetary } t } => $"matched {t.DebugName} · {t.AreaKey} planetary",
         MatchResult.Matched m => $"matched {m.Template.DebugName}",
         MatchResult.Ambiguous a => FormattableString.Invariant($"ambiguous ({a.Candidates.Count}): {string.Join(", ", a.Candidates.Select(c => c.DebugName))}"),
         MatchResult.None n => $"no template: {n.Reason}",

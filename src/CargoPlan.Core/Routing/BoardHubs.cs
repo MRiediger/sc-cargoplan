@@ -17,6 +17,19 @@ public static class BoardHubs
         ["Stanton4"] = "Port Tressler",
     };
 
+    /// <summary>
+    /// The area of the board whose hub lies on the planet of <paramref name="place"/> (<see cref="Planets.Of"/>, K21a,
+    /// D136): a planetary scan's area from its places, Covalex cards name none. Null outside Stanton and for a planet
+    /// without a hub.
+    /// </summary>
+    public static string? AreaOf(StarPosition place, Positions positions) =>
+        place.System == StarSystem.Stanton && Planets.Of(place, positions) is { } planet
+            ? ByArea.Where(h => positions.Find(StarSystem.Stanton, h.Value) is { } hub && Planets.Of(hub, positions) == planet)
+                .Select(h => h.Key)
+                .Order(StringComparer.Ordinal)
+                .FirstOrDefault()
+            : null;
+
     /// <summary>The hub that stands in for an empty pool side of <paramref name="template"/>, or null.</summary>
     public static string? HubOf(HaulTemplate template) =>
         template is { Contractor: HaulContractor.Covalex, MissionType: HaulMissionType.Stellar, System: StarSystem.Stanton }

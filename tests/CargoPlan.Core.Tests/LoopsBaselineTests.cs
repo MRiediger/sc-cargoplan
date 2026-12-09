@@ -129,6 +129,30 @@ public class LoopsBaselineTests(ITestOutputHelper output)
         }
     }
 
+    // K21a (D136, E1 of the approval): a row that lands on a surface counts 7 min there instead of 10; before K21a is the
+    // same ranking with 10 (the formula of v0.9.2, LoopsTests). Every Stanton row in order by ~aUEC/h, its place before
+    // and after; the rows that change places are TASKS.md's table.
+    [Fact]
+    public void The_surface_time_moves_up_the_rows_that_land_on_a_surface_and_only_them()
+    {
+        var before = LoopTimes.Default with { SurfaceMinutes = LoopTimes.DefaultStationMinutes };
+        LoopCandidate[] stanton = [.. HullB.Value.Where(c => c.System == StarSystem.Stanton)];
+        var old = Loops.Rank(stanton, LoopSort.PerHour, before).ToList();
+        var now = Loops.Rank(stanton, LoopSort.PerHour, LoopTimes.Default).ToList();
+
+        output.WriteLine("before → after · ~aUEC/h before → after · surface landings · row");
+        foreach (var c in now)
+        {
+            var (was, @is) = (old.IndexOf(c) + 1, now.IndexOf(c) + 1);
+            output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"{(was == @is ? "  " : "* ")}{was,3} → {@is,3} · {c.PerHour(before) ?? 0,9:N0} → {c.PerHour(LoopTimes.Default) ?? 0,9:N0} · {c.SurfaceLandings} · {c.Kind} {c.Start} > {string.Join(">", c.Stations.Select(PlaceNames.Short))}{(c.Kind == LoopKind.Direct ? " " + c.Contracts[0].Template.Title : "")}"));
+        }
+
+        stanton.Should().OnlyContain(c => c.SurfaceLandings == 0
+            ? c.PerHour(LoopTimes.Default) == c.PerHour(before)
+            : c.PerHour(LoopTimes.Default) > c.PerHour(before));
+    }
+
     private static LoopCandidate Ring(string hub) => HullB.Value.Single(c => c.Kind == LoopKind.LocalRing && c.Start == hub);
 
     private static string[] Short(string planet, params string[] codes) =>

@@ -32,10 +32,13 @@ public enum LoopSort
 }
 
 /// <summary>
-/// The player's times for the hourly figure (design §4.7, defaults 10 min / 20 s / 4 min): per landing, per crate and
-/// per long jump. A short quantum leg (≤ <see cref="Loops.LongJumpGm"/>) is part of the landing's time.
+/// The player's times for the hourly figure (design §4.7, defaults 10 min / 20 s / 4 min; K21a, D136: 7 min): per landing
+/// at a station, per crate, per long jump and per landing on a surface. A short quantum leg (≤ <see cref="Loops.LongJumpGm"/>)
+/// is part of the landing's time.
 /// </summary>
-public sealed record LoopTimes(int StationMinutes, int CrateSeconds, int JumpMinutes)
+/// <param name="SurfaceMinutes">A landing on a surface: Martin's measurement with a Hull B (09.12.2026, quantum exit →
+/// elevator usable → back in quantum, three times, median); the station's 10 min are design §4.7's, not measured.</param>
+public sealed record LoopTimes(int StationMinutes, int CrateSeconds, int JumpMinutes, int SurfaceMinutes = LoopTimes.DefaultSurfaceMinutes)
 {
     public const int DefaultStationMinutes = 10;
 
@@ -43,7 +46,9 @@ public sealed record LoopTimes(int StationMinutes, int CrateSeconds, int JumpMin
 
     public const int DefaultJumpMinutes = 4;
 
-    public static LoopTimes Default { get; } = new(DefaultStationMinutes, DefaultCrateSeconds, DefaultJumpMinutes);
+    public const int DefaultSurfaceMinutes = 7;
+
+    public static LoopTimes Default { get; } = new(DefaultStationMinutes, DefaultCrateSeconds, DefaultJumpMinutes, DefaultSurfaceMinutes);
 }
 
 /// <summary>
@@ -62,6 +67,8 @@ public sealed record LoopTimes(int StationMinutes, int CrateSeconds, int JumpMin
 /// <param name="Total">Contracts; for <see cref="LoopKind.SystemWide"/> the four hubs.</param>
 /// <param name="NeedsScansAt">The first hub of the system-wide loop no scan has shown an edge from; null otherwise.</param>
 /// <param name="Alike">Direct runs that differ only in their commodity, shown as one row.</param>
+/// <param name="SurfaceLandings">Landings (the start and the stations) on a surface: a place whose position is no station
+/// (<see cref="MapNodes.IsStation"/>; K21a, D136); a place without a position counts as a station.</param>
 public sealed record LoopCandidate(
     LoopKind Kind,
     StarSystem System,
@@ -76,7 +83,8 @@ public sealed record LoopCandidate(
     int Observed,
     int Total,
     string? NeedsScansAt = null,
-    int Alike = 1)
+    int Alike = 1,
+    int SurfaceLandings = 0)
 {
     /// <summary>Every station and the start again at the end.</summary>
     public int Landings => Stations.Count + 1;
@@ -92,9 +100,13 @@ public sealed record LoopCandidate(
     /// <summary>aUEC per crate (K16): where the crates, not the route, cost the time; null without a reward or crates.</summary>
     public double? PerCrate => Reward is { } reward && Crates > 0 ? (double)reward / Crates : null;
 
-    /// <summary>The loop's time under <paramref name="times"/>: landings, crates and long jumps (design §4.7).</summary>
+    /// <summary>
+    /// The loop's time under <paramref name="times"/>: landings at a station and on a surface, crates and long jumps
+    /// (design §4.7; K21a, D136).
+    /// </summary>
     public double Hours(LoopTimes times) =>
-        ((Landings * times.StationMinutes * 60.0) + (Crates * times.CrateSeconds) + (LongJumps * times.JumpMinutes * 60.0)) / 3600;
+        (((Landings - SurfaceLandings) * times.StationMinutes * 60.0) + (SurfaceLandings * times.SurfaceMinutes * 60.0)
+            + (Crates * times.CrateSeconds) + (LongJumps * times.JumpMinutes * 60.0)) / 3600;
 
     /// <summary>~aUEC/h; null without a reward. The travel to the start is not in it (D124).</summary>
     public double? PerHour(LoopTimes times) => Reward is { } reward ? reward / Hours(times) : null;

@@ -557,10 +557,10 @@ public sealed class RoutesViewModelTests
         _saved.Last().LoopsSort.Should().Be("loop");
 
         // Baijini's two long jumps weigh little when a jump is short, much when it is long.
-        model.TimesText.Should().Be("10 min · 20 s · 4 min");
+        model.TimesText.Should().Be("10/7 min · 20 s · 4 min", "per landing at a station and on a surface (K21a)");
         model.PreviousCommand.Execute("sort");
         model.Follow(RoutesSettings.Default with { Times = new RoutesTimes(10, 20, 1) });
-        model.TimesText.Should().Be("10 min · 20 s · 1 min");
+        model.TimesText.Should().Be("10/7 min · 20 s · 1 min");
         model.LoopRows.Select(r => r.Title).Take(2).Should().Equal("Everus Harbor ring", "Baijini Point ring");
         asked.Should().Be(0, "times and sort only rank");
     }

@@ -344,7 +344,8 @@ public static class Loops
             legs.Count(gm => gm > LongJumpGm),
             Travel(start, system, context),
             contracts.Count(c => context.Edges.ScuOf(c.Template) is not null),
-            contracts.Count);
+            contracts.Count,
+            SurfaceLandings: new[] { start }.Concat(stations).Count(p => context.Positions.Find(system, p) is { } at && !MapNodes.IsStation(at)));
     }
 
     // Each leg at the largest SCU a scan saw of its commodity, at most its band; else its upper band.

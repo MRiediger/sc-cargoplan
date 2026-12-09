@@ -311,8 +311,14 @@ public enum PlanBlockMode
 /// <param name="Station">Minutes per landing: docking, the elevator, the short jumps near it.</param>
 /// <param name="Crate">Seconds per crate, loaded and unloaded.</param>
 /// <param name="Jump">Minutes per long jump (over 10 Gm).</param>
+/// <param name="Surface">Minutes per landing on a surface (K21a, D136): missing or null = <see cref="LoopTimes.DefaultSurfaceMinutes"/>,
+/// Martin's measurement. Written only when not the default: v0.9.2 refuses an unknown key in routes (as
+/// <see cref="RoutesSettings.LoopsType"/>); <see cref="WithSurface"/> keeps it so.</param>
 public sealed record RoutesTimes(
-    int Station = LoopTimes.DefaultStationMinutes, int Crate = LoopTimes.DefaultCrateSeconds, int Jump = LoopTimes.DefaultJumpMinutes)
+    int Station = LoopTimes.DefaultStationMinutes,
+    int Crate = LoopTimes.DefaultCrateSeconds,
+    int Jump = LoopTimes.DefaultJumpMinutes,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Surface = null)
 {
     public const int MinStation = 1;
 
@@ -326,11 +332,22 @@ public sealed record RoutesTimes(
 
     public const int MaxJump = 30;
 
+    public const int MinSurface = 1;
+
+    public const int MaxSurface = 60;
+
     public static RoutesTimes Default { get; } = new();
+
+    /// <summary>Minutes per landing on a surface: <see cref="Surface"/> or its default.</summary>
+    [JsonIgnore]
+    public int SurfaceMinutes => Surface ?? LoopTimes.DefaultSurfaceMinutes;
 
     /// <summary>The times as Core ranks with them.</summary>
     [JsonIgnore]
-    public LoopTimes Loop => new(Station, Crate, Jump);
+    public LoopTimes Loop => new(Station, Crate, Jump, SurfaceMinutes);
+
+    /// <summary>These times with <paramref name="minutes"/> per surface landing; the default as null, so it isn't written.</summary>
+    public RoutesTimes WithSurface(int minutes) => this with { Surface = minutes == LoopTimes.DefaultSurfaceMinutes ? null : minutes };
 }
 
 /// <summary>

@@ -25,6 +25,7 @@ public class LoopsTests
     private const string ArcL1 = "ARC-L1 Wide Forest Station";
     private const string Ruin = "Ruin Station";
     private const string Checkmate = "Checkmate";
+    private const string Lorville = "Lorville";
     private const string MicL1 = "MIC-L1 Shallow Frontier Station";
     private const string MicL2 = "MIC-L2 Long Forest Station";
     private const string MicL5 = "MIC-L5 Modern Icarus Station";
@@ -41,6 +42,7 @@ public class LoopsTests
         At(Baijini, -23, -5), At(Tressler, -10, -40), At(Seraphim, 30, -10), At(ArcL1, -24, -5),
         At(MicL1, -9, -38), At(MicL2, -12, -41), At(MicL5, -10, -45),
         At(Ruin, 0, 0, StarSystem.Pyro), At(Checkmate, 5, 0, StarSystem.Pyro),
+        new(Lorville, Lorville, StarSystem.Stanton, "LandingZone", "Hurston", 0.5e9, 0.1e9, 0, []),
     ]);
 
     private static readonly HaulLeg[] FourTin = [Leg("Tin", 41, 72), Leg("Tin", 41, 72), Leg("Tin", 41, 72), Leg("Tin", 41, 72)];
@@ -443,6 +445,29 @@ public class LoopsTests
         // 6 × 10 min + 75 × 20 s + 4 × 4 min = 101 min.
         ring.PerHour(LoopTimes.Default).Should().BeApproximately(1_010_000 / (101 / 60.0), 1e-6);
         ring.PerLanding.Should().BeApproximately(1_010_000 / 6.0, 1e-9);
+    }
+
+    [Fact]
+    public void A_surface_landing_takes_the_surface_time_instead_of_the_stations()
+    {
+        // K21a (D136): 6 landings, 2 of them on a surface: 4 × 10 min + 2 × 7 min + 75 × 20 s + 4 × 4 min = 95 min.
+        var ring = Made(LoopKind.LocalRing, 1_010_000, stations: 5, crates: 75, longJumps: 4) with { SurfaceLandings = 2 };
+
+        LoopTimes.Default.SurfaceMinutes.Should().Be(7, "Martin's measurement with a Hull B, 09.12.2026");
+        ring.Hours(LoopTimes.Default).Should().BeApproximately(95 / 60.0, 1e-9);
+        ring.Hours(LoopTimes.Default with { SurfaceMinutes = 10 }).Should().BeApproximately(101 / 60.0, 1e-9, "a surface as long as a station is the old model");
+        (ring with { SurfaceLandings = 6 }).Hours(LoopTimes.Default).Should().BeApproximately((6 * 7 + 25 + 16) / 60.0, 1e-9);
+        ring.PerLanding.Should().BeApproximately(1_010_000 / 6.0, 1e-9, "per landing counts every landing alike");
+    }
+
+    [Fact]
+    public void A_loop_counts_its_landings_on_a_surface_by_the_places_type()
+    {
+        var loop = For([Direct([Lorville])]).Single(l => l.Kind == LoopKind.Direct);
+
+        loop.SurfaceLandings.Should().Be(1, "Lorville is a landing zone, Everus a station");
+        loop.Hours(LoopTimes.Default).Should().BeApproximately(((10 + 7) * 60 + (loop.Crates * 20)) / 3600.0, 1e-9);
+        For([Direct([L1])]).Single(l => l.Kind == LoopKind.Direct).SurfaceLandings.Should().Be(0);
     }
 
     private static readonly ObservationKey TinKey = new(HaulContractor.Covalex, HaulRank.Senior, HaulSize.Medium, false, 289_000, ["Tin"]);

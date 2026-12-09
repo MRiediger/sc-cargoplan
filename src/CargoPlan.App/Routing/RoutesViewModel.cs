@@ -367,9 +367,9 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
     public string TypeLabel => Types[_type].Label;
 
     /// <summary>The loops' times as the settings window sets them, shown, not edited here (T13.4).</summary>
-    public string TimesText => Invariant($"{_settings.Times.Station} min · {_settings.Times.Crate} s · {_settings.Times.Jump} min");
+    public string TimesText => Invariant($"{_settings.Times.Station}/{_settings.Times.SurfaceMinutes} min · {_settings.Times.Crate} s · {_settings.Times.Jump} min");
 
-    public string TimesToolTip => "Time per landing · per crate · per long jump (over 10 Gm), for ~aUEC/h; set them in Settings → Plan tab";
+    public string TimesToolTip => "Time per landing at a station / on a surface · per crate · per long jump (over 10 Gm), for ~aUEC/h; set them in Settings → Plan tab";
 
     /// <summary>The loop list (T13.4): ranked by the sort, the system filter's system only.</summary>
     [ObservableProperty]
