@@ -121,7 +121,7 @@ Stand 08.12.2026: `ships-2026.12.1` ist nicht veröffentlicht (Latest `ships-202
 Planphase, ratifiziert durch Freigabe):** B21 wird in diesem Repo gebaut und gegen `ships-2026.12` getestet, ohne auf
 die Shipdata-Session zu warten; K20 kommt nach B21 auf `main`.
 
-### [ ] K21c Local hauling im Planer (D138)
+### [x] K21c Local hauling im Planer (D138) (09.12.2026)
 
 **Warum:** Martin will auch die Covalex-Local-Verträge („Hauling - Local“, Design §7.2) mitplanen. Vorher legte ein
 Local-Scan die Mission in den Cargo-Reiter, im Planer war er Unmatched (`Board.Matchable` kannte Local nicht); Matrix und
@@ -212,6 +212,8 @@ die Doku-Ergänzung zum Mechanismus; alle Punkte Präzisierung in der Planphase,
 Logzeile `matched … · Stanton1 local` (bzw. Stanton4), danach eine Zeile in Loops (Area Local) ab dem Pickup des
 Vertrags, wenn er ein Direct ist (ein Pendel braucht einen Scan je Richtung); Abschnitt „Local“ im Rezept nur bei
 Pickup am Hub; F3 sagt „fits as …“; Stellar und Planetary unverändert (Golden).
+
+**Abnahme (09.12.2026, Martin):** K21c abgenommen. Danach K21b.
 
 ### [x] K21a Planetary im Planer (F21, D136) (09.12.2026)
 
