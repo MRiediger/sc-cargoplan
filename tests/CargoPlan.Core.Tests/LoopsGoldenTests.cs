@@ -17,8 +17,6 @@ public class LoopsGoldenTests(ITestOutputHelper output)
 {
     private const string GoldenVariable = "CARGOPLAN_LOOPS_GOLDEN";
 
-    private static readonly DateTime Monday = new(2026, 11, 23, 10, 0, 0, DateTimeKind.Utc);
-
     private static readonly Lazy<HaulingData> Data = new(() =>
         ((HaulingLoad.Loaded)HaulingFiles.Load(ActiveShipData.ReadBaseline(ActiveShipData.BaselineFolder))).Data);
 
@@ -31,7 +29,7 @@ public class LoopsGoldenTests(ITestOutputHelper output)
         }
 
         var (templates, positions) = (Data.Value.Templates, Data.Value.Positions);
-        var scans = StellarScans(templates);
+        var scans = SyntheticScans.Stellar(templates);
         List<string> lines = [];
         List<string> planetary = [];
         foreach (var observation in scans.Entries)
@@ -83,38 +81,4 @@ public class LoopsGoldenTests(ITestOutputHelper output)
         MatchResult.Ambiguous a => "ambiguous " + string.Join(",", a.Candidates.Select(c => c.Uuid)),
         _ => "none",
     };
-
-    // One scan of every Covalex stellar template of Stanton, in uuid order: from its pickup (the hub for an empty side,
-    // D121; a hub in turn for a system-wide one) to its drop-offs (the other hubs where the data name none), every leg at
-    // its upper band. Deterministic, not realistic: it gives the system-wide templates edges and every matching rule work.
-    private static Observations StellarScans(IReadOnlyList<HaulTemplate> templates)
-    {
-        string[] hubs = [.. BoardHubs.ByArea.OrderBy(h => h.Key, StringComparer.Ordinal).Select(h => h.Value)];
-        var observations = Observations.Empty;
-        var turn = 0;
-        foreach (var t in templates
-            .Where(t => t is { Contractor: HaulContractor.Covalex, MissionType: HaulMissionType.Stellar, System: StarSystem.Stanton })
-            .OrderBy(t => t.Uuid, StringComparer.Ordinal))
-        {
-            var hub = hubs[turn++ % hubs.Length];
-            IReadOnlyList<string> pickups = BoardHubs.Pickups(t).Places is { Count: > 0 } pool ? pool : [hub];
-            string[] dropoffs = [.. (BoardHubs.Dropoffs(t).Places is { Count: > 0 } drop ? drop : hubs).Where(p => p != pickups[0]).Distinct()];
-            if (dropoffs.Length == 0)
-            {
-                continue;
-            }
-
-            var (from, to) = t.Shape switch
-            {
-                HaulShape.SingleToMulti => ((string[])[pickups[0]], dropoffs.Take(t.Stops).ToArray()),
-                HaulShape.MultiToSingle => ([.. pickups.Where(p => p != dropoffs[0]).Distinct().Take(t.Stops)], [dropoffs[0]]),
-                _ => ([pickups[0]], [dropoffs[0]]),
-            };
-            var key = new ObservationKey(HaulContractor.Covalex, t.Rank, t.Size, t.Direct, t.Reward ?? 0, [.. t.Legs.Select(l => l.Commodity)]);
-            ObservedDelivery[] deliveries = [.. t.Legs.Select((leg, i) => new ObservedDelivery(to[i % to.Length], leg.Commodity, leg.MaxScu))];
-            observations = observations.Record(new ObservedScan(key, null, from, deliveries, Monday));
-        }
-
-        return observations;
-    }
 }

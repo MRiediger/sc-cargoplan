@@ -30,8 +30,9 @@ public static class Loops
     public const double TieGm = 0.1;
 
     /// <summary>
-    /// Every loop for <paramref name="ship"/> at <paramref name="rank"/>: per Stanton hub its ring and its direct runs, the
-    /// system-wide ring from <paramref name="hub"/>, a ring per Pyro station for <paramref name="faction"/> (null = both
+    /// Every loop for <paramref name="ship"/> at <paramref name="rank"/>: per Stanton hub its ring, its direct runs and
+    /// shuttles, and its area's planetary runs and shuttles from where they pick up (K21a, D136), the system-wide ring from
+    /// <paramref name="hub"/>, a ring per Pyro station for <paramref name="faction"/> (null = both
     /// sides, a variant's two sides once). <paramref name="hub"/> is where the player is (routes.hub): the travel to each
     /// loop's start is measured from it, and the system-wide ring starts there. <paramref name="fits"/> keeps the planner's
     /// answers for the next ranking (after a scan nearly all are the same); the list is the same with or without it.
@@ -58,6 +59,7 @@ public static class Loops
 
             loops.AddRange(Directs(board, start, context));
             loops.AddRange(Shuttles(board, start, context));
+            loops.AddRange(Planetary(board, context));
         }
 
         loops.Add(LeoRing(Board.For(templates, StarSystem.Stanton, BoardHubs.ByArea.Keys.Min(StringComparer.Ordinal)!, rank, null), hub, context));
@@ -220,23 +222,31 @@ public static class Loops
             .. board.Templates.Where(t => t.Direct && t.AreaKey == Board.StantonWide).Select(t => (t, Seen(t, hub, context.Edges))),
         ];
 
+        return Runs(board.System, hub, directs, to => Recipe.WaysBack(board, [to], hub, context.Ship, context.Cap, context.Fits), context);
+    }
+
+    // Each direct from start to the farthest of its places and back, with the first way back from there that fits; runs
+    // that differ only in their commodity are one row.
+    private static IEnumerable<LoopCandidate> Runs(
+        StarSystem system, string start, IEnumerable<(HaulTemplate Template, IReadOnlyList<string> Places)> directs, Func<string, IReadOnlyList<RecipeRole>> waysBack, Context context)
+    {
         List<LoopCandidate> runs = [];
         foreach (var (template, places) in directs.Where(d => Carried(d.Template)))
         {
-            if (Farthest(board.System, hub, places, context.Positions) is not { } to)
+            if (Farthest(system, start, places, context.Positions) is not { } to)
             {
                 continue;
             }
 
-            var role = Recipe.Role(template, [to], context.Cap, hub);
+            var role = Recipe.Role(template, [to], context.Cap, start);
             if (!Recipe.Fits(context.Ship, context.Cap, [role], context.Fits))
             {
                 continue;
             }
 
             // A run lands only at its place: a way back with one pickup there (a ring of one station takes no other).
-            RecipeRole[] contracts = [role, .. Recipe.WaysBack(board, [to], hub, context.Ship, context.Cap, context.Fits)];
-            runs.Add(Candidate(LoopKind.Direct, board.System, hub, [to], contracts, context));
+            RecipeRole[] contracts = [role, .. waysBack(to)];
+            runs.Add(Candidate(LoopKind.Direct, system, start, [to], contracts, context));
         }
 
         return runs
@@ -247,24 +257,60 @@ public static class Loops
     // From start to each place a contract of the board goes to and back (K20, D135): every contract there that fits the
     // empty ship (directs too, all go to one place), then every one back, which is empty again there, accepted at the
     // place; a row only where both ways have one, else it is a direct run.
-    private static IEnumerable<LoopCandidate> Shuttles(Board board, string start, Context context)
-    {
-        string[] places =
-        [
-            .. board.Local.Where(t => PlaceToPlace(t) && BoardHubs.Pickups(t).Places.Contains(start)).SelectMany(t => BoardHubs.Dropoffs(t).Places)
-                .Concat(board.Templates.Where(t => t.AreaKey == Board.StantonWide && PlaceToPlace(t)).SelectMany(t => Seen(t, start, context.Edges)))
-                .Where(p => p != start).Distinct(StringComparer.Ordinal).Order(PlaceNames.Order),
-        ];
+    private static IEnumerable<LoopCandidate> Shuttles(Board board, string start, Context context) =>
+        Shuttles(
+            board.System,
+            start,
+            board.Local.Where(t => PlaceToPlace(t) && BoardHubs.Pickups(t).Places.Contains(start)).SelectMany(t => BoardHubs.Dropoffs(t).Places)
+                .Concat(board.Templates.Where(t => t.AreaKey == Board.StantonWide && PlaceToPlace(t)).SelectMany(t => Seen(t, start, context.Edges))),
+            (from, to) => Between(board, from, to, context),
+            context);
 
+    private static IEnumerable<LoopCandidate> Shuttles(StarSystem system, string start, IEnumerable<string> to, Func<string, string, RecipeRole[]> between, Context context)
+    {
+        string[] places = [.. to.Where(p => p != start).Distinct(StringComparer.Ordinal).Order(PlaceNames.Order)];
         foreach (var place in places)
         {
-            var outbound = Recipe.Pick(Between(board, start, place, context), context.Ship, context.Cap, [], fits: context.Fits, directs: Recipe.MaxContracts);
+            var outbound = Recipe.Pick(between(start, place), context.Ship, context.Cap, [], fits: context.Fits, directs: Recipe.MaxContracts);
             var back = outbound.Count == 0
                 ? []
-                : Recipe.Pick(Between(board, place, start, context), context.Ship, context.Cap, [], fits: context.Fits, directs: Recipe.MaxContracts);
+                : Recipe.Pick(between(place, start), context.Ship, context.Cap, [], fits: context.Fits, directs: Recipe.MaxContracts);
             if (back.Count > 0)
             {
-                yield return Candidate(LoopKind.Shuttle, board.System, start, [place], [.. outbound, .. back.Select(r => Recipe.AcceptedAt(r, place, start))], context);
+                yield return Candidate(LoopKind.Shuttle, system, start, [place], [.. outbound, .. back.Select(r => Recipe.AcceptedAt(r, place, start))], context);
+            }
+        }
+    }
+
+    // K21a (D136): the area's planetary contracts as direct runs and shuttles from each place they pick up at (a pool of
+    // up to five places, or where a scan saw them leave, PlanetaryReach), ways back only planetary ones; never in the
+    // hub's ring or the LEO ring. The travel is from routes.hub as for every loop.
+    private static IEnumerable<LoopCandidate> Planetary(Board board, Context context)
+    {
+        HaulTemplate[] planetary = [.. board.Planetary.Where(Carried)];
+        var edges = context.Edges;
+        bool PicksUpAt(HaulTemplate t, string place) => PlanetaryReach.PicksUpAt(t, place, edges);
+
+        RecipeRole[] Between(string from, string to) =>
+        [
+            .. planetary.Where(t => PlanetaryReach.PlaceToPlace(t) && PicksUpAt(t, from) && PlanetaryReach.To(t, from, edges).Contains(to))
+                .Select(t => Recipe.Role(t, [to], context.Cap, from)),
+        ];
+
+        foreach (var start in PlanetaryReach.Starts(planetary, edges))
+        {
+            var directs = planetary.Where(t => t.Direct && PicksUpAt(t, start)).Select(t => (t, PlanetaryReach.To(t, start, edges)));
+            IReadOnlyList<RecipeRole> WaysBack(string to) =>
+                Recipe.WaysBack(planetary, [to], start, PicksUpAt, (t, at) => PlanetaryReach.To(t, at, edges).Contains(start), context.Ship, context.Cap, context.Fits);
+            foreach (var run in Runs(board.System, start, directs, WaysBack, context))
+            {
+                yield return run;
+            }
+
+            var places = planetary.Where(t => PlanetaryReach.PlaceToPlace(t) && PicksUpAt(t, start)).SelectMany(t => PlanetaryReach.To(t, start, edges));
+            foreach (var shuttle in Shuttles(board.System, start, places, Between, context))
+            {
+                yield return shuttle;
             }
         }
     }

@@ -43,6 +43,53 @@ public sealed class ObservedEdgesTests
         (edges.Matched, edges.Ambiguous, edges.None).Should().Be((1, 0, 0));
     }
 
+    // K21a (D136): one key on four planets (Rookie Direct XS Quartz for 50,250). Scanned on Hurston and on microTech it is
+    // one observation (the key has no area), and its places lie in two areas: each area's places go to that area's template.
+    [Fact]
+    public void A_planetary_observation_over_two_areas_gives_each_areas_template_its_own_edges()
+    {
+        var hurston = T([], [], reward: 50_250, rank: HaulRank.Rookie, size: HaulSize.Xs, direct: true, areaKey: "Stanton1",
+            type: HaulMissionType.Planetary, legs: [Leg("Quartz", 6, 12, CrateSize.Two)]);
+        var microTech = hurston with { Uuid = "microTech", AreaKey = "Stanton4" };
+        var key = new ObservationKey(HaulContractor.Covalex, HaulRank.Rookie, HaulSize.Xs, true, 50_250, ["Quartz"]);
+        var seen = new Observations([Observation.Of(Delivered(key, [PlanetsTests.Lorville], (PlanetsTests.Ita, "Quartz", 10)))
+            .With(Delivered(key, [PlanetsTests.NewBabbage], (PlanetsTests.Tressler, "Quartz", 12)))]);
+
+        var edges = ObservedEdges.From(seen, [hurston, microTech], PlanetsTests.World);
+
+        edges.Of(hurston).Should().BeEquivalentTo([new ObservedEdge(PlanetsTests.Lorville, PlanetsTests.Ita, 2, Monday)]);
+        edges.Of(microTech).Should().BeEquivalentTo([new ObservedEdge(PlanetsTests.NewBabbage, PlanetsTests.Tressler, 2, Monday)]);
+        (edges.Matched, edges.Ambiguous, edges.None).Should().Be((1, 0, 0), "one observation, matched in both its areas");
+        TemplateMatch.Find(seen.Entries[0], [hurston, microTech], PlanetsTests.World).Should().BeOfType<MatchResult.None>("as a whole it lies in two areas");
+    }
+
+    [Fact]
+    public void A_stellar_key_of_two_local_blocks_seen_at_both_hubs_stays_unmatched_as_before()
+    {
+        // Each half would match its block; the whole lies outside both pools. K21a splits only for planetary templates.
+        var hurston = T([], [PlanetsTests.L1], reward: 60_000, legs: [Leg("Quartz", 1, 64)]);
+        var microTech = hurston with { Uuid = "microTech-local", AreaKey = "Stanton4", DropoffPool = [PlanetsTests.NewBabbage] };
+        var key = new ObservationKey(HaulContractor.Covalex, HaulRank.Senior, HaulSize.Medium, false, 60_000, ["Quartz"]);
+        var seen = new Observations([Observation.Of(Delivered(key, [PlanetsTests.Everus], (PlanetsTests.L1, "Quartz", 10)))
+            .With(Delivered(key, [PlanetsTests.Tressler], (PlanetsTests.NewBabbage, "Quartz", 12)))]);
+
+        var edges = ObservedEdges.From(seen, [hurston, microTech], PlanetsTests.World);
+
+        (edges.Of(hurston).Count, edges.Of(microTech).Count).Should().Be((0, 0));
+        (edges.Matched, edges.Ambiguous, edges.None).Should().Be((0, 0, 1));
+    }
+
+    [Fact]
+    public void A_stellar_observation_over_two_areas_is_never_split()
+    {
+        // The system-wide Tin goes from Everus (Hurston) to Baijini, Tressler and Seraphim: matched whole, as before.
+        var edges = ObservedEdges.From(Seen(Scan(Tin, [PlanetsTests.Everus], (PlanetsTests.Baijini, "Tin", 113), (PlanetsTests.Tressler, "Tin", 129), (PlanetsTests.Seraphim, "Tin", 91))),
+            [SystemWide], PlanetsTests.World);
+
+        edges.Of(SystemWide).Should().HaveCount(3);
+        (edges.Matched, edges.Ambiguous, edges.None).Should().Be((1, 0, 0));
+    }
+
     [Fact]
     public void A_system_wide_template_leaves_the_line_below_the_matrix_once_observed()
     {
@@ -161,7 +208,10 @@ public sealed class ObservedEdgesTests
     private static Observations Seen(params Observation[] entries) => new(entries);
 
     private static Observation Scan(ObservationKey key, string[] pickups, params (string Destination, string Commodity, int Scu)[] deliveries) =>
-        Observation.Of(new ObservedScan(key, null, pickups, [.. deliveries.Select(d => new ObservedDelivery(d.Destination, d.Commodity, d.Scu))], Monday));
+        Observation.Of(Delivered(key, pickups, deliveries));
+
+    private static ObservedScan Delivered(ObservationKey key, string[] pickups, params (string Destination, string Commodity, int Scu)[] deliveries) =>
+        new(key, null, pickups, [.. deliveries.Select(d => new ObservedDelivery(d.Destination, d.Commodity, d.Scu))], Monday);
 
     private static StarPosition Position(string name, StarSystem system) => new(name, name, system, "Manmade", null, 0, 0, 0, []);
 }

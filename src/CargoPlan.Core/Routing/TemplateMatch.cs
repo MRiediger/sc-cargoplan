@@ -89,6 +89,25 @@ public static class TemplateMatch
         return found.Count == 1 ? new MatchResult.Matched(found[0]) : new MatchResult.Ambiguous(found);
     }
 
+    /// <summary>
+    /// <paramref name="observation"/> split by the area of its places (K21a, D136): one part per area its known places lie
+    /// in, each with only those places; the whole where they lie in one area or none. The key has no area, so scans of one
+    /// planetary variant on two planets are one observation; its parts are each planet's (<see cref="ObservedEdges.From"/>).
+    /// </summary>
+    internal static IReadOnlyList<Observation> ByArea(Observation observation, Positions positions)
+    {
+        var system = observation.Key.System;
+        string? AreaOf(string place) => positions.Resolve(system, place) is { } position ? BoardHubs.AreaOf(position, positions) : null;
+        var areas = Areas(Resolved(observation.Pickups.Concat(observation.Destinations), system, positions), system, positions);
+        return areas.Count < 2
+            ? [observation]
+            : [.. areas.Select(area => observation with
+            {
+                Pickups = [.. observation.Pickups.Where(p => AreaOf(p) == area)],
+                Destinations = [.. observation.Destinations.Where(p => AreaOf(p) == area)],
+            })];
+    }
+
     /// <summary>The places a list names, each once: its position's name, or the name as read where no position answers to it.</summary>
     private static List<Place> Resolved(IEnumerable<string> places, StarSystem system, Positions positions) =>
         [.. places.Select(p => positions.Resolve(system, p) is { } position ? new Place(position.Name, true) : new Place(p, false)).Distinct()];

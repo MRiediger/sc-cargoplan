@@ -1173,7 +1173,9 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
                 ? Invariant($"{Short(reward)}{Plus(loop)}/loop · {(used is null ? "~" : "")}{Short((long)perHour!.Value)}{Plus(loop)}/h · {Short((long)loop.PerLanding!.Value)}{Plus(loop)}/landing")
                     + (loop.PerCrate is { } perCrate ? Invariant($" · {Fine(perCrate)}{Plus(loop)}/crate") : "")
                 : "– aUEC: no reward in the game data, a scan shows it";
-            details = Invariant($"{loop.Landings} landings · {loop.Crates} crates · {loop.Legs} jumps ({loop.LongJumps} long) · {travel} · {status}");
+            // K21a (D136): the landings on a surface count their own time.
+            var surface = loop.SurfaceLandings > 0 ? Invariant($" ({loop.SurfaceLandings} surface)") : "";
+            details = Invariant($"{loop.Landings} landings{surface} · {loop.Crates} crates · {loop.Legs} jumps ({loop.LongJumps} long) · {travel} · {status}");
         }
 
         string[] trip = [loop.Start, .. loop.Stations, loop.Start];
@@ -1193,7 +1195,8 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
             ({ } m, _) => Invariant($"\nmeasured {m.Count}× · {Median(m)} – not used"),
         });
 
-        var hub = loop.Kind != LoopKind.SystemWide && loop.System == StarSystem.Stanton ? loop.Start : null;
+        // A row from a planetary pickup (K21a) has no recipe: none stands at an outpost.
+        var hub = loop.Kind != LoopKind.SystemWide && loop.System == StarSystem.Stanton && BoardHubs.ByArea.Values.Contains(loop.Start) ? loop.Start : null;
         return new(loop, TypeOf(loop.Kind), title, figures, details, tip.ToString(), !loop.HasNumbers, hub);
     }
 
@@ -1233,12 +1236,22 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
 
     private (IReadOnlyList<string> Lines, string? Summary, string? Note) Shown(Recipe recipe, Ship ship) =>
     (
-        [.. recipe.Outbound.Concat(recipe.Returns).Select(Line)],
+        [.. recipe.Outbound.Concat(recipe.Returns).Select(Line), .. PlanetaryLines(recipe, ship)],
         recipe.Outbound.Count == 0
             ? null
             : Invariant(
                 $"Σ {recipe.RewardSum:N0} out · +{recipe.ReturnSum:N0} back = {recipe.RewardSum + recipe.ReturnSum:N0} aUEC · worst case {recipe.WorstScu}/{ship.TotalScu} SCU in {recipe.Crates} crates · fits {ship.Name}"),
         recipe.Note);
+
+    // K21a (D136): the trip to the surface after the ways back, "Planetary (surface)", its lines and its own sum.
+    private IEnumerable<string> PlanetaryLines(Recipe recipe, Ship ship) => recipe.Planetary.Count == 0
+        ? []
+        :
+        [
+            "Planetary (surface)",
+            .. recipe.Planetary.Select(Line),
+            Invariant($"Σ {recipe.Planetary.Sum(r => r.Template.Reward ?? 0):N0} aUEC · worst case {recipe.Planetary.Sum(r => r.WorstScu)}/{ship.TotalScu} SCU in {recipe.Planetary.Sum(r => r.Crates)} crates"),
+        ];
 
     // "Bulk · Senior Rank - Medium Cargo Haul · 325,250 aUEC · 41–432 SCU in 16s · HUR-L1, HUR-L2"
     private string Line(RecipeRole role)
