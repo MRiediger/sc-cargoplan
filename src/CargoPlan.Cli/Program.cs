@@ -99,6 +99,12 @@ int Plan(PlanCommand plan)
         Console.Error.WriteLine($"Skipped: {problem.Message}");
     }
 
+    // A second file of one ship (B21, D137): "Skipped: Ship file hyun.json skipped: …" reads twice, so the message alone.
+    foreach (var duplicate in catalog.Duplicates)
+    {
+        Console.Error.WriteLine(duplicate.Message);
+    }
+
     return (catalog, data);
 }
 

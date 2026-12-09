@@ -288,6 +288,11 @@ public partial class App : Application
         {
             _activeShipData = active;
             AppLog.Write(ShipDataLog, $"in use: {active}, {ships.Ships.Count} ships");
+            foreach (var duplicate in ships.Duplicates)
+            {
+                AppLog.Write(ShipDataLog, duplicate.Message);
+            }
+
             return (ships, active);
         }
     }
@@ -469,6 +474,7 @@ public partial class App : Application
         };
         viewModel.SetNotice(NoticeSource.Settings, loaded.Problem);
         viewModel.SetNotice(NoticeSource.Outlines, OverlayViewModel.OutlinesNoticeText(outlines.Problems));
+        viewModel.SetNotice(NoticeSource.ShipDuplicates, OverlayViewModel.ShipDuplicatesNoticeText(ships.Duplicates));
         viewModel.SetNotice(NoticeSource.Ship, shipNotice);
 
         // Before any window: their DynamicResources find the theme from the first layout on. The settings window
@@ -629,13 +635,14 @@ public partial class App : Application
     /// The plan saver before the start plan is shown: a --plan file becomes plan.json this way, without a rule of its own.
     /// A plan from plan.json is written back once, unchanged. The saver learns from the load whether plan.json couldn't be
     /// read, and keeps it aside before its first write (B13, D106). An older file's ContractTracker captures come in as scans,
-    /// and the Plan notice says so (D107).
+    /// and the Plan notice says so (D107). A plan naming a skipped second file of the ship is the ship's, and the saver
+    /// keeps the file's id until the player chooses a ship (B21 K1).
     /// </summary>
     private void ComposeStartPlan(OverlayParts parts, StartOptions options)
     {
         var viewModel = parts.ViewModel;
-        var loaded = PlanStore.LoadStart(PlanStore.DefaultPath, options.PlanPath, parts.Ship);
-        _planSaver = new PlanSaver(parts.Overlay, viewModel, PlanStore.DefaultPath, loaded.Unreadable, loaded.Notice);
+        var loaded = PlanStore.LoadStart(PlanStore.DefaultPath, options.PlanPath, parts.Ship, viewModel.Ships.ReplacedBy(parts.Ship.Id));
+        _planSaver = new PlanSaver(parts.Overlay, viewModel, PlanStore.DefaultPath, loaded.Unreadable, loaded.Notice, loaded.FileShipId);
         viewModel.SetNotice(NoticeSource.Plan, options.Problem ?? loaded.Problem ?? loaded.Notice);
         if (loaded.Plan is { } plan)
         {

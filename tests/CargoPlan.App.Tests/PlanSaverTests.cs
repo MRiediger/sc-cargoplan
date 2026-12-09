@@ -5,6 +5,7 @@ using CargoPlan.App.ViewModels;
 using CargoPlan.Core.Models;
 using CargoPlan.Core.Planning;
 using CargoPlan.Core.Plans;
+using CargoPlan.Core.Ships;
 using CargoPlan.Core.Tests;
 
 namespace CargoPlan.App.Tests;
@@ -217,6 +218,113 @@ public sealed class PlanSaverTests : IDisposable
 
             File.ReadAllText(Kept().Should().ContainSingle().Subject).Should().Be(Broken);
             PlanStore.Load(PlanPath, HullA).Plan!.Missions.Should().ContainSingle();
+        });
+    }
+
+    // --- A plan.json naming a skipped ship file (B21 K1, D137): the winner in memory, the file's id on disk ---
+
+    /// <summary>The Hull A's racks under the newer file's id, as ships-2026.12 has the Hyun.</summary>
+    private static readonly Ship Winner = HullA with { Id = "hy_n", Name = "GAMA Hyūn" };
+
+    private static readonly ShipCatalog WithDuplicate = new([HullA, Winner], [])
+    {
+        Duplicates = [new ShipDuplicate("hyun", "hy_n", ShipDuplicateKept.Newer)],
+    };
+
+    /// <summary>The start as App.ComposeStartPlan makes it on the winner, with the ids that count as its own.</summary>
+    private (OverlayViewModel Overlay, PlanSaver Saver, PlanLoad Loaded) StartOnWinner()
+    {
+        var loaded = PlanStore.LoadStart(PlanPath, null, Winner, WithDuplicate.ReplacedBy(Winner.Id));
+        var overlay = new OverlayViewModel(Winner, WithDuplicate);
+        var saver = new PlanSaver(new Window(), overlay, PlanPath, loaded.Unreadable, loaded.Notice, loaded.FileShipId);
+        overlay.ShowPlan(loaded.Plan!);
+        return (overlay, saver, loaded);
+    }
+
+    private byte[] WriteHyunPlan()
+    {
+        Directory.CreateDirectory(_folder);
+        PlanStore.Save(PlanPath, TestPlans.SplitAndShared(), 0, fileShipId: "hyun");
+        return File.ReadAllBytes(PlanPath);
+    }
+
+    [Fact]
+    public void A_plan_for_the_skipped_id_shows_on_the_winner_and_saves_back_byte_identical()
+    {
+        var before = WriteHyunPlan();
+
+        Sta.Run(() =>
+        {
+            var (overlay, saver, loaded) = StartOnWinner();
+            saver.Flush();
+
+            loaded.FileShipId.Should().Be("hyun");
+            overlay.Saved!.Plan.ShipId.Should().Be("hy_n", "Core holds one id: the ship's");
+            overlay.Saved.Plan.Crates.Should().Equal(TestPlans.SplitAndShared().Plan.Crates, "no replan, the crates stay as saved");
+            overlay.Notices.Should().NotContain(n => n.Contains("planned anew", StringComparison.Ordinal));
+            File.ReadAllBytes(PlanPath).Should().Equal(before);
+        });
+    }
+
+    [Fact]
+    public void A_change_on_the_winner_keeps_the_files_id()
+    {
+        WriteHyunPlan();
+
+        Sta.Run(() =>
+        {
+            var (overlay, saver, _) = StartOnWinner();
+            var riker = RikerDelivered();
+            overlay.ShowPlan(new SavedPlan(riker.Missions, riker.Plan with { ShipId = Winner.Id }, riker.CrateCap));
+            saver.Flush();
+
+            using var stream = File.OpenRead(PlanPath);
+            PlanFile.ReadShipId(stream).Should().Be("hyun");
+        });
+    }
+
+    [Fact]
+    public void A_ship_chosen_by_the_player_writes_its_own_id()
+    {
+        WriteHyunPlan();
+
+        Sta.Run(() =>
+        {
+            var (overlay, saver, _) = StartOnWinner();
+            overlay.ChangeShip(HullA);
+            saver.Flush();
+
+            using (var stream = File.OpenRead(PlanPath))
+            {
+                PlanFile.ReadShipId(stream).Should().Be("hull_a");
+            }
+
+            // Back on the winner by choice: its own id now, the file's is gone for the run.
+            overlay.ChangeShip(Winner);
+            saver.Flush();
+
+            using var again = File.OpenRead(PlanPath);
+            PlanFile.ReadShipId(again).Should().Be("hy_n");
+        });
+    }
+
+    [Fact]
+    public void Without_a_duplicate_the_start_and_save_stay_as_before()
+    {
+        Directory.CreateDirectory(_folder);
+        PlanStore.Save(PlanPath, TestPlans.SplitAndShared());
+        var before = File.ReadAllBytes(PlanPath);
+
+        Sta.Run(() =>
+        {
+            var loaded = PlanStore.LoadStart(PlanPath, null, HullA, FrozenShips.LoadAll().ReplacedBy(HullA.Id));
+            loaded.FileShipId.Should().BeNull();
+
+            var (overlay, saver) = Start();
+            overlay.ShowPlan(loaded.Plan!);
+            saver.Flush();
+
+            File.ReadAllBytes(PlanPath).Should().Equal(before);
         });
     }
 

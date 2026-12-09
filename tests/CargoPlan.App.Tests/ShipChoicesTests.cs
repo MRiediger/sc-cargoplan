@@ -49,6 +49,33 @@ public class ShipChoicesTests
         ShipChoices.Resolve(Catalog, null, "c2_hercules").Should().Be((C2, "Ship set to CRUS C2 Hercules from your plan."));
     }
 
+    // --- B21, D137: the id of a skipped ship file leads to the newer file's ship (P2, K1) ---
+
+    private static readonly Ship Hyun = FrozenShips.Load("hull_b") with { Id = "hy_n", Name = "GAMA Hyūn", Manufacturer = "GAMA" };
+
+    private static readonly ShipCatalog WithDuplicate = new([HullA, Hyun], [])
+    {
+        Duplicates = [new ShipDuplicate("hyun", "hy_n", ShipDuplicateKept.Newer)],
+    };
+
+    [Fact]
+    public void Resolve_takes_the_winner_for_the_settings_ship_of_a_skipped_file_quietly()
+    {
+        ShipChoices.Resolve(WithDuplicate, "hyun", null).Should().Be((Hyun, (string?)null));
+    }
+
+    [Fact]
+    public void Resolve_takes_the_winner_for_the_plans_ship_of_a_skipped_file()
+    {
+        ShipChoices.Resolve(WithDuplicate, null, "hyun").Should().Be((Hyun, "Ship set to GAMA Hyūn from your plan."));
+    }
+
+    [Fact]
+    public void The_selection_shows_a_skipped_file_neither_as_a_ship_nor_as_not_loaded()
+    {
+        ShipChoices.Of(WithDuplicate).Select(c => c.Id).Should().Equal("hy_n", "hull_a");
+    }
+
     [Theory]
     [InlineData("nope")]
     [InlineData("broken")]

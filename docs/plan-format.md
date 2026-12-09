@@ -183,6 +183,10 @@ order and the ticks stay; crate positions, manual moves and `loaded` don't. Each
 and goes `offShip`: it takes no room on the new ship, so only the cargo still on board is planned. If the missions don't fit as a
 whole plan, they go in mission by mission and the rest waits as "doesn't fit" in the legend. An amber line says
 "Plan was made for CRUS C2 Hercules, re-planned for MISC Hull A.", and the next save writes the plan for the new ship.
+
+A `shipId` naming a ship file skipped as the second file of the overlay's ship (`hyun` beside `hy_n` in
+`ships-2026.12`, D137) is no other ship: the plan loads as it is, crates and moves included, and every save writes the
+`shipId` the file had until the player chooses a ship in the header.
 Its crates are not checked against the old ship's racks; the crates against their missions still are.
 
 Without a `ship` in [settings.json](settings-format.md), the overlay takes the plan's ship instead, if it loads.

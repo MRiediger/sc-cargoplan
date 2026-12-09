@@ -31,13 +31,18 @@ public sealed class PlanSaver
     // the start's converted captures (D107), the kept file (D106), or both. Every successful save shows it again.
     private string? _notice;
 
+    // The skipped ship file's id the start plan names (B21 K1): written in place of the ship's until the player chooses one.
+    private string? _fileShipId;
+
     /// <param name="window">Its Closed event writes what is still pending.</param>
     /// <param name="keepUnreadable"><see cref="PlanLoad.Unreadable"/> of the start's load of <paramref name="path"/>.</param>
     /// <param name="notice"><see cref="PlanLoad.Notice"/> of the start's load: a hint, no problem, so a save keeps it.</param>
-    public PlanSaver(Window window, OverlayViewModel viewModel, string path, bool keepUnreadable = false, string? notice = null)
+    /// <param name="fileShipId"><see cref="PlanLoad.FileShipId"/> of the start's load.</param>
+    public PlanSaver(Window window, OverlayViewModel viewModel, string path, bool keepUnreadable = false, string? notice = null, string? fileShipId = null)
     {
         _keepUnreadable = keepUnreadable;
         _notice = notice;
+        _fileShipId = fileShipId;
         _window = window;
         _viewModel = viewModel;
         _path = path;
@@ -53,6 +58,11 @@ public sealed class PlanSaver
         {
             _timer.Stop();
             _timer.Start();
+        }
+        else if (e.PropertyName == nameof(OverlayViewModel.Ship))
+        {
+            // Only the header's change sets the ship after the start: the player chose, the file gets that id.
+            _fileShipId = null;
         }
     }
 
@@ -94,7 +104,7 @@ public sealed class PlanSaver
 
         try
         {
-            PlanStore.Save(_path, saved, _viewModel.LastScanNo);
+            PlanStore.Save(_path, saved, _viewModel.LastScanNo, _fileShipId);
             // A load or save problem is solved once the file is written; a hint stays (B14).
             _viewModel.SetNotice(NoticeSource.Plan, _notice);
         }

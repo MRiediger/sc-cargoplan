@@ -693,8 +693,8 @@ public class ShipLoaderTests
         act.Should().Throw<ShipNotFoundException>().Which.AvailableShipIds.Should().Equal("hull_a");
     }
 
-    /// <summary>A ships folder of its own per test, deleted afterwards.</summary>
-    private sealed class ShipFolder : IDisposable
+    /// <summary>A ships folder of its own per test, deleted afterwards; <see cref="ShipDuplicateTests"/> uses it too.</summary>
+    internal sealed class ShipFolder : IDisposable
     {
         public string Path { get; } = Directory.CreateTempSubdirectory("cargoplan-ships-").FullName;
 

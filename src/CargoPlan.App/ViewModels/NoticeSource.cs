@@ -17,6 +17,12 @@ public enum NoticeSource
     /// <summary>The outlines of the ship data in use or some of their entries didn't load (D62); set once at the start.</summary>
     Outlines,
 
+    /// <summary>
+    /// Ship files skipped as second files of a loaded ship (B21, D137); set once at the start, for the run. Its own source:
+    /// a ship change clears <see cref="Ship"/>, and the data's fault isn't the player's choice.
+    /// </summary>
+    ShipDuplicates,
+
     /// <summary>The first hologram that couldn't be shown in this run, and why (D63); cleared when one shows or the look is no hologram.</summary>
     Holo,
 

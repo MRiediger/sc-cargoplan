@@ -23,9 +23,11 @@ public static class PlanStore
     /// </summary>
     /// <returns>
     /// The plan or a problem, the last scan number given (D102, 0 without a plan), whether a file is there that couldn't
-    /// be read: the saver keeps that one aside (B13, D106), and the notice about converted captures.
+    /// be read: the saver keeps that one aside (B13, D106), the notice about converted captures, and the file's ship id
+    /// when it names a skipped file of <paramref name="ship"/> (B21 K1).
     /// </returns>
-    public static PlanLoad Load(string path, Ship ship)
+    /// <param name="sameShip">The ids of the files skipped for <paramref name="ship"/> (<c>ShipCatalog.ReplacedBy</c>); null or empty: none.</param>
+    public static PlanLoad Load(string path, Ship ship, IReadOnlySet<string>? sameShip = null)
     {
         if (!File.Exists(path))
         {
@@ -35,14 +37,17 @@ public static class PlanStore
         try
         {
             using var stream = File.OpenRead(path);
-            var (plan, lastScanNo, fromContractTracker) = PlanFile.ReadContent(stream, path, ship);
+            // Only with a skipped file (ships-2026.12): the id read once more, so the saver writes it back (B21 K1).
+            var fileShipId = sameShip is { Count: > 0 } && PlanFile.ReadShipId(stream) is { } id && sameShip.Contains(id) ? id : null;
+            stream.Position = 0;
+            var (plan, lastScanNo, fromContractTracker) = PlanFile.ReadContent(stream, path, ship, sameShip);
             var notice = FromContractTrackerText(fromContractTracker);
             if (notice is not null)
             {
                 AppLog.Write("Plan", $"{path}: {notice}");
             }
 
-            return new(plan, null, lastScanNo, Unreadable: false, notice);
+            return new(plan, null, lastScanNo, Unreadable: false, notice, fileShipId);
         }
         catch (Exception ex) when (ex is PlanFormatException or IOException or UnauthorizedAccessException)
         {
@@ -57,14 +62,14 @@ public static class PlanStore
     /// missing plan.json is the empty start. <see cref="PlanLoad.Unreadable"/> always speaks of plan.json
     /// (<paramref name="defaultPath"/>): the first save writes there, also the --plan plan (B13).
     /// </summary>
-    public static PlanLoad LoadStart(string defaultPath, string? planPath, Ship ship)
+    public static PlanLoad LoadStart(string defaultPath, string? planPath, Ship ship, IReadOnlySet<string>? sameShip = null)
     {
         if (planPath is null)
         {
-            return Load(defaultPath, ship);
+            return Load(defaultPath, ship, sameShip);
         }
 
-        var loaded = Load(planPath, ship);
+        var loaded = Load(planPath, ship, sameShip);
         if (loaded is { Plan: null, Problem: null })
         {
             loaded = loaded with { Problem = $"Plan file {planPath} not found." };
@@ -137,8 +142,9 @@ public static class PlanStore
     /// <exception cref="IOException">The file can't be written.</exception>
     /// <exception cref="UnauthorizedAccessException">No permission for the folder or the file.</exception>
     /// <param name="lastScanNo">The last scan number given (D102), kept beside the plan.</param>
-    public static void Save(string path, SavedPlan plan, int lastScanNo = 0) =>
-        AtomicFile.Write(path, stream => PlanFile.Write(stream, plan, lastScanNo));
+    /// <param name="fileShipId">The skipped file's id the plan was read under (B21 K1), written in place of the plan's; null: the plan's.</param>
+    public static void Save(string path, SavedPlan plan, int lastScanNo = 0, string? fileShipId = null) =>
+        AtomicFile.Write(path, stream => PlanFile.Write(stream, plan, lastScanNo, fileShipId));
 }
 
 /// <summary>What <see cref="PlanStore.Load"/> read.</summary>
@@ -147,7 +153,11 @@ public static class PlanStore
 /// <param name="LastScanNo">The last scan number given (D102), 0 without a plan.</param>
 /// <param name="Unreadable">A file is there that couldn't be read: the first save keeps it aside (B13, D106).</param>
 /// <param name="Notice">The plan's ContractTracker captures became scans (D107), for the overlay's Plan notice; null if none.</param>
-public sealed record PlanLoad(SavedPlan? Plan, string? Problem, int LastScanNo, bool Unreadable, string? Notice = null)
+/// <param name="FileShipId">
+/// The file names a skipped ship file's id (B21 K1): <see cref="Plan"/> is the ship's, the saver writes this id back until
+/// the player chooses a ship. Null for every other file.
+/// </param>
+public sealed record PlanLoad(SavedPlan? Plan, string? Problem, int LastScanNo, bool Unreadable, string? Notice = null, string? FileShipId = null)
 {
     /// <summary>Plan, problem and scan number alone, as every caller before B13 read them.</summary>
     public void Deconstruct(out SavedPlan? plan, out string? problem, out int lastScanNo) =>
