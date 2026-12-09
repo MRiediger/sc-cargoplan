@@ -213,6 +213,13 @@ amber Hyun-Notice.
   zurückbenennen, bevor irgendeine Version wieder startet.
 - CLAUDE.md (Distribution): v0.10.0 100,0 MiB (+55 KB), Delta von v0.9.2 1,20 MB, Stand v0.10.0.
 
+**Halt 2 abgenommen (Claude.ai, 09.12.2026)** mit vier Wortlaut-Korrekturen, eingearbeitet: K1 Shuttle-Beispiel
+durchgehend `Port Tressler ⇄ MIC-L2`; K2 „are now on the planet's board“; K3 Nebensatz zu 20 % auf zwei Meter
+gestrichen; K4 Pyro-Klammer gestrichen. Screenshots (E3): beide neu, Aufnahme Martin. Vorbereitet durch CC: Datenordner
+als Kopie von Martins Daten ohne Download `ships-2026.12` (nur Pin, keine Hyun-Notice), Plan beendet, Hull B,
+Update-Checks aus, `routes.loopsType` = shuttle; Probe am Pack: keine Notice, Loops zeigt `Port Tressler ⇄ MIC-L2`
+oben, Karte bei Fit vier Cluster (ArcCorp · 6 · 108, Crusader · 4 · 44, Hurston · 6 · 116, microTech · 6 · 95 inside).
+
 **Vollständigkeit `git log --no-merges v0.9.2..main` (35 Commits) → Abschnitt der Notes:**
 
 | Commits | Inhalt | In den Notes |
