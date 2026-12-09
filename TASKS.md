@@ -241,6 +241,8 @@ mindestens der LEO-Ring, bisher ohne eigenen Leertext). Vorrang wie bisher: kein
   nach dem Scan Zeile und keine Zeile Text, Local und Interstellar mit Zeile, All areas ohne). Golden unverändert.
 - Mutationen, je zurückgenommen: Planetary-Zeile auch mit Zeilen → 1 rot; Local/Interstellar ohne Zeile → 1 rot.
 
+**Abnahme (09.12.2026, Martin):** K21a mit E3 und E4 abgenommen. Danach K21b.
+
 ### [x] K20 Pendel-Loops (F20, D135) (09.12.2026)
 
 **Warum:** Martin will die besten Pendelrouten zwischen zwei Orten sehen, hin **und** zurück mit den Verträgen, die ins
