@@ -187,6 +187,8 @@ ratifiziert durch Freigabe):**
   `routes.loopsType`).*
 - Wiki `Plan-tab.md` (Branch `v0.10.0`, lokal): Type-Button, Shuttle in der Loops-Liste, Klick auf eine Shuttle-Zeile.
 
+**Abnahme (09.12.2026, Martin):** K20 abgenommen. Danach K21a.
+
 ### [x] B21 Doppelte Schiffsdatei im Loader (09.12.2026)
 
 **Warum:** `ships-2026.12` liefert `hyun.json` („GAMA Hyun“) und `hy_n.json` („GAMA Hyūn“), beide `modelKey: gama-hyun`,
