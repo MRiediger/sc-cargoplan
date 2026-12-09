@@ -186,6 +186,8 @@ Punkte Präzisierung in der Planphase, ratifiziert durch Freigabe):**
 Stationen + „Hurston (surface) · n“; Klick darauf → Outposts einzeln mit Kanten, Outpost-Kante anklickbar, „+“ in den
 Plan; Area „Stellar“: Karte wie vor K21b; gesperrt über dem Spiel lesbar mit den K19c.1b-Reglern; Rad flüssig.
 
+**Abnahme (09.12.2026, Martin):** K21b abgenommen. Danach Release v0.10.0.
+
 ### [x] K21c Local hauling im Planer (D138) (09.12.2026)
 
 **Warum:** Martin will auch die Covalex-Local-Verträge („Hauling - Local“, Design §7.2) mitplanen. Vorher legte ein
