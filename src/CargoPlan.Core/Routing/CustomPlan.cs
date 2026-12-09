@@ -45,7 +45,7 @@ public enum CustomOffer
 
 /// <summary>
 /// The player's own route from the map (T13.7c, D130; D129 for the rest), pure: missions taken one by one (a panel's or
-/// a list's [+]), on one board, <see cref="AreaKey"/>: a Stanton area's Covalex stellar and planetary (K21a) and the
+/// a list's [+]), on one board, <see cref="AreaKey"/>: a Stanton area's Covalex stellar, planetary (K21a) and local (K21c) and the
 /// system-wide ones, Pyro's Red Wind <c>Solar</c>; any other is "different board". It starts at the board's hub (Stanton),
 /// or at the first mission's pickup where that is a surface (K21a, D136); Pyro's boards have none (D121): there at the
 /// first mission's pickup. A mission from elsewhere is accepted at its pickup (acceptAt), one only to

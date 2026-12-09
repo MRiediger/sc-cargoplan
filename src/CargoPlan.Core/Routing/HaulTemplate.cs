@@ -10,7 +10,7 @@ public enum HaulShape
     MultiToSingle,
 }
 
-/// <summary>Area of operations of a template (design §1.1); the file holds all four, the board uses stellar (T13.3).</summary>
+/// <summary>Area of operations of a template (design §1.1); the file holds all four, the board uses stellar (T13.3), planetary (K21a) and local (K21c).</summary>
 public enum HaulMissionType
 {
     Local,

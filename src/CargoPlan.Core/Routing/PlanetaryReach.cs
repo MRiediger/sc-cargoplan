@@ -1,10 +1,11 @@
 namespace CargoPlan.Core.Routing;
 
 /// <summary>
-/// Where a planetary contract picks up and where it goes (K21a, D136). No hub stands in for an empty side (D121: there is
+/// Where a planetary contract picks up and where it goes (K21a, D136), and a local one by the same rule (K21c, D138). No hub stands in for an empty side (D121: there is
 /// no evidence where their board stands), and a pool side counts only up to <see cref="Loops.MaxRingStations"/> places, as
 /// a ring's (D123): a larger one would be a run to every place of the planet. Beyond that, where the scans saw it go.
-/// The loops, the recipe's planetary section and the offer's check read it.
+/// The loops, the recipe's planetary and local sections and the offer's check read it. Each local template of the pin has
+/// one side of one place and the area on the other: one scan opens a direct run from its pickup, a shuttle needs one each way.
 /// </summary>
 internal static class PlanetaryReach
 {

@@ -529,9 +529,10 @@ public sealed class RoutesViewModelTests
         model.LoopRows.Should().ContainSingle();
         model.LoopsNote.Should().BeNull();
 
-        const string NotPlanned = "Loops plan stellar and planetary contracts; local and interstellar show in the matrix and on the map.";
+        // K21c (D138): local from scans as planetary; interstellar alone is not the planner's.
+        const string NotPlanned = "Loops plan stellar, planetary and local contracts; interstellar shows in the matrix and on the map.";
         model.PreviousCommand.Execute("area");
-        (model.AreaLabel, model.LoopRows.Count, model.LoopsNote).Should().Be(("Local", 0, NotPlanned));
+        (model.AreaLabel, model.LoopRows.Count, model.LoopsNote).Should().Be(("Local", 0, NoLocalLoops));
         model.NextCommand.Execute("area");
         model.NextCommand.Execute("area");
         model.NextCommand.Execute("area");
@@ -539,6 +540,65 @@ public sealed class RoutesViewModelTests
         model.NextCommand.Execute("area");
         model.AreaLabel.Should().Be("All areas");
         model.LoopsNote.Should().BeNull();
+    }
+
+    // --- Local (K21c, D138) ---
+
+    private const string NoLocalLoops = "No local loops yet – scan local offers where they are shown; loops appear from your scans.";
+
+    // A local Junior Direct Small of 32 SCU Gold on Hurston, as the planetary one: only a scan tells where it goes.
+    private static readonly HaulTemplate Stims = Quartz with
+    {
+        Uuid = "stims",
+        Title = "Junior Rank - Direct Small Cargo Haul",
+        Rank = HaulRank.Junior,
+        Reward = 52_500,
+        MissionType = HaulMissionType.Local,
+    };
+
+    [Fact]
+    public void A_local_row_shows_under_local_and_all_areas_only_and_before_a_scan_the_list_says_how()
+    {
+        var bulk = SeniorBulk with { Uuid = "bulk", DropoffPool = ["Lorville"] };
+        var model = Model([bulk, Quartz, Stims], positions: Hurston);
+        model.NextCommand.Execute("view");
+        model.NextCommand.Execute("view");
+        model.ShowShip(HullB);
+        Compute(model);
+        model.PreviousCommand.Execute("area");
+        model.PreviousCommand.Execute("area");
+        (model.AreaLabel, model.LoopRows.Count, model.LoopsNote).Should().Be(("Local", 0, NoLocalLoops));
+
+        model.ShowObserved(SeenOnHurston(Stims, "Lorville", "Ita"));
+        Compute(model);
+
+        model.LoopRows.Should().ContainSingle().Which.Title.Should().Be("Lorville → Ita · Junior Direct Small");
+        model.LoopsNote.Should().BeNull();
+        model.NextCommand.Execute("area");
+        (model.AreaLabel, model.LoopRows.Count).Should().Be(("Planetary", 0));
+        model.NextCommand.Execute("area");
+        model.LoopRows.Should().NotContain(r => r.Loop.Start == "Lorville");
+        model.PreviousCommand.Execute("area");
+        model.PreviousCommand.Execute("area");
+        model.PreviousCommand.Execute("area");
+        model.AreaLabel.Should().Be("All areas");
+        model.LoopRows.Should().Contain(r => r.Title == "Lorville → Ita · Junior Direct Small").And.Contain(r => r.Title == "Everus Harbor ring");
+    }
+
+    [Fact]
+    public void The_recipe_shows_what_the_scans_saw_leave_the_hub_as_local_in_a_section_of_its_own()
+    {
+        var model = Model([SeniorBulk, Stims], observed: SeenOnHurston(Stims, "Everus Harbor", "Lorville"), positions: Hurston);
+        model.ShowShip(HullB);
+
+        model.NextCommand.Execute("view");
+
+        model.RecipeLines.Should().Equal(
+            "Bulk · Senior Rank - Medium Cargo Haul · 325,250 aUEC · 41–432 SCU in 16s · HUR-L1",
+            "Local",
+            "Direct · Junior Rank - Direct Small Cargo Haul · 52,500 aUEC · 1–32 SCU in 4s · Lorville",
+            "Σ 52,500 aUEC · worst case 32/512 SCU in 8 crates");
+        model.RecipeSummary.Should().Be("Σ 325,250 out · +0 back = 325,250 aUEC · worst case 432/512 SCU in 27 crates · fits MISC Hull B", "the local section is apart");
     }
 
     // --- Loops (T13.4, D124) ---

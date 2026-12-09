@@ -1089,15 +1089,18 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
             : [.. Loops.Rank(_loops.Where(l => l.System == system && (Types[_type].Value is not { } type || l.Kind == type) && InArea(l)), Sorts[_sort].Value, times, measured)
                 .Select(l => Row(l, times, _measured, _settings.UseMeasured) is var row && IsChosen(row.Loop, row.Title) ? row with { Chosen = true } : row)];
 
-        // E4 of K21a (D136): an empty list says why, in its place; local and interstellar are not the planner's.
+        // E4 of K21a (D136): an empty list says why, in its place; K21c (D138): local comes from scans as planetary,
+        // interstellar alone is not the planner's.
         LoopsNote = (_ship, _loopsComputed, system, Areas[_area].Value) switch
         {
             (null, _, _, _) => "Loops: no ship",
             (_, false, _, _) => "Loops: working them out …",
             (_, _, null, _) => "No loops for this system.",
-            (_, _, _, HaulMissionType.Local or HaulMissionType.Interstellar) => "Loops plan stellar and planetary contracts; local and interstellar show in the matrix and on the map.",
+            (_, _, _, HaulMissionType.Interstellar) => "Loops plan stellar, planetary and local contracts; interstellar shows in the matrix and on the map.",
             (_, _, _, HaulMissionType.Planetary) when LoopRows.Count == 0 =>
                 "No planetary loops yet – scan offers at a surface location (Lorville, an outpost); loops appear from your scans.",
+            (_, _, _, HaulMissionType.Local) when LoopRows.Count == 0 =>
+                "No local loops yet – scan local offers where they are shown; loops appear from your scans.",
             _ => null,
         };
         BuildStart();
@@ -1105,10 +1108,15 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
 
     private bool IsChosen(LoopCandidate loop, string title) => _chosen == (loop.Kind, loop.Start, title);
 
-    // E3 of K21a (D136): the matrix's area filters the loops too, only the rows worked out. A row with a planetary
-    // contract is planetary, every other stellar (also one that lands on a surface); all areas shows both.
-    private bool InArea(LoopCandidate loop) => Areas[_area].Value is not { } area
-        || area == (loop.Contracts.Any(c => c.Template.MissionType == HaulMissionType.Planetary) ? HaulMissionType.Planetary : HaulMissionType.Stellar);
+    // E3 of K21a (D136): the matrix's area filters the loops too, only the rows worked out. A row with a local contract
+    // is local (K21c, D138), one with a planetary contract planetary (a row is never both), every other stellar (also one
+    // that lands on a surface); all areas shows all.
+    private bool InArea(LoopCandidate loop) => Areas[_area].Value is not { } area || area == AreaOf(loop);
+
+    private static HaulMissionType AreaOf(LoopCandidate loop) =>
+        loop.Contracts.Any(c => c.Template.MissionType == HaulMissionType.Local) ? HaulMissionType.Local
+        : loop.Contracts.Any(c => c.Template.MissionType == HaulMissionType.Planetary) ? HaulMissionType.Planetary
+        : HaulMissionType.Stellar;
 
     // K4 of T13.6: in Loops the row clicked last, else the top row with figures; in the recipe the row clicked last if it
     // starts at the hub shown (a direct run), else that hub's ring. The matrix starts nothing.
@@ -1206,7 +1214,7 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
             ({ } m, _) => Invariant($"\nmeasured {m.Count}× · {Median(m)} – not used"),
         });
 
-        // A row from a planetary pickup (K21a) has no recipe: none stands at an outpost.
+        // A row from a planetary (K21a) or local (K21c) pickup has no recipe: none stands at an outpost.
         var hub = loop.Kind != LoopKind.SystemWide && loop.System == StarSystem.Stanton && BoardHubs.ByArea.Values.Contains(loop.Start) ? loop.Start : null;
         return new(loop, TypeOf(loop.Kind), title, figures, details, tip.ToString(), !loop.HasNumbers, hub);
     }
@@ -1247,21 +1255,22 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
 
     private (IReadOnlyList<string> Lines, string? Summary, string? Note) Shown(Recipe recipe, Ship ship) =>
     (
-        [.. recipe.Outbound.Concat(recipe.Returns).Select(Line), .. PlanetaryLines(recipe, ship)],
+        [.. recipe.Outbound.Concat(recipe.Returns).Select(Line), .. SectionLines("Planetary (surface)", recipe.Planetary, ship), .. SectionLines("Local", recipe.Local, ship)],
         recipe.Outbound.Count == 0
             ? null
             : Invariant(
                 $"Σ {recipe.RewardSum:N0} out · +{recipe.ReturnSum:N0} back = {recipe.RewardSum + recipe.ReturnSum:N0} aUEC · worst case {recipe.WorstScu}/{ship.TotalScu} SCU in {recipe.Crates} crates · fits {ship.Name}"),
         recipe.Note);
 
-    // K21a (D136): the trip to the surface after the ways back, "Planetary (surface)", its lines and its own sum.
-    private IEnumerable<string> PlanetaryLines(Recipe recipe, Ship ship) => recipe.Planetary.Count == 0
+    // K21a (D136), K21c (D138): a trip to the surface after the ways back, "Planetary (surface)" or "Local", its lines and
+    // its own sum.
+    private IEnumerable<string> SectionLines(string heading, IReadOnlyList<RecipeRole> section, Ship ship) => section.Count == 0
         ? []
         :
         [
-            "Planetary (surface)",
-            .. recipe.Planetary.Select(Line),
-            Invariant($"Σ {recipe.Planetary.Sum(r => r.Template.Reward ?? 0):N0} aUEC · worst case {recipe.Planetary.Sum(r => r.WorstScu)}/{ship.TotalScu} SCU in {recipe.Planetary.Sum(r => r.Crates)} crates"),
+            heading,
+            .. section.Select(Line),
+            Invariant($"Σ {section.Sum(r => r.Template.Reward ?? 0):N0} aUEC · worst case {section.Sum(r => r.WorstScu)}/{ship.TotalScu} SCU in {section.Sum(r => r.Crates)} crates"),
         ];
 
     // "Bulk · Senior Rank - Medium Cargo Haul · 325,250 aUEC · 41–432 SCU in 16s · HUR-L1, HUR-L2"

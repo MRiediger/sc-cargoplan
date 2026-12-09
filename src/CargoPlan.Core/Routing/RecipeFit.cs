@@ -20,7 +20,7 @@ public abstract record RecipeFit
 
     /// <summary>
     /// The fit of what a scan matched: a template of the recipe fits as its role; any other takes the place of the recipe's
-    /// (a planetary one: of its planetary section's, K21a) last role of its kind (the bulk, the direct, the small that pays least per crate), or comes on top where the
+    /// (a planetary or local one: of its own section's, K21a, K21c) last role of its kind (the bulk, the direct, the small that pays least per crate), or comes on top where the
     /// recipe has none, and the planner's first fit decides (<see cref="Recipe.Fits"/>). A Large or Bulk size never fits
     /// (design §3). Null where there is nothing to say: no single template, no recipe, a template outside Stanton.
     /// </summary>
@@ -38,8 +38,8 @@ public abstract record RecipeFit
             return tooBig;
         }
 
-        // A planetary one goes on the trip to the surface (K21a, D136), never in place of a stellar role.
-        var section = template.MissionType == HaulMissionType.Planetary ? recipe.Planetary : recipe.Outbound;
+        // A planetary or local one goes on its trip to the surface (K21a, K21c), never in place of a stellar role.
+        var section = recipe.SectionOf(template);
         if (section.FirstOrDefault(r => r.Template.Uuid == template.Uuid) is { } own)
         {
             return new FitsAs(own.Kind);
