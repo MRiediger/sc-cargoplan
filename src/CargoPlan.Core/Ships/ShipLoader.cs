@@ -43,7 +43,9 @@ public static class ShipLoader
     /// <summary>
     /// Every ship in <paramref name="folder"/> (default <see cref="DefaultFolder"/>), and every ship with a cargo module
     /// of <see cref="ModulesFolderName"/> (K5.3): a file that can't be read or isn't valid is skipped, its reason goes to
-    /// <see cref="ShipCatalog.Problems"/>; a broken module costs only its own entries.
+    /// <see cref="ShipCatalog.Problems"/>; a broken module costs only its own entries. A second file of one ship (same
+    /// model key and name up to marks, case and spaces) is skipped too, the older one, and listed in
+    /// <see cref="ShipCatalog.Duplicates"/> (B21, D137).
     /// </summary>
     /// <exception cref="ShipFolderException">The folder is missing, or the fallback ship is missing or broken.</exception>
     public static ShipCatalog LoadAll(string? folder = null)
@@ -79,9 +81,16 @@ public static class ShipLoader
             }
         }
 
-        AddModules(Path.Combine(folder, ModulesFolderName), files, ships, problems);
-        ships.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
-        return new ShipCatalog(ships, problems);
+        // Before the modules: a module never lands on a file that goes (B21, D137).
+        var (kept, duplicates) = ShipDuplicates.Pick(ships);
+        foreach (var duplicate in duplicates)
+        {
+            files.Remove(duplicate.SkippedId);
+        }
+
+        AddModules(Path.Combine(folder, ModulesFolderName), files, kept, problems);
+        kept.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
+        return new ShipCatalog(kept, problems) { Duplicates = duplicates };
     }
 
     // One entry per ship a module names, checked as one ship file; every failure is a problem line, never the start.

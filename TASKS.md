@@ -116,8 +116,70 @@ Schema 3, alles Neue additiv (D105-Muster); Minor wegen der zwei Planer-Klassen 
 v0.9.2 nicht liest. Nächste freie D-Nummer: **D135** (K20), D136 (K21a). Die Abschluss-Session archiviert nach
 `docs/tasks-archive/backlog-v.md` (K11).
 
-Stand 08.12.2026: `ships-2026.12.1` ist nicht veröffentlicht (Latest `ships-2026.12`), B21 wartet; der Block beginnt mit
-T13.9 (Startprompt: „sonst mit T13.8 beginnen und B21 nachziehen“).
+Stand 08.12.2026: `ships-2026.12.1` ist nicht veröffentlicht (Latest `ships-2026.12`); der Block begann mit T13.9
+(Startprompt: „sonst mit T13.8 beginnen und B21 nachziehen“). **Stand 09.12.2026 (Weg 2, Präzisierung in der
+Planphase, ratifiziert durch Freigabe):** B21 wird in diesem Repo gebaut und gegen `ships-2026.12` getestet, ohne auf
+die Shipdata-Session zu warten; K20 kommt nach B21 auf `main`.
+
+### [x] B21 Doppelte Schiffsdatei im Loader (09.12.2026)
+
+**Warum:** `ships-2026.12` liefert `hyun.json` („GAMA Hyun“) und `hy_n.json` („GAMA Hyūn“), beide `modelKey: gama-hyun`,
+gleiches Raster; die Schiffsliste zeigt die Hyun doppelt. Kriterium aus Halt 1 v0.9.1 (Backlog-Zeile unten): gleicher
+`modelKey` **und** gleicher normalisierter Name (NFD ohne Klasse Mn, Groß/Klein, Leerzeichen) → Duplikat; die neuere
+Datei (`source`-Zeitstempel) gewinnt, eine Notice nennt die verworfene. Termin 17.12.2026.
+
+**Akzeptanz:**
+1. Mit `ships-2026.12` genau ein GAMA Hyun in der Schiffsliste (`hy_n`), beim Start die Notice
+   „Ship file hyun.json skipped: same ship as hy_n.json (newer).“ und eine Logzeile „Ship data“.
+2. Die Varianten mit gleichem `modelKey` (4 × `anvl-carrack`, 3 × `argo-mole`, 2 × `anvl-valkyrie`,
+   2 × `cnou-mustang-alpha`) bleiben in Pin und `ships-2026.12`.
+3. settings.json `ship: hyun` → Start mit `hy_n`, keine Hull-A-Notice, settings.json bleibt `hyun`; plan.json
+   `shipId: hyun` → kein Replan, `shipId` bleibt `hyun` (Save nach Laden schreibt die gespeicherte Id unverändert).
+4. CLI (`plan`, `ships --version`) nennt die verworfene Datei auf stderr („Skipped: …“).
+5. Mutationen (nur `modelKey`; Name ohne NFD; ältere Datei gewinnt; keine Notice) je mindestens ein roter Test.
+6. D137, Doku, DoD (build, test, format).
+
+**Plan (09.12.2026, Branch `fix/b21-ship-duplicates` ab `c7bab4c`, Freigabe mit K1, E1; alle Punkte Präzisierung in
+der Planphase, ratifiziert durch Freigabe):**
+- P1 Ort: Core `ShipLoader.LoadAll`, nach dem Lesen, vor den Modulen; `ShipCatalog` führt die verworfenen Dateien.
+  Gilt für App, CLI, Baseline und Download gleich.
+- P2 Alte Id: verworfen → Gewinner (`ShipCatalog.FindOrWinner`). Kamera, Recent und gemessene Loops unter der alten Id
+  gehen verloren: bewusste Grenze (ein Schiff, keine Läufe damit), nicht abgefangen.
+- P3 Notice wie Akzeptanz 1, bei mehreren „(+N more)“ wie Outlines; eigene Quelle `NoticeSource.ShipDuplicates`, einmal
+  beim Start für den Lauf, nicht in „Not loaded“. Logzeile je Paar, CLI nach stderr.
+- P4 Pin bleibt `ships-2026.11.2` bis Release v0.10.0 (D113); Datentest gegen `ships-2026.12` von Hand per
+  `CARGOPLAN_SHIP_DATA`, CI prüft das Hyun-Paar über Fixtures.
+- P5 Zeitstempel = letzter ISO-Treffer in `source` (`yyyy-MM-dd`, optional `THH:mm[:ss[.fff]]Z`, UTC); kein Treffer = älteste.
+- P6 Gleichstand: ordinal kleinere Id gewinnt, Text „(same date)“ statt „(newer)“.
+- P7 `hull_a` verliert nie. P8 Gruppen > 2: ein Gewinner, jede andere Datei ein Eintrag; ohne `modelKey` nie Duplikat.
+- P9 Ein Modul auf die verworfene Id bekommt die heutige Problemzeile. P10 D137 (D135/D136 reserviert).
+- K1 Keine stille Umschreibung gespeicherter Ids: `FindOrWinner` löst bei jedem Laden auf (`ShipChoices.Resolve`,
+  `ShowPlan`, `CrateCap`-Prüfung); eine neue Id wird nur geschrieben, wenn der Spieler ein Schiff aktiv wählt. Grund:
+  Rückweg auf v0.9.2 (Pin ohne `hy_n`) und Daten-Fix (vermutlich wieder nur `hyun.json`). Replan-Pfad und D59 unverändert.
+- E1 D137 nennt: verschwindet `hy_n.json` mit `ships-2026.12.1`, fallen Spieler, die `hy_n` aktiv gewählt haben, einmal
+  auf Hull A (D59); hinnehmbar, Zeile für die Release-Notes des Data-Release vormerken (Shipdata-TASKS).
+- K1a Umsetzung (Rückfrage nach dem Grep: eine Plan-Id `hyun` im Speicher bricht `LoadPlan.EnsureBelongsTo`,
+  `RouteProgress`, `LoadPlanner`): **Übersetzen an der Dateigrenze.** `PlanFile.ReadContent(…, sameShip)` liest den Plan
+  als `hy_n` (Rasterprüfung normal), `PlanLoad.FileShipId` trägt `hyun`, `PlanSaver` schreibt sie per
+  `PlanFile.Write(…, fileShipId)` zurück, bis ein Schiffswechsel im Header sie löscht. Core bleibt strikt. Rundweg-Tests
+  zuerst rot (Lehre B18). `ShowPlan` braucht dadurch keine Änderung.
+
+**Stand (09.12.2026, vor der Abnahme):**
+- Tests zuerst rot (Compile-Fehler an `ShipDuplicate`, `Duplicates`, `FindOrWinner`, `ReplacedBy`, den neuen Überladungen
+  von `ReadContent`/`Write`), danach grün: `ShipDuplicateTests` (24 Fälle), `ShipDuplicateDataTests` (Baseline immer,
+  ships-2026.12 von Hand: grün), `PlanFileSameShipTests` (6), App: `ShipChoicesTests` (+3), `OverlayViewModelTests` (+2,
+  A13 mit Outlines und Schiffswechsel), `PlanSaverTests` (+4: Rundweg byteidentisch, Änderung behält `hyun`, aktiver
+  Wechsel schreibt die neue Id, ohne Duplikat Identität). `ShipLoaderTests.ShipFolder` wiederverwendet (internal statt private).
+- Mutationen, je per Edit zurückgenommen: nur `modelKey` → 5 rot (Varianten-Test, Baseline-Datentest); Name ohne NFD →
+  8 rot, dazu der Hand-Datentest gegen ships-2026.12; ältere Datei gewinnt → 15 rot; Notice-Text immer null → 2 rot;
+  zusätzlich PlanSaver ohne Datei-Id → 2 rot (Rundweg). Das `SetNotice` in `App.xaml.cs` selbst deckt kein Test (Wurzel
+  der Komposition), nur der Start in der Abnahme.
+- CLI `ships --version` mit Martins Profil: `Ship file hyun.json skipped: same ship as hy_n.json (newer).` auf stderr,
+  dann `ships-2026.12 (downloaded) …`. Präzisierung bei der Umsetzung: die CLI schreibt die Meldung ohne Präfix
+  „Skipped: “, weil sie selbst mit „… skipped: …“ beginnt.
+- H3: `docs/nexus/description.bbcode` Zeile 36 („GAMA Hyun twice …“) bleibt bis zum Daten-Fix; Wiki nicht im Repo, nicht geprüft.
+
+**Abnahme (09.12.2026, Martin):** B21 abgenommen; CLI-Meldung ohne Präfix „Skipped: “ bestätigt. Danach K20.
 
 ### [x] T13.9 Hauling-Daten nach dem ersten Frame laden (08.12.2026)
 
@@ -655,10 +717,11 @@ Kein Plan, sondern Reaktion: wird erst zum Task, wenn der Anlass eintritt.
   ein, ist sie der Schlüssel und der Name nur Rückfall. Gegen: rettet nur Umbenennungen per Schreibweise, keine echte
   Namensänderung. **Auslöser eingetreten (03.12.2026):** `ships-2026.12`
   liefert `hyun.json` und `hy_n.json`. Nicht in v0.9.1; bis **17.12.2026** einplanen, damit die Zeile nicht liegen
-  bleibt. Davor die Shipdata-Session (`ships-2026.12.1`, Auflagen aus Halt 1 v0.9.1 H2); nach ihrem Datenfix die
+  bleibt. Nach dem Datenfix der Shipdata-Session (`ships-2026.12.1`, Auflagen aus Halt 1 v0.9.1 H2) die
   Troubleshooting-Zeile „GAMA Hyun“ im Wiki entfernen (H3). **Stand Release v0.9.2 (E6):** die Shipdata-Session ist
-  liegengeblieben (Latest weiterhin `ships-2026.12`); sie ist jetzt der nächste Task vor allem anderen, der 17.12. hängt
-  daran („Als Nächstes“).
+  liegengeblieben (Latest weiterhin `ships-2026.12`). **Stand 09.12.2026 (Weg 2, Präzisierung in der Planphase,
+  ratifiziert durch Freigabe):** B21 wartet nicht mehr auf die Shipdata-Session, sondern wird gegen `ships-2026.12`
+  gebaut → Task B21 in Backlog V.
 
 - routes.json-Lesen beim Start (T13.9, E1): 17–20 ms für 56 KB / 91 Beobachtungen ist hoch, vermutlich die
   Schlüsselauflösung der Beobachtungen; bleibt synchron vor dem ersten Frame (P2 T13.9), nicht in T13.9 angefasst.

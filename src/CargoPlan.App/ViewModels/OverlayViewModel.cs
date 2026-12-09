@@ -133,6 +133,14 @@ public sealed partial class OverlayViewModel(Ship ship, ShipCatalog? ships = nul
         _ => $"Ship outlines: {problems[0]} (+{problems.Count - 1} more) – ships without one show the bow wedge.",
     };
 
+    /// <summary>The notice line for ship files skipped as second files of a loaded ship (B21, D137), like the outlines'.</summary>
+    public static string? ShipDuplicatesNoticeText(IReadOnlyList<ShipDuplicate> duplicates) => duplicates.Count switch
+    {
+        0 => null,
+        1 => duplicates[0].Message,
+        _ => $"{duplicates[0].Message} (+{duplicates.Count - 1} more)",
+    };
+
     /// <summary>The notice line when a hologram can't be shown (D63); one per run, from <see cref="HoloLoader"/>.</summary>
     public static string HoloNoticeText(string reason) => $"Ship hologram not available: {reason} – showing the outline";
 

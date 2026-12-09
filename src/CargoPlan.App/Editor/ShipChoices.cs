@@ -85,6 +85,7 @@ public static class ShipChoices
     /// <summary>
     /// The ship of settings.json; without one the ship of plan.json, if it loaded; otherwise the Hull A. The notice says
     /// when the settings' ship didn't load or the plan's was taken; null when it is what the player chose or the default.
+    /// The id of a skipped second file of a ship leads to the ship that stayed (B21 K1), quietly: nothing is written.
     /// </summary>
     /// <param name="wanted">settings.json's <c>ship</c>; null = none chosen yet.</param>
     /// <param name="planShipId">plan.json's <c>shipId</c>; null = no plan or none readable.</param>
@@ -93,12 +94,12 @@ public static class ShipChoices
         var fallback = catalog.Get(ShipLoader.FallbackShipId);
         if (wanted is null)
         {
-            return planShipId is not null && planShipId != fallback.Id && catalog.Find(planShipId) is { } fromPlan
+            return planShipId is not null && catalog.FindOrWinner(planShipId) is { } fromPlan && fromPlan.Id != fallback.Id
                 ? (fromPlan, $"Ship set to {fromPlan.Name} from your plan.")
                 : (fallback, null);
         }
 
-        if (catalog.Find(wanted) is { } ship)
+        if (catalog.FindOrWinner(wanted) is { } ship)
         {
             return (ship, null);
         }

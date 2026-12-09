@@ -981,6 +981,41 @@ public class OverlayViewModelTests
             .Should().Be("Ship outlines: Outline 2: 'x' needs at least 3 points. (+2 more) – ships without one show the bow wedge.");
     }
 
+    // --- Two files of one ship (B21, D137) ---
+
+    private static readonly ShipDuplicate HyunSkipped = new("hyun", "hy_n", ShipDuplicateKept.Newer);
+
+    [Fact]
+    public void Skipped_ship_files_make_one_notice_line()
+    {
+        OverlayViewModel.ShipDuplicatesNoticeText([]).Should().BeNull();
+        OverlayViewModel.ShipDuplicatesNoticeText([HyunSkipped])
+            .Should().Be("Ship file hyun.json skipped: same ship as hy_n.json (newer).");
+        OverlayViewModel.ShipDuplicatesNoticeText([HyunSkipped, new("a", "b", ShipDuplicateKept.SameDate), new("c", "d", ShipDuplicateKept.Newer)])
+            .Should().Be("Ship file hyun.json skipped: same ship as hy_n.json (newer). (+2 more)");
+    }
+
+    // A13: the start's line has four writers (Settings, Outlines, Ship, ShipData); the duplicates' source is set once and
+    // stays for the run, beside the outlines' line, whatever a ship change or a replan does to theirs.
+    [Fact]
+    public void The_duplicates_notice_stands_beside_the_outlines_and_outlives_a_ship_change()
+    {
+        var viewModel = WithPlan();
+        var outlines = OverlayViewModel.OutlinesNoticeText(["ship-outlines.json can't be read: gone"]);
+        var duplicates = OverlayViewModel.ShipDuplicatesNoticeText([HyunSkipped]);
+        viewModel.SetNotice(NoticeSource.Outlines, outlines);
+        viewModel.SetNotice(NoticeSource.ShipDuplicates, duplicates);
+        viewModel.SetNotice(NoticeSource.Ship, "Ship 'nope' not loaded: not found – using MISC Hull A.");
+
+        viewModel.Notices.Should().ContainInOrder(outlines, duplicates);
+
+        viewModel.ChangeShip(FrozenShips.Load("hull_b"));
+        viewModel.ShowPlan(TestPlans.SplitAndShared());
+
+        viewModel.Notices.Should().ContainInOrder(outlines, duplicates);
+        viewModel.Notices.Should().NotContain("Ship 'nope' not loaded: not found – using MISC Hull A.");
+    }
+
     // --- Hologram (D63) ---
 
     private static PreparedHolo HoloFor(Ship ship, ShipOutlineMode look = ShipOutlineMode.HoloShaded)

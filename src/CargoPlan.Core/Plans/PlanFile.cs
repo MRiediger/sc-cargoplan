@@ -51,8 +51,14 @@ public static class PlanFile
     /// ContractTracker captures got as scans (D107), for the notice; empty without captures.
     /// </summary>
     /// <param name="sourceName">Shown in error messages, e.g. the file path.</param>
+    /// <param name="sameShip">
+    /// Ids that count as <paramref name="ship"/>'s: the skipped files it stands for (<c>ShipCatalog.ReplacedBy</c>, B21 K1).
+    /// A plan naming one reads as a plan for <paramref name="ship"/>, grid checks included; the writer names the file's id
+    /// again (<see cref="Write"/>). Null or empty: as before.
+    /// </param>
     /// <exception cref="PlanFormatException">See <see cref="Read"/>.</exception>
-    public static (SavedPlan Plan, int LastScanNo, IReadOnlyList<int> FromContractTracker) ReadContent(Stream stream, string sourceName, Ship ship)
+    public static (SavedPlan Plan, int LastScanNo, IReadOnlyList<int> FromContractTracker) ReadContent(
+        Stream stream, string sourceName, Ship ship, IReadOnlySet<string>? sameShip = null)
     {
         ArgumentNullException.ThrowIfNull(stream);
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceName);
@@ -64,7 +70,7 @@ public static class PlanFile
 
             SchemaVersion.Check(root, ReadableSchemaVersions);
             var file = root.Deserialize(PlanJsonContext.Default.PlanFileDto) ?? throw Null();
-            var (saved, fromContractTracker) = file.ToSavedPlan(ship);
+            var (saved, fromContractTracker) = (sameShip?.Contains(file.ShipId) == true ? file with { ShipId = ship.Id } : file).ToSavedPlan(ship);
             return (saved, Math.Max(file.LastScanNo ?? 0, saved.HighestScanNo), fromContractTracker);
         }
         catch (Exception ex) when (ex is JsonException or ArgumentException or PlanException)
@@ -101,10 +107,15 @@ public static class PlanFile
 
     /// <summary>Writes the plan as indented JSON. The stream is left open.</summary>
     /// <param name="lastScanNo">The last scan number given (D102), kept beside the plan; written as at least the plan's highest.</param>
-    public static void Write(Stream stream, SavedPlan saved, int lastScanNo = 0)
+    /// <param name="fileShipId">
+    /// The ship id to write in place of the plan's: the skipped file's id the plan was read under (B21 K1), so the file
+    /// keeps naming it. Null: the plan's own.
+    /// </param>
+    public static void Write(Stream stream, SavedPlan saved, int lastScanNo = 0, string? fileShipId = null)
     {
         ArgumentNullException.ThrowIfNull(stream);
 
-        JsonSerializer.Serialize(stream, PlanFileDto.FromSavedPlan(saved, lastScanNo), PlanJsonContext.Default.PlanFileDto);
+        var file = PlanFileDto.FromSavedPlan(saved, lastScanNo);
+        JsonSerializer.Serialize(stream, fileShipId is null ? file : file with { ShipId = fileShipId }, PlanJsonContext.Default.PlanFileDto);
     }
 }

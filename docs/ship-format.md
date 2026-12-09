@@ -83,6 +83,13 @@ being ignored silently.
 | `totalScu` | number | Cargo capacity of the ship. Must equal the sum of all `capacityScu`. |
 | `racks` | array | At least one rack. **Order matters:** the array order is the **rack order** (Rack 1, Rack 2, …). The planner fills racks in this order, puts the first stop into Rack 1 and lets only racks next to each other in this order share a stop. The rack order says nothing about where a rack sits; that is `position`. |
 
+**Two files of one ship (D137).** Two files with the same `modelKey` and the same `name` up to marks, case and spaces
+("GAMA Hyūn" and "GAMA Hyun") are one ship: the file whose `source` ends in the newer date stays (the last
+`yyyy-MM-dd`, optionally with `THH:mm:ss.fffZ`; none counts as the oldest; a tie keeps the ordinal smaller id; `hull_a`
+always stays). The other loads as nothing, the overlay names it in a notice at the start, and a `ship` or `shipId` naming
+its id uses the ship that stayed. Variants sharing a `modelKey` under their own names (Carrack, Carrack Expedition) are
+separate ships, as before.
+
 ### Rack
 
 A rack is a separately loadable section of the cargo hold, usually one plate.
