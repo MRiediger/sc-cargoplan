@@ -605,6 +605,22 @@ Präzisierungen in der Planphase, ratifiziert durch Freigabe:
   drei Wikelo-Stationen (gleicher Typ, Stern-Parent, kein Kürzel) stehen auf einer ausdrücklichen Ausnahmeliste, dazu
   die Zahl je Planet (HUR 5, CRU 3, ARC 5, MIC 5).
 
+**Stand (09.12.2026, vor dem Bild-Gate):**
+- Tests zuerst rot (Compile-Fehler an `MapClusters`, `RouteMap.Collapse`, `ClickAt`, `ExpandZoom`), danach grün. Die
+  Collapse-Tests stehen in `MapClustersTests` statt in `RouteMapTests` (eine Datei für Zuordnung und Bündel).
+  Mutationen: Collapse nur über die From-Seite → 5 rot; Hysterese ohne Band → 1 rot; Cluster trotz Fokus → 1 rot; Klick
+  auf Cluster = Fokus → 1 rot. Jede per Edit zurückgenommen (neuer Zeitstempel, Lehre aus K19c.1).
+- Rad-Raste (`RouteMapTimingTests`, Release, Median aus 3): ab Fit Stanton 0,85 ms, Pyro 1,91 ms; um 24× 1,23 / 2,16 ms;
+  Raste, die auf- oder zuklappt, 1,09 ms (max 4,31) / 2,08 ms (max 3,26), Budget 5 ms (K19c.1: 1,15 / 2,13 / 1,21 /
+  2,25). Der Tressler-Test misst die längste Kante jetzt ab `ExpandZoom`: bei Fit gibt es keine Stationskanten mehr.
+- **Befund (Gate-Frage):** Mit dem Default-Filter (Stanton stellar) bleibt jeder Vertrag im Board seines Planeten. Bei
+  Fit stehen deshalb vier Cluster **ohne eine Linie dazwischen** („ArcCorp · 6 · 111 inside“, „Crusader · 4 · 44 inside“,
+  „Hurston · 6 · 126 inside“, „microTech · 6 · 95 inside“); Bündelkanten gibt es nur mit „all areas“. Hebel, falls das
+  nicht als Übersicht taugt: die Schwelle, oder nur die nahen Mitglieder (Hub, L1, L2, Oberfläche) clustern.
+- Pyro bei Fit: „Bloom · 1 · 14 inside“, „Terminus · 1 · 9 inside“, dazu 14 Einzelknoten wie bisher (K19c.5 bedingt).
+- Gate-Material (`CARGOPLAN_MAP_PNG`, Pin, 1100 × 700): vorher (`main`) und nachher je `map-Stanton.png`, `-2x.png`,
+  `-3x.png`, `map-Pyro.png`.
+
 ---
 
 ## Backlog (nur bei Bedarf)

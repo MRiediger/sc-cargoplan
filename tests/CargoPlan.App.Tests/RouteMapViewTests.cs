@@ -10,6 +10,7 @@ using CargoPlan.App.Settings;
 using CargoPlan.Core.Models;
 using CargoPlan.Core.Routing;
 using CargoPlan.Core.ShipData;
+using CommunityToolkit.Mvvm.Input;
 using Xunit.Abstractions;
 
 namespace CargoPlan.App.Tests;
@@ -49,6 +50,20 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
 
     private static readonly HaulTemplate Seen = T([Everus], [L1], "seen");
 
+    private const string ArcL1 = "ARC-L1 Wide Forest Station";
+
+    // K19c.2: two planets' boards, each station with its parent as in positions.json; the L stations' parent is the star.
+    private static readonly Positions Boards = new(
+    [
+        P("Hurston", "Planet", 12.85, 0, "Stanton"), P(Everus, "Manmade", 12.849, 0.001, "Hurston"), P(L1, "Manmade_VisibleOnInteraction", 11.56, 0, "Stanton"),
+        P(L5, "Manmade_VisibleOnInteraction", 6.43, -11.13, "Stanton"),
+        P("ArcCorp", "Planet", 18.59, -22.15, "Stanton"), P(Baijini, "Manmade", 18.59, -22.14, "ArcCorp"), P(ArcL1, "Manmade_VisibleOnInteraction", 17.4, -20.7, "Stanton"),
+    ]);
+
+    // Hurston → ArcCorp 200,000 aUEC (two pairs), back 100,000; inside Hurston two contracts.
+    private static readonly HaulTemplate[] BoardTemplates =
+        [T([Everus], [Baijini]), T([L1], [ArcL1]), T([Everus], [L1]), T([Baijini], [Everus]), T([L5], [Everus])];
+
     [Theory]
     [InlineData(StarSystem.Stanton)]
     [InlineData(StarSystem.Pyro)]
@@ -58,7 +73,12 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
         var view = Shown(model.Map!);
         (view.RestOpacity, view.DimOpacity) = (MapAppearance.Default.RestOpacity, MapAppearance.Default.DimOpacity);
 
-        view.Labels.Keys.Should().BeEquivalentTo(model.Map!.Graph.Nodes.Select(n => n.Key));
+        // K19c.2: the clusters' labels too; at fit the clusters' and the nodes alone show (Stanton 4 clusters, Pyro 2, P1).
+        var clusters = model.Map!.Clusters!.Nodes.Where(n => n.Kind == MapNodeKind.Cluster).Select(n => n.Key).ToList();
+        clusters.Should().HaveCount(system == StarSystem.Stanton ? 4 : 2);
+        view.Clustered.Should().BeTrue();
+        view.Labels.Keys.Should().BeEquivalentTo(model.Map!.Graph.Nodes.Select(n => n.Key).Concat(clusters));
+        output.WriteLine($"{system} at fit: {string.Join(", ", view.ShownNodes.Select(n => n.Label))}");
         Rect[] boxes = [.. view.Labels.Values.Where(b => b.Visibility == Visibility.Visible).Select(Box)];
         boxes.SelectMany((a, i) => boxes.Skip(i + 1).Where(b => a.IntersectsWith(b) && Rect.Intersect(a, b) is { Width: > 0, Height: > 0 })).Should().BeEmpty();
         Picture(view, $"map-{system}.png");
@@ -70,6 +90,17 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
             view.HoverAt(Screen(view, start));
             Picture(view, $"map-{system}-hover-start.png");
             view.HoverAt(new Point(5, 5));
+
+            // K19c.2 gate: about the view's centre at 2× and 3×, then back to fit.
+            foreach (var zoom in new[] { 2, 3 })
+            {
+                view.Project(zoom, default);
+                view.UpdateLayout();
+                Picture(view, $"map-{system}-{zoom}x.png");
+            }
+
+            view.Fit();
+            view.UpdateLayout();
         }
 
         model.FocusCommand.Execute(start);
@@ -103,6 +134,91 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
             view.UpdateLayout();
             Picture(view, "map-Stanton-everus-ring-zoom.png");
         }
+    });
+
+    [Fact]
+    public void At_rest_at_fit_a_planets_board_is_one_node_its_lines_one_bundle_and_its_inside_a_number() => Sta.Run(() =>
+    {
+        // K19c.2: Hurston's board (Everus, L1, L5) and ArcCorp's (Baijini, ARC-L1) as two nodes.
+        var view = Shown(Model(BoardTemplates, places: Boards).Map!);
+
+        view.Clustered.Should().BeTrue();
+        view.ShownNodes.Select(n => n.Key).Should().Equal("ArcCorp", "Hurston");
+        view.Labels["Hurston"].Should().BeEquivalentTo(new { Text = "Hurston · 3 · 2 inside", Visibility = Visibility.Visible });
+        view.Labels["ArcCorp"].Text.Should().Be("ArcCorp · 2");
+        view.Labels[Everus].Visibility.Should().Be(Visibility.Collapsed, "a member's label waits for the open map");
+        Lines(view).Select(l => (l.From, l.To, l.Opacity, l.Thickness)).Should().BeEquivalentTo(
+            [("Hurston", "ArcCorp", Rest, 1.0), ("ArcCorp", "Hurston", Rest, 1.0)]);
+    });
+
+    [Fact]
+    public void The_map_opens_from_2x_and_closes_only_two_notches_below_so_one_notch_back_and_forth_does_not_flip() => Sta.Run(() =>
+    {
+        var view = Shown(Model(BoardTemplates, places: Boards).Map!);
+        var centre = new Point(Wide.Width / 2, Wide.Height / 2);
+
+        bool[] clustered = [.. new[] { 1, 1, 1, 1, -1, -1, -1, 1, 1, 1 }.Select(notch =>
+        {
+            view.ZoomAt(centre, notch * Mouse.MouseWheelDeltaForOneLine);
+            return view.Clustered;
+        })];
+
+        // 1.2, 1.44, 1.73, 2.07 open; 1.73, 1.44 still open (≥ 2 / 1.2²); 1.2 closed; 1.44, 1.73 still closed; 2.07 open.
+        clustered.Should().Equal(true, true, true, false, false, false, true, true, true, false);
+        view.ShownNodes.Select(n => n.Key).Should().Contain(Everus);
+    });
+
+    [Fact]
+    public void With_a_focus_or_a_route_the_map_stays_open_at_fit() => Sta.Run(() =>
+    {
+        // K19c.2 (P3): the cluster level is the map at rest; c.1 dims the rest of an open one.
+        var model = Model(BoardTemplates, places: Boards);
+        model.FocusCommand.Execute(Everus);
+        var view = Shown(model.Map!);
+        (view.Zoom, view.Clustered).Should().Be((1.0, false));
+
+        model.FocusCommand.Execute(Everus);
+        view.Scene = model.Map;
+        view.Clustered.Should().BeTrue("the focus gone, at rest again");
+
+        model.ShowRoute(Ring([L1], Out(1, L1)));
+        view.Scene = model.Map;
+        view.Clustered.Should().BeFalse("a route");
+    });
+
+    [Fact]
+    public void A_click_on_a_cluster_zooms_to_2x_with_it_under_the_pointer_and_a_double_click_on_free_room_fits_again() => Sta.Run(() =>
+    {
+        var model = Model(BoardTemplates, places: Boards);
+        var view = Shown(model.Map!);
+        view.FocusCommand = model.FocusCommand;
+        var hurston = view.ScreenOf("Hurston");
+        var pointer = new Point(hurston.X + 3, hurston.Y - 2);
+
+        view.ClickAt(pointer);
+
+        (view.Zoom, view.Clustered).Should().Be((RouteMapView.ExpandZoom, false));
+        (view.ScreenOf("Hurston") - pointer).Length.Should().BeLessThan(1e-9, "the cluster's place lies under the pointer");
+        model.Map!.Graph.Focus.Should().BeNull("a click on a cluster zooms, it focuses nothing (P4)");
+
+        view.DoubleClickAt(new Point(5, 5)).Should().BeTrue();
+        (view.Zoom, view.Clustered).Should().Be((1.0, true));
+    });
+
+    [Fact]
+    public void Pointing_at_a_cluster_lights_its_bundles_and_a_click_on_a_bundle_opens_it_with_every_part() => Sta.Run(() =>
+    {
+        var view = Shown(Model(BoardTemplates, places: Boards).Map!);
+        MapEdge? opened = null;
+        view.EdgeCommand = new RelayCommand<MapEdge>(e => opened = e);
+
+        view.HoverAt(view.ScreenOf("ArcCorp"));
+        Lines(view).Select(l => (l.From, l.To, l.Opacity, l.Thickness)).Should().BeEquivalentTo(
+            [("Hurston", "ArcCorp", 1.0, 2.0), ("ArcCorp", "Hurston", 1.0, 2.0)], "both in their strength: 200,000 and 100,000 aUEC");
+
+        view.HoverAt(new Point(5, 5));
+        view.ClickAt(Lines(view).Single(l => l.From == "Hurston").Mid);
+        opened!.Parts.Select(p => (p.Pickup, p.Dropoff)).Should().Equal((Everus, Baijini), (L1, ArcL1));
     });
 
     [Fact]
@@ -448,14 +564,16 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
         MapEdge[] edges = [.. scene.Graph.Edges.Where(e => axis.Contains(e.From) && axis.Contains(e.To))];
         edges.Should().NotBeEmpty("the K19 table's axis edges under senior");
 
-        // E2: the longest edge at fit and its bend, for the picture gate (halt above ~800 px).
+        // E2: the longest edge where the stations show and its bend, for the picture gate (halt above ~800 px). K19c.2: fit
+        // draws the planets' boards, the stations begin at ExpandZoom; there and below the table's first column.
+        view.Project(RouteMapView.ExpandZoom, default);
         var longest = Lines(view).Where(l => !l.Route && !l.Halo).MaxBy(l => (l.B - l.A).Length)!;
         output.WriteLine(string.Create(CultureInfo.InvariantCulture,
-            $"Longest Stanton edge at fit: {longest.From} → {longest.To}, {(longest.B - longest.A).Length:0} px rim to rim, bend {(longest.Mid - new Point((longest.A.X + longest.B.X) / 2, (longest.A.Y + longest.B.Y) / 2)).Length:0.0} px"));
+            $"Longest Stanton edge at {RouteMapView.ExpandZoom}x: {longest.From} → {longest.To}, {(longest.B - longest.A).Length:0} px rim to rim, bend {(longest.Mid - new Point((longest.A.X + longest.B.X) / 2, (longest.A.Y + longest.B.Y) / 2)).Length:0.0} px"));
 
         // The full table in pixels only by hand with the pictures (it costs seconds); else each edge's first own point.
         var table = Environment.GetEnvironmentVariable("CARGOPLAN_MAP_PNG") is { Length: > 0 };
-        double[] zooms = [1, 6, 8, 24];
+        double[] zooms = [RouteMapView.ExpandZoom, 6, 8, 24];
         Dictionary<MapEdge, int[]> own = edges.ToDictionary(e => e, _ => new int[zooms.Length]);
 
         // As K19 measured, by node: each axis node in the middle in turn, every axis edge measured there, the best taken.
@@ -481,7 +599,7 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
             }
         }
 
-        output.WriteLine("| Edge | 1x | 6x | 8x | 24x |");
+        output.WriteLine("| Edge | 2x | 6x | 8x | 24x |");
         output.WriteLine("|---|---|---|---|---|");
         foreach (var (edge, px) in own)
         {
@@ -584,11 +702,7 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
     }
 
     // A node where the view draws it.
-    private static Point Screen(RouteMapView view, string key)
-    {
-        var at = view.Layout!.Project(view.Layout.Points[key], view.Zoom, view.Pan);
-        return new Point(at.X, at.Y);
-    }
+    private static Point Screen(RouteMapView view, string key) => view.ScreenOf(key);
 
     // One node in the middle of the view at zoom: at = c + zoom (p − c) + pan.
     private static void CentreOn(RouteMapView view, string key, double zoom)
@@ -685,7 +799,8 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
     private static List<Line> Lines(RouteMapView view)
     {
         var drawing = VisualTreeHelper.GetDrawing(Host(view)) ?? new DrawingGroup();
-        var points = view.Layout!.Points.ToDictionary(p => p.Key, p => view.Layout.Project(p.Value, view.Zoom, view.Pan));
+        // The nodes drawn, a cluster's too (K19c.2), where they are drawn.
+        var points = view.ShownNodes.ToDictionary(n => n.Key, n => view.ScreenOf(n.Key));
         string? Near(Point p) => points.MinBy(kv => (Math.Pow(kv.Value.X - p.X, 2) + Math.Pow(kv.Value.Y - p.Y, 2))).Key;
         List<Line> lines = [];
         void Walk(Drawing d, double opacity)
@@ -746,10 +861,10 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
         Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(view)).Select(i => VisualTreeHelper.GetChild(view, i)).OfType<FrameworkElement>()
             .Where(c => c is not TextBlock).Select(c => (Visual)VisualTreeHelper.GetChild(c, 0)).First();
 
-    private static RoutesViewModel Model(IReadOnlyList<HaulTemplate> templates, bool observed = false)
+    private static RoutesViewModel Model(IReadOnlyList<HaulTemplate> templates, bool observed = false, Positions? places = null)
     {
         var edges = observed ? Observed() : null;
-        var model = new RoutesViewModel(new HaulingLoad.Loaded(new HaulingData(templates, Places), []), new ShipDataVersion(2026, 11, 2), RoutesSettings.Default, null, edges);
+        var model = new RoutesViewModel(new HaulingLoad.Loaded(new HaulingData(templates, places ?? Places), []), new ShipDataVersion(2026, 11, 2), RoutesSettings.Default, null, edges);
         model.PreviousCommand.Execute("view");
         return model;
     }
@@ -803,6 +918,6 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
         uuid ?? Guid.NewGuid().ToString("N"), "d", HaulContractor.Covalex, "Senior Rank - Medium Cargo Haul", HaulRank.Senior, HaulSize.Medium, false,
         HaulShape.AToB, 1, StarSystem.Stanton, "Stanton1", HaulMissionType.Stellar, null, 100_000, [new HaulLeg("Gold", 10, 64, CrateSize.Sixteen)], pickups, dropoffs);
 
-    private static StarPosition P(string name, string type, double xGm, double yGm) =>
-        new(name, name, StarSystem.Stanton, type, null, xGm * 1e9, yGm * 1e9, 0, []);
+    private static StarPosition P(string name, string type, double xGm, double yGm, string? parent = null) =>
+        new(name, name, StarSystem.Stanton, type, parent, xGm * 1e9, yGm * 1e9, 0, []);
 }

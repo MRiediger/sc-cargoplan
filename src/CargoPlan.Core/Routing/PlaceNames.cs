@@ -21,6 +21,9 @@ public static partial class PlaceNames
     /// <summary>"HUR-L1 Green Glade Station" → "HUR-L1"; any other name as it is.</summary>
     public static string Short(string name) => LStation().Match(name) is { Success: true } match ? match.Groups["code"].Value : name;
 
+    /// <summary>"HUR-L1 Green Glade Station" → "HUR"; null for a name without an L code (K19c.2: an L station's planet).</summary>
+    public static string? PlanetCode(string name) => LStation().Match(name) is { Success: true } match ? match.Groups["planet"].Value : null;
+
     /// <summary>
     /// A place as a contract writes it ("High Course Station") in its short form ("HUR-L5"): the position it resolves to
     /// in any system (<see cref="Positions.Resolve"/>), shortened; a place no position answers to as it is. For the legend's

@@ -51,6 +51,26 @@ public sealed class MapLayoutTests
     }
 
     [Fact]
+    public void A_cluster_lies_at_its_planet_to_scale_unspread_its_label_outwards_and_a_node_where_the_layout_put_it()
+    {
+        // K19c.2: a cluster is no node of the layout; it lies where its planet does, by the layout's scale, its label away
+        // from the star, shown at every zoom.
+        var layout = MapLayout.For(
+            [N("Everus Harbor", 12.85, 0, MapNodeKind.Hub), N("HUR-L1 Green Glade Station", 11.56, 0), N("Far", 64, 90)], View, TestLabels.Size);
+        var hurston = N("Hurston", 12.85, 0, MapNodeKind.Cluster);
+
+        var at = layout.PointOf(hurston);
+
+        (at.X - layout.Centre.X, at.Y - layout.Centre.Y).Should().Be((12.85 * layout.PixelsPerGm, 0));
+        layout.PointOf(N("HUR-L1 Green Glade Station", 11.56, 0)).Should().Be(layout.Points["HUR-L1 Green Glade Station"], "spread as laid out");
+        var label = layout.ClusterLabel(hurston, new MapSize(80, 16));
+        label.Box(at).X.Should().BeGreaterThan(at.X + MapLayout.Radius(MapNodeKind.Cluster), "the star lies to its left");
+        label.Box(at).Y.Should().BeLessThan(at.Y).And.BeGreaterThan(at.Y - 16, "centred on its height");
+        (label.Always, label.Width, label.Height).Should().Be((true, 80.0, 16.0));
+        MapLayout.Radius(MapNodeKind.Cluster).Should().BeGreaterThan(MapLayout.Radius(MapNodeKind.Hub));
+    }
+
+    [Fact]
     public void Members_in_one_direction_keep_a_minimum_angle_apart()
     {
         var layout = MapLayout.For([N("Hub", 30, 0, MapNodeKind.Hub), N("X1", 30.2, 0), N("X2", 30.3, 0)], View, TestLabels.Size);

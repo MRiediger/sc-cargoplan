@@ -41,6 +41,17 @@ public sealed class RouteMapView : Canvas
     /// </summary>
     public static readonly double ArrowsFromZoom = Math.Sqrt(3);
 
+    /// <summary>
+    /// The clusters open from this zoom on (K19c.2, Martin's ≈ 2×): the 4th notch from fit, 2.07×, where the arrows come too.
+    /// </summary>
+    public const double ExpandZoom = 2;
+
+    /// <summary>
+    /// An open map closes below this zoom only, two notches below <see cref="ExpandZoom"/> (≈ 1.39×): one notch back and
+    /// forth about the threshold doesn't flip the picture (K19c.2, hysteresis).
+    /// </summary>
+    public static readonly double CollapseZoom = ExpandZoom / (ZoomStep * ZoomStep);
+
     /// <summary>A press that moves less than this is a click, more is a pan.</summary>
     private const double DragPx = 4;
 
@@ -138,6 +149,13 @@ public sealed class RouteMapView : Canvas
     // What the pointer lights (K19c.1): a node's key, or a directed edge's ends; by key, so it outlasts a new scene.
     private (string? Node, string? From, string? To) _lift;
 
+    // The hysteresis's side (K19c.2): opened at ExpandZoom, closed below CollapseZoom; fit closes it.
+    private bool _open;
+
+    // Every node's place at zoom 1 and its label, the layout's and the clusters' (K19c.2), by key; made with the scene.
+    private Dictionary<string, MapPoint> _points = new(StringComparer.Ordinal);
+    private Dictionary<string, MapLabel> _labelOf = new(StringComparer.Ordinal);
+
     public RouteMapView()
     {
         Background = Brushes.Transparent;
@@ -234,6 +252,21 @@ public sealed class RouteMapView : Canvas
     /// <summary>How often the drawing was redrawn: a zoom redraws, it builds nothing.</summary>
     internal int Redraws { get; private set; }
 
+    /// <summary>
+    /// The cluster level is drawn (K19c.2): the scene has one, nothing dims (no focus, route or draft, P3) and the zoom
+    /// has not opened it.
+    /// </summary>
+    internal bool Clustered => Scene is { Clusters: not null, Graph.Dims: false } && !_open;
+
+    /// <summary>The nodes drawn: the cluster level's or the graph's.</summary>
+    internal IReadOnlyList<MapNode> ShownNodes => Shown?.Nodes ?? [];
+
+    /// <summary>Where the node <paramref name="key"/> is drawn, a cluster's too.</summary>
+    internal Point ScreenOf(string key) => P(At(key));
+
+    // The graph drawn: its cluster level at rest below the zoom (K19c.2), else the scene's.
+    private RouteMap? Shown => Scene is { } scene ? (Clustered ? scene.Clusters : scene.Graph) : null;
+
     /// <summary>The tool tip's text for what lies under <paramref name="point"/>: a node first, else the nearest edge; null for free room.</summary>
     internal string? ToolTipAt(Point point) => Hit(point) switch
     {
@@ -243,11 +276,60 @@ public sealed class RouteMapView : Canvas
         _ => null,
     };
 
-    /// <summary>Back to the layout as made for the view: zoom 1, no pan.</summary>
+    /// <summary>Back to the layout as made for the view: zoom 1, no pan; the clusters close (K19c.2).</summary>
     public void Fit()
     {
-        (Zoom, _pan) = (1, default);
+        _pan = default;
+        SetZoom(1);
         Redraw();
+    }
+
+    /// <summary>
+    /// A click at <paramref name="at"/>, no drag: a cluster zooms to <see cref="ExpandZoom"/> with its place under the
+    /// pointer (K19c.2, P4); a node = <see cref="FocusCommand"/>; an edge = <see cref="EdgeCommand"/>; free room =
+    /// <see cref="FreeCommand"/>.
+    /// </summary>
+    internal void ClickAt(Point at)
+    {
+        switch (Hit(at))
+        {
+            case MapNode { Kind: MapNodeKind.Cluster } cluster when _layout is { } layout:
+                // at = c + zoom (p − c) + pan, for the cluster's p at the new zoom.
+                var (c, p) = (layout.Centre, _points[cluster.Key]);
+                _pan = new MapPoint(at.X - c.X - (ExpandZoom * (p.X - c.X)), at.Y - c.Y - (ExpandZoom * (p.Y - c.Y)));
+                SetZoom(ExpandZoom);
+                Redraw();
+                break;
+            case MapNode node when FocusCommand is { } focus && focus.CanExecute(node.Key):
+                focus.Execute(node.Key);
+                break;
+            case MapEdge edge when EdgeCommand is { } open && open.CanExecute(edge):
+                // T13.7c: the edge's panel with its missions, whatever is in focus; a bundle's too (K19c.2).
+                open.Execute(edge);
+                break;
+            case null when FreeCommand is { } free && free.CanExecute(null):
+                free.Execute(null);
+                break;
+        }
+    }
+
+    /// <summary>A double click at <paramref name="at"/>: on free room fit (the way back from a cluster's zoom, P4); true if it did.</summary>
+    internal bool DoubleClickAt(Point at)
+    {
+        if (Hit(at) is not null)
+        {
+            return false;
+        }
+
+        Fit();
+        return true;
+    }
+
+    // Every change of the zoom passes here: the hysteresis's side follows it (K19c.2).
+    private void SetZoom(double zoom)
+    {
+        Zoom = zoom;
+        _open = _open ? Zoom >= CollapseZoom : Zoom >= ExpandZoom;
     }
 
     /// <summary>One wheel's worth of zoom about <paramref name="at"/>: what lies under the pointer stays there.</summary>
@@ -264,7 +346,7 @@ public sealed class RouteMapView : Canvas
         // The layout's point under the pointer: at = c + zoom (p − c) + pan, kept for the new zoom.
         var (px, py) = ((at.X - c.X - _pan.X) / Zoom, (at.Y - c.Y - _pan.Y) / Zoom);
         _pan = new MapPoint(at.X - c.X - (zoom * px), at.Y - c.Y - (zoom * py));
-        Zoom = zoom;
+        SetZoom(zoom);
         Redraw();
     }
 
@@ -273,7 +355,8 @@ public sealed class RouteMapView : Canvas
     /// <summary>Shows the layout at <paramref name="zoom"/> (clamped) and <paramref name="pan"/>: a projection only (K4; the frame measurement drives it).</summary>
     internal void Project(double zoom, MapPoint pan)
     {
-        (Zoom, _pan) = (Math.Clamp(zoom, MinZoom, MaxZoom), pan);
+        _pan = pan;
+        SetZoom(Math.Clamp(zoom, MinZoom, MaxZoom));
         Redraw();
     }
 
@@ -299,9 +382,8 @@ public sealed class RouteMapView : Canvas
         // Ours, not the window's DragMove (OverlayWindow.OnMouseLeftButtonDown): free room here pans.
         e.Handled = true;
         var at = e.GetPosition(this);
-        if (e.ClickCount == 2 && Hit(at) is null)
+        if (e.ClickCount == 2 && DoubleClickAt(at))
         {
-            Fit();
             return;
         }
 
@@ -336,19 +418,9 @@ public sealed class RouteMapView : Canvas
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
     {
         base.OnMouseLeftButtonUp(e);
-        var clicked = _press is not null && !_panning;
-        switch (clicked ? Hit(e.GetPosition(this)) : null)
+        if (_press is not null && !_panning)
         {
-            case MapNode node when FocusCommand is { } focus && focus.CanExecute(node.Key):
-                focus.Execute(node.Key);
-                break;
-            case MapEdge edge when EdgeCommand is { } open && open.CanExecute(edge):
-                // T13.7c: the edge's panel with its missions, whatever is in focus.
-                open.Execute(edge);
-                break;
-            case null when clicked && FreeCommand is { } free && free.CanExecute(null):
-                free.Execute(null);
-                break;
+            ClickAt(e.GetPosition(this));
         }
 
         (_press, _panning) = (null, false);
@@ -401,9 +473,20 @@ public sealed class RouteMapView : Canvas
         }
 
         ClearLabels();
-        foreach (var node in scene.Graph.Nodes.Where(n => _layout!.Points.ContainsKey(n.Key)))
+        _points = new Dictionary<string, MapPoint>(_layout!.Points, StringComparer.Ordinal);
+        _labelOf = new Dictionary<string, MapLabel>(_layout.Labels, StringComparer.Ordinal);
+        foreach (var node in scene.Graph.Nodes.Where(n => _points.ContainsKey(n.Key)))
         {
             _labels[node.Key] = Label(node.Label, LabelStyleKey);
+        }
+
+        // K19c.2: a cluster lies at its planet, its label ("Hurston · 6 · 23 inside") placed for its text, per scene.
+        var labelStyle = TryFindResource(LabelStyleKey) as Style;
+        foreach (var cluster in scene.Clusters?.Nodes.Where(n => n.Kind == MapNodeKind.Cluster) ?? [])
+        {
+            _points[cluster.Key] = _layout.PointOf(cluster);
+            _labelOf[cluster.Key] = _layout.ClusterLabel(cluster, Measure(cluster.Label, labelStyle));
+            _labels[cluster.Key] = Label(cluster.Label, LabelStyleKey);
         }
 
         foreach (var (key, number) in scene.Graph.Active.Numbers)
@@ -458,7 +541,14 @@ public sealed class RouteMapView : Canvas
         return new MapSize(Math.Ceiling(block.DesiredSize.Width), Math.Ceiling(block.DesiredSize.Height));
     }
 
-    private MapPoint At(string key) => _layout!.Project(_layout.Points[key], Zoom, _pan);
+    private MapPoint At(string key) => _layout!.Project(_points[key], Zoom, _pan);
+
+    // The labels that show: a node's of the graph drawn by the layout's rule at this zoom, a cluster's always (K19c.2).
+    private HashSet<string> ShownLabels(RouteMap graph)
+    {
+        var byZoom = _layout!.ShownLabels(Zoom).ToHashSet(StringComparer.Ordinal);
+        return graph.Nodes.Where(n => n.Kind == MapNodeKind.Cluster || byZoom.Contains(n.Key)).Select(n => n.Key).ToHashSet(StringComparer.Ordinal);
+    }
 
     // The star where it is drawn: the layout's centre, zoomed about itself, then panned.
     private MapPoint Star => _layout!.Project(_layout.Centre, Zoom, _pan);
@@ -467,14 +557,13 @@ public sealed class RouteMapView : Canvas
     private void Redraw()
     {
         _lines.Clear();
-        if (Scene is not { } scene || _layout is not { } layout)
+        if (Scene is not { } scene || _layout is null || Shown is not { } graph)
         {
             _drawing.Clear();
             return;
         }
 
         Redraws++;
-        var graph = scene.Graph;
         var line = TryFindResource(LineBrushKey) as Brush ?? Brushes.White;
         var route = TryFindResource(RouteBrushKey) as Brush ?? Brushes.Magenta;
         var halo = TryFindResource(HaloBrushKey) as Brush ?? Brushes.Black;
@@ -489,7 +578,7 @@ public sealed class RouteMapView : Canvas
             var faint = graph.Dims || _lift != default ? DimOpacity : RestOpacity;
             foreach (var edge in graph.Edges.OrderBy(Rank))
             {
-                if (!layout.Points.ContainsKey(edge.From) || !layout.Points.ContainsKey(edge.To))
+                if (!_points.ContainsKey(edge.From) || !_points.ContainsKey(edge.To))
                 {
                     continue;
                 }
@@ -520,7 +609,7 @@ public sealed class RouteMapView : Canvas
             // The plans (gate finding 7a/7b): the draft (T13.7b) in the line's colour under the active route in its own; the
             // contracts solid on their edge's line, the extras dashed, then the order dotted over all of them. Each on its
             // edge's arc (K19b), the order between a two-way pair's, so its dots stay on the contract.
-            bool Drawn((string From, string To) l) => layout.Points.ContainsKey(l.From) && layout.Points.ContainsKey(l.To);
+            bool Drawn((string From, string To) l) => _points.ContainsKey(l.From) && _points.ContainsKey(l.To);
             MapArc Segment((string From, string To) l, bool onEdge) =>
                 MapGeometry.Arc(At(l.From), At(l.To), MapLayout.Radius(kinds[l.From]), MapLayout.Radius(kinds[l.To]), onEdge && graph.Edge(l.From, l.To) is { TwoWay: true }, Star);
 
@@ -560,12 +649,13 @@ public sealed class RouteMapView : Canvas
 
             var ringPen = Frozen(new Pen(line, 1.5));
             var focusPen = Frozen(new Pen(line, 2.5));
-            foreach (var node in graph.Nodes.Where(n => layout.Points.ContainsKey(n.Key)))
+            foreach (var node in graph.Nodes.Where(n => _points.ContainsKey(n.Key)))
             {
                 var at = P(At(node.Key));
                 var r = MapLayout.Radius(node.Kind);
                 dc.DrawEllipse(node.Kind == MapNodeKind.Surface ? null : line, node.Kind == MapNodeKind.Surface ? ringPen : null, at, r, r);
-                if (node.Key == scene.Hub)
+                // The recipe's hub ringed; at the cluster level its planet's board (K19c.2).
+                if (node.Key == scene.Hub || (node.Kind == MapNodeKind.Cluster && scene.Hub is { } hub && node.Places.Contains(hub)))
                 {
                     dc.DrawEllipse(null, ringPen, at, r + RingGap, r + RingGap);
                 }
@@ -578,10 +668,10 @@ public sealed class RouteMapView : Canvas
             }
         }
 
-        var shown = layout.ShownLabels(Zoom).ToHashSet(StringComparer.Ordinal);
+        var shown = ShownLabels(graph);
         foreach (var (key, block) in _labels)
         {
-            var box = layout.Labels[key].Box(At(key));
+            var box = _labelOf[key].Box(At(key));
             SetLeft(block, box.X);
             SetTop(block, box.Y);
             block.Visibility = shown.Contains(key) ? Visibility.Visible : Visibility.Collapsed;
@@ -591,7 +681,7 @@ public sealed class RouteMapView : Canvas
         // and of the label's usual place outwards.
         foreach (var (badges, left) in new[] { (_badges, true), (_draftBadges, false) })
         {
-            foreach (var (key, badge) in badges.Where(n => layout.Points.ContainsKey(n.Key)))
+            foreach (var (key, badge) in badges.Where(n => _points.ContainsKey(n.Key)))
             {
                 var at = At(key);
                 var r = MapLayout.Radius(kinds.GetValueOrDefault(key, MapNodeKind.Station)) + RingGap;
@@ -662,18 +752,18 @@ public sealed class RouteMapView : Canvas
     // A node under the pointer (its disc or its shown label), else the nearest edge within MapGeometry.HitPx.
     private object? Hit(Point point)
     {
-        if (Scene is not { } scene || _layout is not { } layout)
+        if (_layout is null || Shown is not { } graph)
         {
             return null;
         }
 
         var p = new MapPoint(point.X, point.Y);
-        var shown = layout.ShownLabels(Zoom).ToHashSet(StringComparer.Ordinal);
-        foreach (var node in scene.Graph.Nodes.Where(n => layout.Points.ContainsKey(n.Key)))
+        var shown = ShownLabels(graph);
+        foreach (var node in graph.Nodes.Where(n => _points.ContainsKey(n.Key)))
         {
             var at = At(node.Key);
             var onDisc = Math.Sqrt(Math.Pow(p.X - at.X, 2) + Math.Pow(p.Y - at.Y, 2)) <= MapLayout.Radius(node.Kind) + NodeHitPx;
-            var box = layout.Labels[node.Key].Box(at);
+            var box = _labelOf[node.Key].Box(at);
             var onLabel = shown.Contains(node.Key) && p.X >= box.X && p.X <= box.Right && p.Y >= box.Y && p.Y <= box.Bottom;
             if (onDisc || onLabel)
             {

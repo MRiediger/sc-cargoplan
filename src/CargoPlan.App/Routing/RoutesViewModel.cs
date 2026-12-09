@@ -174,8 +174,10 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
     // The edge whose panel is open (T13.7c); null for none.
     private (string From, string To)? _panelEdge;
 
-    // Every node of a system for the map's layout, from everything its templates and the scans name; made anew with them.
-    private (StarSystem System, ObservedEdges Observed, IReadOnlyDictionary<string, MapNode> NodeOf, IReadOnlyList<MapNode> Universe)? _mapNodes;
+    // Every node of a system for the map's layout, from everything its templates and the scans name, and their planets'
+    // clusters (K19c.2); made anew with them.
+    private (StarSystem System, ObservedEdges Observed, IReadOnlyDictionary<string, MapNode> NodeOf, IReadOnlyList<MapNode> Universe,
+        IReadOnlyDictionary<string, MapNode> Clusters)? _mapNodes;
 
     /// <param name="save">Called with the new section when rank or faction change; null in tests that don't save.</param>
     /// <param name="observed">What the scans in routes.json add (T13.3); none without.</param>
@@ -906,7 +908,8 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
         {
             var everything = PortMatrix.Build(_templates, RouteFilter.Everything(system), _observed);
             var nodeOf = MapNodes.For(everything.Pickups.Concat(everything.Dropoffs), _positions, system);
-            _mapNodes = nodes = (system, _observed, nodeOf, [.. nodeOf.Values.Distinct()]);
+            MapNode[] universe = [.. nodeOf.Values.Distinct()];
+            _mapNodes = nodes = (system, _observed, nodeOf, universe, MapClusters.For(universe, _positions, system));
         }
 
         // The custom route for the overlay's ship (T13.7b, T13.7c): its stops light the edges from them too.
@@ -917,12 +920,16 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
         var hub = system == StarSystem.Stanton ? Hubs[_shownHub ?? _hub].Name : null;
         var canPick = context is not null;
         var plan = _custom ?? (BoardOf(system) is { } board ? CustomPlan.Empty(system, board) : null);
+
+        // K19c.2: the cluster level, made whatever the focus, so a bundle's panel outlasts the draft its [+] begins (P3).
+        var clusters = graph.Collapse(nodes.Clusters) is var collapsed && collapsed.Nodes.Any(n => n.Kind == MapNodeKind.Cluster) ? collapsed : null;
+        bool Bundle(MapEdge e) => clusters is { } c && (c.Cluster(e.From) is not null || c.Cluster(e.To) is not null);
         Map = new MapScene(
             graph, nodes.Universe, system, hub,
-            e => (graph.Extra(e.From, e.To) is { } extra ? ExtraToolTip(extra) + "\n" : "") + EdgeToolTip(e)
+            e => (graph.Extra(e.From, e.To) is { } extra ? ExtraToolTip(extra) + "\n" : "") + (Bundle(e) ? BundleToolTip(e) : EdgeToolTip(e))
                 + Invariant($"\n{plan?.Count(e) ?? 0}/{e.Count} in plan") + (canPick ? PickHint : ""),
-            n => NodeToolTip(graph, n), canPick, ExtraToolTip);
-        EdgePanel = _panelEdge is var (from, to) && graph.Edge(from, to) is { } open
+            n => clusters?.Cluster(n.Key) is { } figures ? ClusterToolTip(clusters, n, figures) : NodeToolTip(graph, n), canPick, ExtraToolTip, clusters);
+        EdgePanel = _panelEdge is var (from, to) && (graph.Edge(from, to) ?? clusters?.Edge(from, to)) is { } open
             ? new EdgePanelView(from, to, Invariant($"{open.From} → {open.To} · {plan?.Count(open) ?? 0}/{open.Count} in plan"),
                 [.. CustomPlan.Missions(open).Select(p => MissionRow(p, plan, context))])
             : null;
@@ -1247,14 +1254,7 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
     /// </summary>
     public static string EdgeToolTip(MapEdge edge)
     {
-        var reward = (edge.RewardSum, edge.UnknownRewards) switch
-        {
-            (null, _) => "– aUEC: no reward in the game data, a scan shows it",
-            ({ } sum, 0) => Invariant($"Σ {sum:N0} aUEC"),
-            ({ } sum, var unknown) => Invariant($"Σ {sum:N0} aUEC + {unknown} without a reward"),
-        };
-        var contracts = edge.Count == 1 ? "1 contract" : Invariant($"{edge.Count} contracts");
-        var tip = new StringBuilder(Invariant($"{edge.From} → {edge.To} · {edge.Gm:0.0} Gm · {contracts} · {reward} · most SCU in one contract: {edge.MaxScu}"));
+        var tip = new StringBuilder(EdgeHead(edge));
         HubLines(tip, edge.Parts.Select(p => p.Cell));
         foreach (var part in edge.Parts)
         {
@@ -1266,6 +1266,41 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
             TemplateLines(tip, part.Cell);
         }
 
+        return tip.ToString();
+    }
+
+    // "Everus Harbor → HUR-L5 High Course Station · 12.9 Gm · 4 contracts · Σ 245,000 aUEC · most SCU in one contract: 432".
+    private static string EdgeHead(MapEdge edge)
+    {
+        var contracts = edge.Count == 1 ? "1 contract" : Invariant($"{edge.Count} contracts");
+        var reward = Reward(edge.RewardSum, edge.UnknownRewards, "– aUEC: no reward in the game data, a scan shows it");
+        return Invariant($"{edge.From} → {edge.To} · {edge.Gm:0.0} Gm · {contracts} · {reward} · most SCU in one contract: {edge.MaxScu}");
+    }
+
+    // Known aUEC as a sum, never estimated: none known, the sum, or the sum and how many have none.
+    private static string Reward(long? sum, int unknown, string none) => (sum, unknown) switch
+    {
+        (null, _) => none,
+        ({ } known, 0) => Invariant($"Σ {known:N0} aUEC"),
+        ({ } known, var without) => Invariant($"Σ {known:N0} aUEC + {without} without a reward"),
+    };
+
+    // K19c.2: a line between two planets' boards bundles many pairs; their templates are each pair's own tip at the open map.
+    private static string BundleToolTip(MapEdge edge) => EdgeHead(edge) + Invariant($"\n{edge.Parts.Count} pairs · zoom in for each");
+
+    // K19c.2: "Hurston · 6 stations · 40 out · 31 in · Σ out … aUEC", the contracts inside (P2), and what a click does (P4).
+    private static string ClusterToolTip(RouteMap clusters, MapNode cluster, MapClusterFigures figures)
+    {
+        var node = clusters.Figures(cluster.Key);
+        var stations = figures.Stations == 1 ? "1 station" : Invariant($"{figures.Stations} stations");
+        var reward = node.OutReward is { } sum ? Invariant($" · Σ out {sum:N0} aUEC") : "";
+        var tip = new StringBuilder(Invariant($"{cluster.Key} · {stations} · {node.Out} out · {node.In} in{reward}"));
+        if (figures.Inside > 0)
+        {
+            tip.Append(Invariant($"\n{figures.Inside} inside · {Reward(figures.InsideReward, figures.InsideWithoutReward, "– aUEC")}"));
+        }
+
+        tip.Append("\nclick: zoom in");
         return tip.ToString();
     }
 
