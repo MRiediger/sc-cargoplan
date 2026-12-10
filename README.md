@@ -153,8 +153,8 @@ Seen lines in the plan are new in v0.9.2:
 Planetary contracts from the hub and planetary scans that count are new in v0.10.1:
 
 - Some planetary scans still count for no contract: outposts the game data don't place yet (Rayari, Shubin), contracts
-  the terminal offers at the hub while the game data name only surface places, and two contracts with the same rank,
-  size, reward and commodity. They stay in `routes.json`.
+  that pick up at the hub while the game data name only surface places for their pickup, and two contracts with the
+  same rank, size, reward and commodity. They stay in `routes.json`.
 - Going back to v0.10.0 loses nothing; v0.10.0 matches fewer planetary scans.
 
 Shuttles, planetary and local contracts and the new map are new in v0.10.0:

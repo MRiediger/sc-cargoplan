@@ -253,9 +253,9 @@ diesem Abschnitt. Alle Assets frisch in einen leeren Ordner geladen:
 | Erster Frame gegen v0.9.2 | T13.9-Zahl bestätigt, keiner über 1 s | abwechselnd, je leerer `--data-dir`, aus den Downloads, 5 Paare: v0.9.2 **1038**/749/742/738/744 → **744 ms**, v0.10.0 890/701/698/687/686 → **698 ms** (−46 ms); v0.10.0 ohne Lauf über 1 s, v0.9.2 wieder mit dem Kaltstart der Serie |
 | Größe | ≈ v0.9.2, Delta ≈ 1,2 MB | ZIP +55 002 B gegen v0.9.2; Delta 1,19 MB (Notes „about 1.2 MB“ stimmt) |
 
-**Offen (E2 Release v0.10.1):** ob das Auto-Update v0.9.2 → v0.10.0 auf `cargotest` gelaufen ist (Martin). Sonst gilt
-das Gate als **ersetzt durch v0.10.0 → v0.10.1** (v0.9.2-Nutzer landen ab jetzt bei v0.10.1; über eine Version
-hinweg lädt Velopack das volle Paket).
+**E2 Release v0.10.1 (Martin, 10.12.2026):** das Auto-Update v0.9.2 → v0.10.0 auf `cargotest` ist nicht gelaufen. Das
+Gate gilt als **ersetzt durch v0.10.0 → v0.10.1** (Halt 3 von v0.10.1): v0.9.2-Nutzer landen ab jetzt bei v0.10.1;
+über eine Version hinweg lädt Velopack das volle Paket.
 
 **Vollständigkeit `git log --no-merges v0.9.2..main` (35 Commits) → Abschnitt der Notes:**
 
@@ -375,6 +375,34 @@ Auto-Update-Gate bei Halt 3 auf `cargotest`.
   (`RoutesViewModel.HubLines`/`TemplateLines`); `Plan-tab` und `Installation` nachgezogen (`38a142f`), Notes so.
 - CLAUDE.md (Distribution): v0.10.1 100,0 MiB (+20 KB), Delta von v0.10.0 1,10 MB, Stand v0.10.1.
 - „Als Nächstes“ (3) mit dem Stand Sciirof (Martin, 10.12.2026).
+
+**Halt 2 (Claude.ai, 10.12.2026): Notes freigegeben mit drei Auflagen, eingearbeitet:**
+- **K1** Hyun-Zeile: der Satz „A GAMA Hyūn you picked in … is no problem in v0.9.2 with the same data.“ wieder drin (für
+  v0.10.1).
+- **P1** „The line goes with the next data release“ → **„The line goes once the data have the Hyun once“** (Entscheidung
+  Martin, 10.12.2026), in Notes, Wiki `Troubleshooting` und Nexus; die Shipdata-Session bleibt ohne Zusatzauflage.
+- **P2 (A8, Beleg):** die Bereinigung ist `Observation.Joined` (ein Name geht, dessen Wörter die ersten Wörter eines
+  anderen Namens derselben Seite desselben Eintrags sind); sie läuft in `With` (neuer Scan), `Folded` (beim Lesen,
+  `RoutesFile.Read`) und `Named` (vor dem Speichern). Tests `ObservationsTests.A_torn_start_of_a_name_goes_once_a_scan_names_the_whole_place`,
+  `…A_torn_start_alone_stays_and_names_that_share_first_words_stay_both`,
+  `…Folding_heals_a_file_that_holds_a_torn_start_beside_the_whole_name`. Log von Martins Start (10.12.2026 11:16):
+  `covalex junior small 65250: places outside the template's pools: microTech`; der Eintrag hält neben `microTech` nur
+  Greycat, zweimal Rayari und Sakura Sun – kein Name beginnt mit „microTech“, also bleibt er (Known issue stimmt).
+  **Befund am eigenen Text:** „cut off at its start“ war falsch herum (gelesen ist der *Anfang*, abgeschnitten das
+  *Ende*; `PlaceMatch.MinPrefixLength` = 5, „NB Int“). Notes (Fixed, Files, Known issues), Wiki `Installation` und
+  `Troubleshooting` sagen jetzt „read only by its first words“; der Files-Satz beschreibt genau die Regel.
+- **P3 (A4, Beleg):** „freight elevator at Port Tressler above microTech“ steht **15-mal** in Martins scans.log (Scan an
+  S4DC05, B23) – Zitat bleibt. Der Hub-Fall: Junior Direct Medium 56.000 Tin, Pickup laut Karte `Port Tressler`, Log
+  `places outside the template's pools: Port Tressler`. Dass das Terminal *am Hub* anbietet, belegt das Log nicht, nur
+  den Pickup → Wortlaut „a contract whose card picks up at the hub (Port Tressler) while the game data name only surface
+  places for its pickup“ in Notes, Wiki, README, Nexus.
+- **E1** Headline „(148 real scans: 138 match, 88 before)“.
+- **Timing-Frage (Loops kalt 2 762 ms):** die 2 762 ms sind Martins Start-Log, keine LoopsTimingTests-Zahl. Gemessen mit
+  Martins routes.json (Backlog-Zeile, 10.12.2026): kalt 3 591 gegen 2 498 ms vor B23 = **1,44×**, Median warm 1,85×;
+  LoopsTimingTests gegen den Pin (B23-Archiv): kalt höchstens **1,62×**. K21a-Budget kalt ≤ 2× → **kein Task**,
+  Backlog-Zeile mit Auslöser steht. Dazu der Start-Test der Stufe 1 (Kopie von Martins Daten, je ein Lauf): Loops
+  v0.10.0 1 081 ms (85 Kandidaten), v0.10.1 1 349 ms (168 Kandidaten), 1,25×.
+- Link-Check nach den Auflagen: 277 Links, 0 kaputt.
 
 **Vollständigkeit `git log --no-merges v0.10.0..main` (10 Commits) → Abschnitt der Notes:**
 
