@@ -28,6 +28,10 @@ public sealed class FixtureMatchTests
         [ImportFixtures.WasteCollectWrapped] = "matched HaulCargo_Multi4ToSingle_Waste_Waste_Stanton1_SmallGrade",
         [ImportFixtures.WasteTornAbov] = "none: places outside the template's pools: HUR-L1 Green Gle",
         [ImportFixtures.WasteTornAboy] = "none: places outside the template's pools: HUR-L1 Green Glad",
+        [ImportFixtures.MicroTechDirectWrapped] = "none: places outside the template's pools: Port Tressler, NB Int. Spaceport on microTech",
+        [ImportFixtures.MicroTechFourDrops] = "none: places outside the template's pools: Port Tressler,",
+        [ImportFixtures.MicroTechSurfaceToHub] = "matched HaulCargo_AToB_Waste_Mixed_ScrapWaste_Stan",
+        [ImportFixtures.HurstonPlanetaryList] = "none: places outside the template's pools: Everus Harbor,",
     };
 
     public static TheoryData<string> CovalexObservations() =>

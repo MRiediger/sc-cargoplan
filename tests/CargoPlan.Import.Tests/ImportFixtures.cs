@@ -103,6 +103,29 @@ internal static class ImportFixtures
     /// </summary>
     public const string WasteCollectWrapped = "waste_collect_wrapped";
 
+    // B23: Martin's planetary scans of 10 Dec 2026 (scans.log), cut to title, list, reward and objectives: no prose.
+
+    /// <summary>Offers view, Rookie Direct XS: Quartz 11 to "NB Int. Spaceport on" / "microTech." from Port Tressler.</summary>
+    public const string MicroTechDirectWrapped = "microtech_direct_wrapped";
+
+    /// <summary>
+    /// Offers view, Senior Medium: four deliveries from Port Tressler to three microTech outposts, each broken inside its
+    /// name ("Covalex" / "Distribution Center S4DCO5 on microTech."); the list entries broken after "on".
+    /// </summary>
+    public const string MicroTechFourDrops = "microtech_four_drops";
+
+    /// <summary>
+    /// Offers view, Junior Direct Medium: Waste and Scrap from the surface to the hub ("Port Tressler above" /
+    /// "microTech."), each Collect broken before its code ("Covalex Distribution Center" / "S4DC05.").
+    /// </summary>
+    public const string MicroTechSurfaceToHub = "microtech_surface_to_hub";
+
+    /// <summary>
+    /// Offers view, Member Small: four Hurston drop-offs from Everus Harbor, two broken after their preposition
+    /// ("HDPC-Cassillo on" / "Hurston.", "Teasa Spaceport in" / "Lorville.").
+    /// </summary>
+    public const string HurstonPlanetaryList = "hurston_planetary_list";
+
     /// <summary>
     /// S10.0 set-1080s c06 through today's OCR (T10.2b2), captured while the game was still typing the objectives in:
     /// "Deliver 0/9 SCU of Silicon" ended up in a prose line, the objectives hold only "Collect Silicon from".

@@ -20,6 +20,15 @@ public sealed class FixturePlacesTests
         [ImportFixtures.StimsAcceptedTab] = ["Everus H"],
         [ImportFixtures.WasteTornAbov] = ["HuR-L5 High Course St", "HuR-L4 Melodic Fiel", "HUR-L1 Green Gle", "HUR-L3 Thundg"],
         [ImportFixtures.WasteTornAboy] = ["HUR-L1 Green Glad"],
+        [ImportFixtures.MicroTechDirectWrapped] = ["NB Int. Spaceport on microTech"],
+        [ImportFixtures.MicroTechFourDrops] =
+        [
+            "microTech Logistics Depot S4LD13 on microTech", "Sakura Sun Goldenrod Workcenter on microTech", "Covalex Distribution Center S4DCO5 on microTech",
+        ],
+        [ImportFixtures.HurstonPlanetaryList] =
+        [
+            "HDPC-Cassillo on Hurston", "Sakura Sun Magnolia Workcenter on Hurston", "HDPC-Farnesway on Hurston", "Teasa Spaceport in Lorville",
+        ],
     };
 
     [Theory]

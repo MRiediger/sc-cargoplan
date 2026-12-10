@@ -49,6 +49,12 @@ internal static partial class ContractText
         return LocationTail.IsMatch(name) || WithoutTornAbove(name).Length < name.Length;
     }
 
+    /// <summary>
+    /// Whether an objective line ends its sentence: a full stop at its end that isn't the one of an abbreviation in a
+    /// name ("… to NB Int." goes on in "Spaceport on microTech.", B23).
+    /// </summary>
+    public static bool EndsSentence(string text) => SentenceEnd.IsMatch(text);
+
     private static string Collapse(string text) => Whitespace.Replace(text, " ").Trim();
 
     /// <summary>
@@ -77,9 +83,19 @@ internal static partial class ContractText
     [GeneratedRegex(@"\bLS\b", RegexOptions.CultureInvariant)]
     private static partial Regex LagrangeMisread { get; }
 
-    /// <summary>From the first " at", " above" or sentence end to the end of the text.</summary>
-    [GeneratedRegex(@"\s+(?:at|above)(?:\s.*)?$|\.(?:\s.*)?$", RegexOptions.CultureInvariant)]
+    /// <summary>
+    /// From the first " at", " above" or sentence end to the end of the text. The full stop of "NB Int." (New Babbage's
+    /// spaceport, the one abbreviation in a place name the cards print) ends no sentence (B23).
+    /// </summary>
+    [GeneratedRegex(@"\s+(?:at|above)(?:\s.*)?$|" + NoAbbreviation + @"\.(?:\s.*)?$", RegexOptions.CultureInvariant)]
     private static partial Regex LocationTail { get; }
+
+    /// <summary>A full stop at the end, see <see cref="EndsSentence"/>.</summary>
+    [GeneratedRegex(NoAbbreviation + @"\.\s*$", RegexOptions.CultureInvariant)]
+    private static partial Regex SentenceEnd { get; }
+
+    /// <summary>Before a full stop: not the end of "NB Int." (see <see cref="LocationTail"/>).</summary>
+    internal const string NoAbbreviation = @"(?<!\bInt)";
 
     /// <summary>
     /// A list line's dash from its start or after a space to the end: "- Freight elevator at …". A dash inside a word stays

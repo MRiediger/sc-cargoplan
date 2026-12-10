@@ -255,6 +255,83 @@ public class ContractTextParserTests
         parsed.Deliveries.Should().Equal(new ParsedDelivery("Thundering Express Station", "Stims", 4));
     }
 
+    [Fact]
+    public void Delivery_broken_after_its_planet_preposition_reads_whole_with_the_dot_of_NB_Int()
+    {
+        // B23: the first "." of "NB Int. Spaceport" is no sentence end, the line goes on in "microTech.".
+        var parsed = ContractTextParser.Parse(ImportFixtures.RawText(ImportFixtures.MicroTechDirectWrapped));
+
+        parsed.Deliveries.Should().Equal(new ParsedDelivery("NB Int. Spaceport on microTech", "Quartz", 11));
+        parsed.Pickups.Should().Equal(new ParsedPickup("Quartz", "Port Tressler"));
+    }
+
+    [Fact]
+    public void Deliveries_broken_inside_an_outpost_name_read_whole()
+    {
+        var parsed = ContractTextParser.Parse(ImportFixtures.RawText(ImportFixtures.MicroTechFourDrops));
+
+        parsed.Deliveries.Should().Equal(
+            new ParsedDelivery("microTech Logistics Depot S4LD13 on microTech", "Quantum Fuel", 48),
+            new ParsedDelivery("Sakura Sun Goldenrod Workcenter on microTech", "Hydrogen Fuel", 130),
+            new ParsedDelivery("Covalex Distribution Center S4DCO5 on microTech", "Ship Ammunition", 100),
+            new ParsedDelivery("microTech Logistics Depot S4LD13 on microTech", "Hydrogen Fuel", 43));
+    }
+
+    [Fact]
+    public void Collect_broken_before_the_outposts_code_reads_whole()
+    {
+        var parsed = ContractTextParser.Parse(ImportFixtures.RawText(ImportFixtures.MicroTechSurfaceToHub));
+
+        parsed.Pickups.Should().Equal(
+            new ParsedPickup("Waste", "Covalex Distribution Center S4DC05"),
+            new ParsedPickup("Scrap", "Covalex Distribution Center S4DC05"));
+        parsed.Deliveries.Select(d => d.Destination).Should().Equal("Port Tressler", "Port Tressler");
+    }
+
+    [Fact]
+    public void Delivery_broken_after_on_or_in_keeps_its_planet_or_city()
+    {
+        var parsed = ContractTextParser.Parse(ImportFixtures.RawText(ImportFixtures.HurstonPlanetaryList));
+
+        parsed.Deliveries.Select(d => d.Destination).Should().Equal(
+            "HDPC-Cassillo on Hurston", "Sakura Sun Magnolia Workcenter on Hurston", "HDPC-Farnesway on Hurston", "Teasa Spaceport in Lorville");
+    }
+
+    [Theory]
+    [InlineData("Deliver 0/3 SCU of Ice to Long Forest Station", "at microTech's L2 Lagrange point.", "Long Forest Station")]
+    [InlineData("Deliver 0/3 SCU of Ice to Greycat Stanton", "IV Production Complex-A on microTech.", "Greycat Stanton IV Production Complex-A on microTech")]
+    [InlineData("Deliver 0/9 SCU of Ice to Shubin Mining Facility", "SMCa-6 on Calliope.", "Shubin Mining Facility SMCa-6 on Calliope")]
+    [InlineData("Deliver 0/9 SCU of Ice to Devlin Scrap &", "Salvage on Euterpe.", "Devlin Scrap & Salvage on Euterpe")]
+    [InlineData("Deliver 0/9 SCU of Ice to NB Int.", "Spaceport on microTech.", "NB Int. Spaceport on microTech")]
+    [InlineData("Deliver 0/9 SCU of Ice to Port Tressler", "above microTech.", "Port Tressler")]
+    public void Delivery_goes_on_in_a_short_end_of_its_name(string line, string next, string expected) =>
+        ContractTextParser.Parse($"DETAILS\n{line}\n{next}\nCollect Ice from Port Tressler.\nACCEPT OFFER").Deliveries
+            .Should().Equal(new ParsedDelivery(expected, "Ice", line.Contains("0/3") ? 3 : 9));
+
+    [Theory]
+    [InlineData("Shubin Mining Facility", "SMCa-6.", "Shubin Mining Facility SMCa-6")]
+    [InlineData("microTech", "Logistics Depot S4LD13.", "microTech Logistics Depot S4LD13")]
+    [InlineData("Rayari Kaltag Research", "Outpost.", "Rayari Kaltag Research Outpost")]
+    public void Collect_goes_on_in_a_short_end_of_its_name_with_a_code(string place, string next, string expected) =>
+        ContractTextParser.Parse($"DETAILS\nDeliver 0/7 SCU of Stims to Port Tressler.\nCollect Stims from {place}\n{next}\nACCEPT OFFER").Pickups
+            .Should().Equal(new ParsedPickup("Stims", expected));
+
+    [Fact]
+    public void Prose_destination_ends_at_a_question_mark()
+    {
+        // B23: "…Workcenter? By the way, we strongly encourage …" was one name.
+        const string text = """
+            DETAILS
+            Any chance you're available to collect and deliver it to a freight elevator at Sakura Sun Goldenrod Workcenter?
+            By the way, we strongly encourage contractors to bring a
+            Deliver 0/6 SCU of Corundum to Sakura Sun Goldenrod
+            Collect Corundum from Port Tressler.
+            ACCEPT OFFER
+            """;
+
+        ContractTextParser.Parse(text).Deliveries.Should().Equal(new ParsedDelivery("Sakura Sun Goldenrod Workcenter", "Corundum", 6));
+    }
+
     [Theory]
     [InlineData(ImportFixtures.WasteTornAboy)]
     [InlineData(ImportFixtures.WasteTornAbov)]
@@ -604,6 +681,7 @@ public class ContractTextParserTests
     [
         "Everus Harbor", "Green Glade Station", "Melodic Fields Station", "Thundering Express Station", "Faithful Dream Station",
         "High Course Station", "Ruin Station", "Rat's Nest", "Starlight Service Station", "Dudley & Daughters", "Gaslight",
+        "Port Tressler", "Covalex Distribution Center S4DC05",
     ];
 
     /// <summary>Places the OCR tore beyond a prefix in ContractTracker's captures, read as they are.</summary>

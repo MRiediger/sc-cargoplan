@@ -1,0 +1,26 @@
+Senior Rank - Medium Cargo Haul
+DETAILS
+DROP OFF LOCATIONS (ANY ORDER)
+- Freight elevator at microTech Logistics Depot S4LD13 on
+microTech
+- Freight elevator at Sakura Sun Goldenrod Workcenter on
+microTech
+- Freight elevator at Covalex Distribution Center S4DC05 on
+microTech
+Reward 332,250
+Contract Availability 1h 2m
+Contracted By Covalex Independent Contractors
+PRIMARY OBJECTIVES
+Deliver 0/48 SCU of Quantum Fuel to microTech Logistics
+Depot S4LD13 on microTech.
+Collect Quantum Fuel from Port Tressler.
+Deliver 0/130 SCU of Hydrogen Fuel to Sakura Sun
+Goldenrod Workcenter on microTech.
+Collect Hydrogen Fuel from Port Tressler.
+Deliver O/100 SCU of Ship Ammunition to Covalex
+Distribution Center S4DCO5 on microTech.
+Collect Ship Ammunition from Port Tressler.
+Deliver 0/43 SCU of Hydrogen Fuel to microTech Logistics
+Depot S4LD13 on microTech.
+Collect Hydrogen Fuel from Port Tressler.
+ACCEPT OFFER
