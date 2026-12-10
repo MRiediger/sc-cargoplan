@@ -99,6 +99,8 @@ Regeln aus Fehlern, die durchgerutscht sind. Gelten für jeden Task.
   Windows-Update vom 03.12.2026 lehnt das ab und packte einen leeren Tarball, ältere Versionen schluckten es still. Dazu
   ein Wächter, der unabhängig von der Werkzeugversion anschlägt, sonst bleibt der Fehler auf ungepatchten Runnern
   unsichtbar.
+- **Ein Release ist erst abgeschlossen, wenn der Wiki-Push in seinem Abschnitt steht.** Anlass v0.10.0: Tag und
+  GitHub-Release am 09.12.2026, der Wiki-Branch `v0.10.0` blieb lokal, `master` stand bis 10.12. auf v0.9.2.
 
 ---
 
@@ -222,6 +224,13 @@ oben, Karte bei Fit vier Cluster (ArcCorp · 6 · 108, Crusader · 4 · 44, Hurs
 **Aufnahme Martin (09.12.2026, 17:04), E3 erfüllt, Abweichung aus Halt 1 erledigt:** P3 (756 × 993) `Type: shuttle`,
 Stellar, `Port Tressler ⇄ MIC-L2` oben; P4 (768 × 856) Karte bei Fit mit vier Clustern und Bündelkanten; beide ohne
 Notice. SHOTLIST, README- und Wiki-Alt-Texte auf die Bilder nachgezogen.
+
+**Stufe 4 Wiki-Push (CC, 10.12.2026):** Wiki-`master` `25c75cf` lokal, `--no-ff` aus `v0.10.0` (`11ff2a7`, Baum =
+`v0.10.0`) über `7510788` (= `origin/master`): 14 Commits, 7 Dateien (`Home`, `Installation-and-first-start`,
+`Plan-tab`, `Preferences`, `Troubleshooting`, `_Footer`, `media/plan-loops.png`). Link-Check gegen `master`: 274 Links
+(Wiki intern mit `media/`, README, Nexus `description.bbcode`, `checklist.md`, `summary.txt` und Notes v0.10.0 ins
+Wiki), 0 kaputt; Gegenprobe 1 von 1 gemeldet. Wiki-Branch `v0.10.1` (`43f36b1`: B24-Satz, Planetary und Local nach B23)
+bleibt über `v0.10.0` und wird nach dem Tag `v0.10.1` gemergt. **Push: Martin.**
 
 **Vollständigkeit `git log --no-merges v0.9.2..main` (35 Commits) → Abschnitt der Notes:**
 
