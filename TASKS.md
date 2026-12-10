@@ -354,6 +354,37 @@ Release-Prüfung, erster Frame gegen v0.10.0, Gate Auto-Update v0.10.0 → v0.10
 - Archiv (K11): B23, B24, B23b nach `docs/tasks-archive/release-v0.10.1.md`, zeichengleich gegen `e5119d0` geprüft
   (165 Zeilen); Index-Zeile.
 
+**Halt 1 abgenommen (Claude.ai, 10.12.2026):** v0.10.0 Stufe 3 am Download nachgeholt und belegt, Rückweg
+v0.10.1 → v0.10.0 gemessen, Texte und Link-Check, D113-Addendum, Archiv. Notes-Satz „in a test with 148 real scans,
+138 now match (88 before)“ freigegeben. E2 beantwortet Martin; ohne Antwort gilt „ersetzt durch v0.10.0 → v0.10.1“,
+Auto-Update-Gate bei Halt 3 auf `cargotest`.
+
+**Befund Stufe 2 (CC, 10.12.2026):**
+- Lokaler Pack auf `release/v0.10.1` (`9fb35a0`, `publish.ps1 -Version 0.10.1 -DeltaBase github`): `Delta 0.10.0 ->
+  0.10.1`, 16 Dateien gepatcht, 380 gleich, 0 neu; Delta 1 098 350 B (**1,10 MB**, v0.10.0: 1,20 MB); Layout-Check
+  passed (394 Dateien in `current\`, 110 Schiffsdateien `ships-2026.11.2`, 5 PDBs, Version 0.10.1); Tarball-Check
+  passed (328 Dateien, 66 737 690 B, +18 348 B). ZIP 104 894 363 B (100,04 MiB) gegen v0.10.0 104 874 450 B:
+  **+19 913 B**. Publish-Ordner 394 Dateien, 229,5 MiB.
+- Notes `docs/release-notes/v0.10.1.md`, Aufbau v0.10.0: Headline (mit dem freigegebenen 138/148-Satz) · Updating
+  (≈ 1,1 MB; ab v0.9.2 volles Paket mit Verweis auf v0.10.0) · Fixed (Planetary ab dem Hub B23, Scans an der Oberfläche
+  B23/B23b mit 138/148, Zeilenklick B24) · Files (nichts Neues, Schemas gleich) · Size (Pin `ships-2026.11.2`, E1) ·
+  Known issues (neu: Scan ohne Vertrag mit den vier Fällen, Local nur aus Scans und Planetary-Leertext nach E3, Rückweg
+  v0.10.0 nach der Messung; die gültigen aus v0.10.0 übernommen, „in v0.10.0“ → „in v0.10.1“) · Fuß unverändert.
+  Link-Check: 7 externe URLs 200, Wiki-Anker gegen den Branch `v0.10.1` 0 kaputt (277 Links mit README und Nexus).
+- **Korrektur am Wiki (B23-Text):** `⌂` steht im Tooltip der Zelle vor dem Vertrag, nicht an der Zelle
+  (`RoutesViewModel.HubLines`/`TemplateLines`); `Plan-tab` und `Installation` nachgezogen (`38a142f`), Notes so.
+- CLAUDE.md (Distribution): v0.10.1 100,0 MiB (+20 KB), Delta von v0.10.0 1,10 MB, Stand v0.10.1.
+- „Als Nächstes“ (3) mit dem Stand Sciirof (Martin, 10.12.2026).
+
+**Vollständigkeit `git log --no-merges v0.10.0..main` (10 Commits) → Abschnitt der Notes:**
+
+| Commits | Inhalt | In den Notes |
+|---|---|---|
+| `3da9d1c`, `0569092`, `7f9cc76`, `4b2d272` | B23: Orte über Zeilen, Orte wie gelesen, Hub für Planetary (D140) | Fixed: hub, scans; Files; Known issues |
+| `1fa2bd2` | B24: Zeilenklick zeigt die Verträge der Zeile | Fixed: a click on a loop row |
+| `051de29`, `dd37f1e` | B23b: Orte über den Körper sind eigene Stopps | Fixed: scans (two outposts on one moon) |
+| `028ecf4`, `c978151`, `e5119d0` | TASKS: Merge, Wiki-Stufe v0.10.0, Abnahme B23b | nein |
+
 **Akzeptanz:**
 - [ ] Textabgleich README, Nexus, Wiki (Footer, Home, Installation, Troubleshooting, Plan tab), Rückweg auf v0.10.0
   gemessen, Link-Check
@@ -377,6 +408,11 @@ Reihenfolge (Freigabe Release v0.10.1, 10.12.2026):
    Mond, Port Tressler in den Pools von Junior Direct Medium 56.000 Tin und Rookie Direct XS 50.250 Tungsten.
    **Harter Auslöser (D113-Addendum Release v0.10.1):** vor dem nächsten App-Release, unabhängig von Sciirofs Antwort;
    ohne sie kein App-Release. Danach Pin-Bump und die Troubleshooting-Zeile „GAMA Hyun“ im Wiki raus (H3 v0.9.1).
+   **Stand Sciirof (10.12.2026, Martin):** vermutet das Hyūn-Duplikat in seinem Datensatz, Bereinigung nach seiner
+   Genesung; stabile Id weiter offen. Umfang unverändert: Umbenennung erkennen und stoppen (Auflage H2 v0.9.1),
+   Rayari/Shubin-Orte mit Mond, Hub-Pools-Befund; Schlüssel bis zur stabilen Id `modelKey` + normalisierter Name.
+   Bereinigt Motherlode die Quelle, liefert der nächste Monatslauf nur noch eine Hyūn-Datei; B21 K1 (keine stillen
+   Id-Umschreibungen) deckt den Übergang.
 
 ---
 
