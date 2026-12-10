@@ -264,6 +264,52 @@ public sealed class TemplateMatchTests
             .Should().Be(new MatchResult.Matched(local), "Ruptura is in the local pool alone");
     }
 
+    // B23b (D140 addendum): Rayari's outposts are no positions; "… on Clio" resolves to the moon by the body rule. Two of
+    // them are two stops, the pool sees Clio. Rookie Small 48,500 Agricultural Supplies of the pin: Port Tressler to two
+    // of 21 places on microTech (Martin's scans, 10.12.2026).
+    private const string Cantwell = "Rayari Cantwell Research Outpost on Clio";
+    private const string McGrath = "Rayari McGrath Research Outpost on Clio";
+
+    private static readonly Positions WithMoons = new(
+    [
+        .. PlanetsTests.World.All,
+        MapClustersTests.P("Clio", "Moon", 22.5, 37.2, "microTech"), MapClustersTests.P("Euterpe", "Moon", 22.4, 37.1, "microTech"),
+    ]);
+
+    private static readonly ObservationKey RookieSmall = Key(HaulRank.Rookie, HaulSize.Small, false, 48_500);
+
+    private static HaulTemplate ToMoons(params string[] dropoffs) =>
+        T([], dropoffs, reward: 48_500, rank: HaulRank.Rookie, size: HaulSize.Small, areaKey: "Stanton4", type: HaulMissionType.Planetary,
+            shape: HaulShape.SingleToMulti, stops: 2, legs: [Leg("Agricultural Supplies", 2, 8, CrateSize.Two)]);
+
+    [Fact]
+    public void Two_outposts_on_one_moon_are_two_stops()
+    {
+        var template = ToMoons("Clio", PlanetsTests.NewBabbage);
+
+        TemplateMatch.Find(Scan(RookieSmall, [PlanetsTests.Tressler], (Cantwell, "Agricultural Supplies", 5), (McGrath, "Agricultural Supplies", 6)), [template], WithMoons)
+            .Should().Be(new MatchResult.Matched(template));
+    }
+
+    [Fact]
+    public void Outposts_on_a_moon_are_in_a_pool_by_the_moon() =>
+        TemplateMatch.Find(Scan(RookieSmall, [PlanetsTests.Tressler], (Cantwell, "Agricultural Supplies", 5), (McGrath, "Agricultural Supplies", 6)), [ToMoons("Euterpe", PlanetsTests.NewBabbage)], WithMoons)
+            .Should().BeOfType<MatchResult.None>().Which.Reason.Should().Be("places outside the template's pools: Clio");
+
+    [Fact]
+    public void An_outpost_read_twice_as_OCR_may_is_one_stop() =>
+        TemplateMatch.Find(Scan(RookieSmall, [PlanetsTests.Tressler], (McGrath, "Agricultural Supplies", 5), ("Rayari McGrath Research 0utpost on Clio", "Agricultural Supplies", 6)), [ToMoons("Clio", PlanetsTests.NewBabbage)], WithMoons)
+            .Should().BeOfType<MatchResult.None>().Which.Reason.Should().Be("1 pickups and 1 drop-offs fit no such template's stops");
+
+    [Fact]
+    public void The_moon_and_an_outpost_on_it_are_two_stops()
+    {
+        var template = ToMoons("Clio", PlanetsTests.NewBabbage);
+
+        TemplateMatch.Find(Scan(RookieSmall, [PlanetsTests.Tressler], ("Clio", "Agricultural Supplies", 5), (McGrath, "Agricultural Supplies", 6)), [template], WithMoons)
+            .Should().Be(new MatchResult.Matched(template));
+    }
+
     private static ObservationKey Key(HaulRank rank, HaulSize size, bool? direct, long reward) =>
         new(HaulContractor.Covalex, rank, size, direct, reward, []);
 

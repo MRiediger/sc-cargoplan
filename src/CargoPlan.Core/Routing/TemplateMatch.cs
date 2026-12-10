@@ -110,9 +110,18 @@ public static class TemplateMatch
             })];
     }
 
-    /// <summary>The places of one side, each once: its position's name, or the name as read where none answers to it (B23: <see cref="PlaceMatch"/>).</summary>
+    /// <summary>
+    /// The stops of one side, each once: its position's name, or the name as read where none answers to it (B23:
+    /// <see cref="PlaceMatch"/>). A place found by its body is a stop of its own (B23b, D140 addendum): two of Rayari's
+    /// outposts "on Clio" are two stops, by the name as read in its anchor form (an OCR twin is one), and the pool sees Clio.
+    /// </summary>
     private static List<Place> Places(IEnumerable<PlaceHit> hits) =>
-        [.. hits.Select(h => h.Position is { } position ? new Place(position.Name, true) : new Place(h.Read, false)).Distinct()];
+    [
+        .. hits.Select(h => h.Position is { } position
+                ? new Place(position.Name, true, h.Step == PlaceStep.Body ? OcrText.AnchorForm(PlaceMatch.Cleaned(h.Read).Name) : position.Name)
+                : new Place(h.Read, false, h.Read))
+            .DistinctBy(p => p.Stop),
+    ];
 
     /// <summary>The areas of the places a position answers to, each once, in order (K21a).</summary>
     private static List<string> Areas(IEnumerable<PlaceHit> hits, Positions positions) =>
@@ -135,9 +144,9 @@ public static class TemplateMatch
         string[] outside =
         [
             .. pickups.Where(p => !In(p, t => BoardHubs.Pickups(t).Places)).Concat(destinations.Where(p => !In(p, t => BoardHubs.Dropoffs(t).Places)))
-                .Select(p => p.Name),
+                .Select(p => p.Name).Distinct(StringComparer.Ordinal),
         ];
-        return outside.Length > 0 ? outside : pickups.Concat(destinations).Select(p => p.Name);
+        return outside.Length > 0 ? outside : pickups.Concat(destinations).Select(p => p.Name).Distinct(StringComparer.Ordinal);
     }
 
     private static IEnumerable<HaulLeg> LegsOf(HaulTemplate template, string commodity) =>
@@ -165,5 +174,6 @@ public static class TemplateMatch
         pool.Count == 0 || places.All(place => place.Known && pool.Contains(place.Name, StringComparer.Ordinal));
 
     /// <param name="Known">A position answers to it, and <paramref name="Name"/> is that position's.</param>
-    private sealed record Place(string Name, bool Known);
+    /// <param name="Stop">What makes it one stop: the position's name, or for a place on a body the name as read (B23b).</param>
+    private sealed record Place(string Name, bool Known, string Stop);
 }

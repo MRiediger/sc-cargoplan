@@ -264,7 +264,7 @@ bleibt über `v0.10.0` und wird nach dem Tag `v0.10.1` gemergt. **Push: Martin.*
 
 ## Bugfix B23 – Planetary-Scans werden nicht zugeordnet (Branch `fix/b23-surface-places`)
 
-### [ ] B23 Orte wie gelesen auflösen, Hub für Planetary
+### [x] B23 Orte wie gelesen auflösen, Hub für Planetary
 
 **Warum:** `cargoplan.log` vom 10.12.2026 (07:49): 145 Beobachtungen, **88 matched, 57 none**, fast alle „places outside
 the template's pools“; Martins microTech-Planetary-Scans kamen weder in Loops noch ins Rezept. Ursache 1: der Parser
@@ -331,9 +331,23 @@ Karten „from a freight elevator at Port Tressler above microTech“ lesen, ges
 - [x] Stellar-Golden bitgleich, Planetary-Zeilen gezählt; Timing kalt ≤ 2×
 - [x] Kein Schema-Bump (routes.json 3, plan.json 11, settings.json unverändert)
 - [x] D121-/D136-Addenda B23, D140, Format-Doku, CLAUDE.md
-- [ ] **Gate Martin:** Neustart mit der heutigen routes.json: Loops, Area Planetary, Zeilen ab Port Tressler (Direct
-  und Shuttle); Rezept-Abschnitt „Planetary (surface)“ am Hub gefüllt; Logzeilen „matched … · Stanton4 planetary“ und
-  „resolved … (distance 1)“; Neuscan an Port Tressler, danach Handtest **≥ 139** (126 + 13 Reste)
+- [x] **Gate B23 (neu gefasst, Martin 10.12.2026):** „Handtest ≥ 138; die übrigen none ausschließlich aus
+  Schlüssel-Kollision, Datenbefund Rayari/Shubin, Datenbefund Hub (Tin 56.000, Tungsten 50.250), altes Bruchstück,
+  Stellar/OCR – je Gruppe mit Liste in TASKS.md“. Ergebnis mit B23b: **138 von 148, 10 none**, Liste unten. Das alte
+  Ziel ≥ 139 (126 + 13 Reste) beruhte auf „heilt mit Neuscan“; das stimmte für Kollision, Rayari-Pickups und das
+  Bruchstück nicht.
+
+**Die 10 none nach B23b** (Handtest `A_real_routes_json_matches_as_at_the_start` auf einer Kopie von Martins
+routes.json vom 10.12.2026, 11:55, nach den Neuscans an Port Tressler 11:40 und ab 11:50; vorher 129/146, dann 136/148
+ohne B23b):
+
+| Gruppe | Schlüssel (Covalex) | Grund |
+|---|---|---|
+| Schlüssel-Kollision (2) | Rookie Small 48,500 Stims · Rookie Direct Small 37,250 Agricultural Supplies | zwei Templates mit gleichem Rang/Größe/Reward/Ware und verschiedenen Pools (Port Tressler → Rayari auf Clio bzw. → S4DC05/Greycat/S4LD01; Port Tressler → NB Int. bzw. → S4LD13); die Beobachtung vereinigt die Orte beider Angebote |
+| Datenbefund Rayari/Shubin (2) | Junior Small 59,750 Scrap/Waste (Cantwell/McGrath) · Junior Small 59,750 Agricultural Supplies (Anvik/Kaltag) | Collect-Zeilen nennen keinen Mond („Collect Waste from Rayari McGrath Research Outpost.“), Rayari, Shubin und Calliope fehlen in positions.json (Pin und `ships-2026.12`) |
+| Datenbefund Hub (2) | Junior Direct Medium 56,000 Tin · Rookie Direct XS 50,250 Tungsten | Spiel bietet vom Hub (Port Tressler), der Pin-Pool nennt nur Oberflächenorte |
+| Altes Bruchstück (1) | Junior Small 65,250 Pressurized Ice/Processed Food | „microTech“ vom Morgen bleibt neben den ganz gelesenen Zielen; E1 heilt nur, wenn ein Name es verlängert |
+| Stellar / OCR (3) | Senior Large 209,500 Waste · Junior Direct Medium 55,250 Quartz · Senior Medium 318,250 Aluminum | Stopps passen nicht; Schlüssel über mehrere Boards; „CRU-L4 Shallow Fields Hurston“ (OCR) |
 - [x] Merge `--no-ff` nach `main` (`2e7d02a`, 10.12.2026, Anweisung Martin); Release v0.10.1 in eigener Session
 
 ---
@@ -377,9 +391,57 @@ Direct mit Rückläufer. Ursache: die Rollen-Ansicht (`_shownShuttle`, K20 A1.1/
 
 ---
 
+## Bugfix B23b – Orte über den Körper zählen als eigene Stopps (Branch `fix/b23b-body-stops`)
+
+### [ ] B23b Ein über den Körper aufgelöster Ort ist ein eigener Stopp
+
+**Warum:** Handtest nach Martins Neuscans an Port Tressler (10.12.2026, 11:55): Rookie Small 48,500 Agricultural
+Supplies und Rookie Small 55,000 Hydrogen lesen beide Ziele ganz, „Rayari Cantwell Research Outpost on Clio“ und
+„Rayari McGrath Research Outpost on Clio“. Beide lösen über die Körper-Regel (D140) zu Clio auf, `TemplateMatch.Places`
+fasste gleiche Positionen zusammen: 1 Ziel, das Template (Stanton4, `singleToMulti`, 2 Stopps) will 2. Das
+Gegenargument von D140 hatte es vorhergesagt.
+
+**Präzisierungen in der Planphase, ratifiziert durch Freigabe** (Martin, 10.12.2026):
+- P1 Stopp-Identität = Ankerform des gelesenen Namens (`OcrText.AnchorForm`, bereinigt wie in `PlaceMatch.Cleaned`, also
+  ohne „on Clio“); eine OCR-Doppellesung („0utpost“) ist ein Stopp.
+- P2 nur bei `PlaceStep.Body`; Präfix und Distanz 1 bleiben „eine Position, ein Stopp“. Der Pool prüft weiter die
+  Position (Clio).
+- P3 der Körper selbst („Clio“) und ein Outpost darauf sind zwei Stopps.
+- P4 Gate B23, Backlog und Testkommentar auf demselben Branch.
+
+**Befund (CC, 10.12.2026):**
+- Tests zuerst rot (3 von 4, `TemplateMatchTests`): zwei Rayari auf Clio → matched; Pool Euterpe → none „places outside
+  the template's pools: Clio“ (rot vor dem Fix, weil die Stopp-Prüfung vor der Pool-Prüfung kommt); Körper + Outpost →
+  matched. Grün schon vorher: Doppellesung → 1 Stopp (Wächter gegen Verdoppeln).
+- `Outside` nennt jeden Ort einmal (sonst „Clio, Clio“).
+- Fixture `SurfaceScansMatchTests` gemessen: bleibt **126 von 145** (die Rayari-Namen der Fixture sind abgerissen, kein
+  Körper); Anker unverändert.
+- Handtest auf der Kopie von 11:55: **136 → 138 von 148**, 10 none (Liste im Abschnitt B23).
+- Golden (`LoopsGoldenTests`, Datei aus einem Worktree auf `main`): zeilengleich.
+- `ObservedEdges` unverändert (Kante je Position, Port Tressler → Clio einmal).
+
+**Akzeptanz:**
+- [x] Tests zuerst rot, dann grün
+- [x] Fixture-Anker gemessen (126, nur steigend), Handtest ≥ 138 von 148, Golden zeilengleich gegen `main`
+- [x] D140-Addendum B23b, `hauling-data-format.md`, CLAUDE.md
+- [x] Gate B23 neu gefasst und abgehakt, Backlog (1)–(3)
+- [ ] Abnahme Martin, Merge `--no-ff` nach `main`, Release mit v0.10.1
+
+---
+
 ## Backlog (nur bei Bedarf)
 
 Kein Plan, sondern Reaktion: wird erst zum Task, wenn der Anlass eintritt.
+
+- Schlüssel-Kollision (B23b, 10.12.2026): zwei Templates mit gleichem Rang/Größe/Reward/Ware und verschiedenen Pools –
+  die Beobachtung vereinigt die Orte beider Angebote (Rookie Small 48,500 Stims, Rookie Direct Small 37,250 Agricultural
+  Supplies). Lösung im Entwurf: Ortsmengen je Scan als Instanzen in der Beobachtung führen und je Instanz matchen
+  (routes.json additiv). **Auslöser:** zweiter Fall dieser Art im Log oder Nutzer-Report.
+- Shipdata-Session (B23, B23b): Rayari- und Shubin-Orte mit Mond in positions.json (die Collect-Zeilen nennen keinen
+  Mond); die Pools von Tin 56.000 und Tungsten 50.250 kennen Port Tressler nicht, obwohl das Spiel sie von dort
+  anbietet.
+- Altes Bruchstück „microTech“ in Junior Small 65.250 (B23b): bleibt. **Auslöser** für ein Aufräumen beim
+  Zusammenführen: ein weiterer Fall.
 
 - K19c.3 Ports am Cluster-Rand (Backlog V, optional): im aufgeklappten Cluster enden Außenkanten gebündelt am Cluster-Rand
   mit Beschriftung „→ ArcCorp · 12“, Panel wie in K19c.2. **Auslöser:** Martin will ihn nach dem Spielen mit K19c.2
