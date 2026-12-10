@@ -138,7 +138,32 @@ public sealed class PlanetaryLoopsTests
         recipe.Outbound.Should().BeEquivalentTo(without.Outbound, o => o.WithStrictOrdering());
         recipe.Returns.Should().BeEquivalentTo(without.Returns, o => o.WithStrictOrdering());
         (recipe.RewardSum, recipe.ReturnSum).Should().Be((without.RewardSum, without.ReturnSum));
-        Recipe.For(board, HullB, ObservedEdges.Empty).Planetary.Should().BeEmpty("no planetary pool holds a hub: only scans bring them there");
+        Recipe.For(board, HullB, ObservedEdges.Empty).Planetary.Should().BeEmpty("both its sides are empty, no hub: only scans bring it there");
+    }
+
+    // B23 (D121 addendum, D136 addendum): an empty side beside a pool is the area's hub, so these run without a scan.
+    [Fact]
+    public void A_planetary_contract_with_an_empty_side_beside_a_pool_runs_from_or_to_its_areas_hub_without_a_scan()
+    {
+        var quartz = Planetary([], [Lorville], 40_000);
+        var back = Planetary([Lorville], [], 30_000);
+
+        var loops = LoopsOf([quartz, back], ObservedEdges.Empty);
+
+        loops.Single(l => l.Kind == LoopKind.Direct && l.Start == Everus).Contracts[0].Template.Should().Be(quartz);
+        loops.Single(l => l.Kind == LoopKind.Direct && l.Start == Everus).Stations.Should().Equal(Lorville);
+        loops.Single(l => l.Kind == LoopKind.Direct && l.Start == Lorville).Contracts[0].Template.Should().Be(back);
+        loops.Where(l => l.Kind == LoopKind.Shuttle).Select(l => (l.Start, l.Stations[0])).Should().BeEquivalentTo([(Everus, Lorville), (Lorville, Everus)]);
+    }
+
+    [Fact]
+    public void The_hubs_recipe_has_a_planetary_section_from_an_empty_pickup_beside_a_pool_without_a_scan()
+    {
+        var quartz = Planetary([], [Lorville], 40_000);
+        var board = Board.For([Bulk(), quartz], StarSystem.Stanton, "Stanton1", HaulRank.Senior, null);
+
+        Recipe.For(board, HullB, ObservedEdges.Empty).Planetary.Should().ContainSingle()
+            .Which.Should().Match<RecipeRole>(r => r.Template == quartz && r.Destinations.SequenceEqual(new[] { Lorville }));
     }
 
     [Fact]

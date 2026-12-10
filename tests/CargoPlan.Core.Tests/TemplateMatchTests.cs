@@ -214,7 +214,8 @@ public sealed class TemplateMatchTests
     public void A_stellar_template_goes_before_a_planetary_one_the_scan_also_fits()
     {
         // ships-2026.11.2: Rookie Direct XS Silicon for 50,250 is stellar HUR-L1/L2 → HUR-L1–L5 and planetary on Hurston
-        // with HUR-L1–L5 among its drop-offs; a scan from L1 to L3 was the stellar one before K21a and stays it.
+        // with HUR-L1–L5 among its drop-offs; a scan from L1 to L3 was the stellar one before K21a and stays it. The
+        // planetary one picks up at the hub (B23, D121 addendum).
         string[] ring = [PlanetsTests.L1, PlanetsTests.L2, PlanetsTests.L3, PlanetsTests.L4, PlanetsTests.L5];
         var stellar = T([PlanetsTests.L1, PlanetsTests.L2], ring, reward: 50_250, rank: HaulRank.Rookie, size: HaulSize.Xs, direct: true,
             legs: [Leg("Silicon", 6, 12, CrateSize.Two)]);
@@ -222,8 +223,8 @@ public sealed class TemplateMatchTests
 
         TemplateMatch.Find(Scan(RookieXs, [PlanetsTests.L1], (PlanetsTests.L3, "Silicon", 10)), [planetary, stellar], PlanetsTests.World)
             .Should().Be(new MatchResult.Matched(stellar));
-        TemplateMatch.Find(Scan(RookieXs, [PlanetsTests.Lorville], (PlanetsTests.L3, "Silicon", 10)), [planetary, stellar], PlanetsTests.World)
-            .Should().Be(new MatchResult.Matched(planetary), "Lorville is in no stellar pool");
+        TemplateMatch.Find(Scan(RookieXs, [PlanetsTests.Everus], (PlanetsTests.L3, "Silicon", 10)), [planetary, stellar], PlanetsTests.World)
+            .Should().Be(new MatchResult.Matched(planetary), "Everus Harbor is in no stellar pickup pool");
     }
 
     // K21c (D138): a local template as a planetary one, the same key on two planets.
@@ -257,8 +258,8 @@ public sealed class TemplateMatchTests
 
         TemplateMatch.Find(Scan(RookieXs, [PlanetsTests.L1], (PlanetsTests.L3, "Silicon", 10)), all, PlanetsTests.World)
             .Should().Be(new MatchResult.Matched(stellar));
-        TemplateMatch.Find(Scan(RookieXs, [PlanetsTests.Lorville], (PlanetsTests.Ita, "Silicon", 10)), all, PlanetsTests.World)
-            .Should().Be(new MatchResult.Matched(planetary));
+        TemplateMatch.Find(Scan(RookieXs, [PlanetsTests.Everus], (PlanetsTests.Ita, "Silicon", 10)), all, PlanetsTests.World)
+            .Should().Be(new MatchResult.Matched(planetary), "from its hub (B23)");
         TemplateMatch.Find(Scan(RookieXs, [PlanetsTests.Lorville], (PlanetsTests.Ruptura, "Silicon", 10)), all, PlanetsTests.World)
             .Should().Be(new MatchResult.Matched(local), "Ruptura is in the local pool alone");
     }

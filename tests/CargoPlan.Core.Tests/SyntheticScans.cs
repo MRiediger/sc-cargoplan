@@ -34,7 +34,8 @@ internal static class SyntheticScans
 
     /// <summary>
     /// Every planetary template, in uuid order: from its pickup pool, else its area's hub (scanned there, as Everus →
-    /// HDPC-Cassillo, design §1), to its drop-off pool, else the places the area's planetary pools name, in place order.
+    /// HDPC-Cassillo, design §1), to its drop-off side (the hub beside a pickup pool, B23), else the places the area's
+    /// planetary pools name, in place order.
     /// </summary>
     public static Observations Planetary(IReadOnlyList<HaulTemplate> templates)
     {
@@ -46,8 +47,8 @@ internal static class SyntheticScans
                 .. templates.Where(o => o.MissionType == HaulMissionType.Planetary && o.AreaKey == t.AreaKey)
                     .SelectMany(o => o.PickupPool.Concat(o.DropoffPool)).Distinct().Order(PlaceNames.Order),
             ];
-            IReadOnlyList<string> pickups = t.PickupPool.Count > 0 ? t.PickupPool : [BoardHubs.ByArea[t.AreaKey]];
-            string[] dropoffs = [.. (t.DropoffPool.Count > 0 ? t.DropoffPool : area).Where(p => p != pickups[0]).Distinct()];
+            IReadOnlyList<string> pickups = BoardHubs.Pickups(t).Places is { Count: > 0 } pool ? pool : [BoardHubs.ByArea[t.AreaKey]];
+            string[] dropoffs = [.. (BoardHubs.Dropoffs(t).Places is { Count: > 0 } drop ? drop : area).Where(p => p != pickups[0]).Distinct()];
             observations = Record(observations, t, pickups, dropoffs);
         }
 

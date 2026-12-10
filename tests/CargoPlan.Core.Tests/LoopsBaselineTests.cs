@@ -87,8 +87,10 @@ public class LoopsBaselineTests(ITestOutputHelper output)
     [Fact]
     public void Port_Tressler_shuttles_to_each_MIC_L_station_with_more_than_one_contract_each_way_K20()
     {
-        // K20 (D135), Martin's example: every local direct there that fits, every one back; S4DC05 has no way back.
-        var shuttles = HullB.Value.Where(c => c.Kind == LoopKind.Shuttle && c.Start == "Port Tressler").ToList();
+        // K20 (D135), Martin's example: every local direct there that fits, every one back; S4DC05 has no way back. The
+        // stellar ones: since B23 planetary shuttles start at the hub too (D121 addendum).
+        var shuttles = HullB.Value.Where(c => c.Kind == LoopKind.Shuttle && c.Start == "Port Tressler"
+            && c.Contracts.All(k => k.Template.MissionType == HaulMissionType.Stellar)).ToList();
         foreach (var s in shuttles)
         {
             output.WriteLine(string.Create(CultureInfo.InvariantCulture,
