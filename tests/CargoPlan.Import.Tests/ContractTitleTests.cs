@@ -15,6 +15,8 @@ public class ContractTitleTests
     private static readonly ContractTitle RookieDirectXs = new(HaulContractor.Covalex, HaulRank.Rookie, HaulSize.Xs, Direct: true);
     private static readonly ContractTitle RookieXs = new(HaulContractor.Covalex, HaulRank.Rookie, HaulSize.Xs, Direct: false);
     private static readonly ContractTitle JuniorSmall = new(HaulContractor.Covalex, HaulRank.Junior, HaulSize.Small, Direct: false);
+    private static readonly ContractTitle JuniorDirectMedium = new(HaulContractor.Covalex, HaulRank.Junior, HaulSize.Medium, Direct: true);
+    private static readonly ContractTitle SeniorMedium = new(HaulContractor.Covalex, HaulRank.Senior, HaulSize.Medium, Direct: false);
 
     // Issue #22, Pyro: "Member | Stellar Medium Haul | to Ruin Station". Direct isn't in that form, so it isn't known.
     private static readonly ContractTitle RedWindMemberStellarMedium =
@@ -27,8 +29,12 @@ public class ContractTitleTests
         [ImportFixtures.FuelAccepted] = ExperiencedMedium,
         [ImportFixtures.FuelOffer] = ExperiencedMedium,
         [ImportFixtures.HurstonAnyOrder] = MemberSmall,
+        [ImportFixtures.HurstonPlanetaryList] = MemberSmall,
         [ImportFixtures.IceAndFood] = null,
         [ImportFixtures.IronCouldntHandle] = RookieDirectMedium,
+        [ImportFixtures.MicroTechDirectWrapped] = RookieDirectXs,
+        [ImportFixtures.MicroTechFourDrops] = SeniorMedium,
+        [ImportFixtures.MicroTechSurfaceToHub] = JuniorDirectMedium,
         [ImportFixtures.PotassiumOrCut] = RedWindMemberStellarMedium,
         [ImportFixtures.SiliconAtMost] = RookieDirectMedium,
         [ImportFixtures.SiliconMaxSize] = RookieDirectXs,

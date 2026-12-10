@@ -22,7 +22,8 @@ public abstract record MatchResult
 
 /// <summary>
 /// An observation to its template (T13.3, D122), after the names of one place are folded (B1) and the places resolved
-/// against the positions. Never by the title's text: the Red Wind card shows another title than the data (issue #22),
+/// against the positions as <see cref="PlaceMatch"/> does (B23, D140: exact, cleaned, a torn start, one letter off, the
+/// body; the name as read stays in routes.json). Never by the title's text: the Red Wind card shows another title than the data (issue #22),
 /// and the parts that matter (rank, size, direct) are in the key already.
 /// <list type="number">
 /// <item>Candidates: every template a scan of the contractor may be (<see cref="Board.Matchable"/>) of the key's rank and
@@ -47,11 +48,11 @@ public static class TemplateMatch
     public static MatchResult Find(Observation observation, IReadOnlyList<HaulTemplate> templates, Positions positions)
     {
         var key = observation.Key;
-        var system = key.System;
         var once = observation.Count == 1;
-        var pickups = Resolved(observation.Pickups, system, positions);
-        var destinations = Resolved(observation.Destinations, system, positions);
-        var areas = Areas(pickups.Concat(destinations), system, positions);
+        var (pickupHits, destinationHits) = PlaceMatch.Of(observation, positions);
+        var pickups = Places(pickupHits);
+        var destinations = Places(destinationHits);
+        var areas = Areas(pickupHits.Concat(destinationHits), positions);
 
         IEnumerable<HaulTemplate> candidates = Board.Matchable(templates, key.Contractor)
             .Where(t => t.Rank == key.Rank && t.Size == key.Size && (key.Direct is not { } direct || t.Direct == direct));
@@ -63,7 +64,7 @@ public static class TemplateMatch
             (t => observation.Scu.All(b => InBand(LegsOf(t, b.Commodity).ToList(), b)), () => $"SCU outside the template's bands: {string.Join(", ", observation.Scu.Select(b => $"{b.Commodity} {b.Min}–{b.Max}"))}"),
             (t => FitsStops(t, pickups.Count, destinations.Count, once), () => $"{pickups.Count} pickups and {destinations.Count} drop-offs fit no such template's stops"),
             (t => InPools(BoardHubs.Pickups(t).Places, pickups) && InPools(BoardHubs.Dropoffs(t).Places, destinations),
-                () => $"places outside the template's pools: {string.Join(", ", observation.Pickups.Concat(observation.Destinations))}"),
+                () => $"places outside the template's pools: {string.Join(", ", Outside(candidates, pickups, destinations))}"),
             (t => !OfThePlanet(t) || areas is [var area] && t.AreaKey == area, () => areas.Count == 0
                 ? $"no planet's area among the places: {string.Join(", ", observation.Pickups.Concat(observation.Destinations))}"
                 : $"places in more than one planet's area: {string.Join(", ", areas)}"),
@@ -97,31 +98,47 @@ public static class TemplateMatch
     /// </summary>
     internal static IReadOnlyList<Observation> ByArea(Observation observation, Positions positions)
     {
-        var system = observation.Key.System;
-        string? AreaOf(string place) => positions.Resolve(system, place) is { } position ? BoardHubs.AreaOf(position, positions) : null;
-        var areas = Areas(Resolved(observation.Pickups.Concat(observation.Destinations), system, positions), system, positions);
+        var (pickups, destinations) = PlaceMatch.Of(observation, positions);
+        string? AreaOf(PlaceHit hit) => hit.Position is { } position ? BoardHubs.AreaOf(position, positions) : null;
+        var areas = Areas(pickups.Concat(destinations), positions);
         return areas.Count < 2
             ? [observation]
             : [.. areas.Select(area => observation with
             {
-                Pickups = [.. observation.Pickups.Where(p => AreaOf(p) == area)],
-                Destinations = [.. observation.Destinations.Where(p => AreaOf(p) == area)],
+                Pickups = [.. pickups.Where(p => AreaOf(p) == area).Select(p => p.Read)],
+                Destinations = [.. destinations.Where(p => AreaOf(p) == area).Select(p => p.Read)],
             })];
     }
 
-    /// <summary>The places a list names, each once: its position's name, or the name as read where no position answers to it.</summary>
-    private static List<Place> Resolved(IEnumerable<string> places, StarSystem system, Positions positions) =>
-        [.. places.Select(p => positions.Resolve(system, p) is { } position ? new Place(position.Name, true) : new Place(p, false)).Distinct()];
+    /// <summary>The places of one side, each once: its position's name, or the name as read where none answers to it (B23: <see cref="PlaceMatch"/>).</summary>
+    private static List<Place> Places(IEnumerable<PlaceHit> hits) =>
+        [.. hits.Select(h => h.Position is { } position ? new Place(position.Name, true) : new Place(h.Read, false)).Distinct()];
 
     /// <summary>The areas of the places a position answers to, each once, in order (K21a).</summary>
-    private static List<string> Areas(IEnumerable<Place> places, StarSystem system, Positions positions) =>
+    private static List<string> Areas(IEnumerable<PlaceHit> hits, Positions positions) =>
     [
-        .. places.Where(p => p.Known)
-            .Select(p => positions.Find(system, p.Name) is { } position ? BoardHubs.AreaOf(position, positions) : null)
+        .. hits.Select(h => h.Position is { } position ? BoardHubs.AreaOf(position, positions) : null)
             .OfType<string>()
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal),
     ];
+
+    /// <summary>
+    /// The places in no pool of any of <paramref name="candidates"/> on their side (B23: the log named every place, the
+    /// ones that fit too); where each lies in some template's pool but none takes them all, every place.
+    /// </summary>
+    private static IEnumerable<string> Outside(IEnumerable<HaulTemplate> candidates, List<Place> pickups, List<Place> destinations)
+    {
+        var those = candidates.ToList();
+        bool In(Place place, Func<HaulTemplate, IReadOnlyList<string>> side) =>
+            those.Any(t => side(t) is var pool && (pool.Count == 0 || (place.Known && pool.Contains(place.Name, StringComparer.Ordinal))));
+        string[] outside =
+        [
+            .. pickups.Where(p => !In(p, t => BoardHubs.Pickups(t).Places)).Concat(destinations.Where(p => !In(p, t => BoardHubs.Dropoffs(t).Places)))
+                .Select(p => p.Name),
+        ];
+        return outside.Length > 0 ? outside : pickups.Concat(destinations).Select(p => p.Name);
+    }
 
     private static IEnumerable<HaulLeg> LegsOf(HaulTemplate template, string commodity) =>
         template.Legs.Where(l => OcrText.AnchorForm(l.Commodity) == OcrText.AnchorForm(commodity));

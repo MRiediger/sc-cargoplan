@@ -87,6 +87,21 @@ public sealed class RoutesBookTests : IDisposable
         RoutesBook.Load(RoutesPath, Positions.Empty).Route.Should().NotBeNull();
     }
 
+    // B23, P2 (D140): routes.json keeps the name as read; only the matching resolves an outpost on a moon to the moon.
+    [Fact]
+    public void A_place_read_on_a_moon_goes_to_disk_as_read_and_still_resolves_to_the_moon()
+    {
+        const string Outpost = "Rayari McGrath Research Outpost on Clio";
+        var positions = new Positions([new StarPosition("Clio", "Clio", StarSystem.Stanton, "Moon", null, 0, 0, 0, [])]);
+        RoutesBook.Load(RoutesPath, positions).Observe(Offer($"Deliver 0/8 SCU of Stims to {Outpost}."));
+
+        var read = RoutesBook.Load(RoutesPath, positions).Observations.Entries.Should().ContainSingle().Subject;
+
+        read.Destinations.Should().Equal(Outpost);
+        File.ReadAllText(RoutesPath).Should().Contain(Outpost);
+        PlaceMatch.Of(read, positions).Destinations.Should().ContainSingle().Which.Position!.Name.Should().Be("Clio");
+    }
+
     private static Route SomeRoute() => new(
         "Everus ring", Monday, "Everus Harbor", LoopKind.LocalRing, StarSystem.Stanton, ["HUR-L1 Green Glade Station"],
         [new Placeholder(1, RecipeKind.Bulk, "t-bulk", "Senior Rank - Medium Cargo Haul", 325_250, [new HaulLeg("Waste", 41, 72, CrateSize.Sixteen)],
@@ -96,7 +111,7 @@ public sealed class RoutesBookTests : IDisposable
     private static RouteRun SomeRun(int i) => new(
         $"run {i}", Monday, null, Monday.AddHours(1), "Everus Harbor", LoopKind.LocalRing, StarSystem.Stanton, 6, 50, 4, 877_000, 10, 10, 0);
 
-    private static ScannedContract Offer() => ApplyScanTests.Scanned(false, "50,250", "Deliver 0/8 SCU of Stims to Riker.") with
+    private static ScannedContract Offer(string objective = "Deliver 0/8 SCU of Stims to Riker.") => ApplyScanTests.Scanned(false, "50,250", objective) with
     {
         Title = new ContractTitle(HaulContractor.Covalex, HaulRank.Junior, HaulSize.Small, false, null),
     };

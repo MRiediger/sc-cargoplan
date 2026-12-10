@@ -88,12 +88,7 @@ internal static partial class ContractTextParser
                 continue;
             }
 
-            var place = match.Groups["place"].Value.Trim();
-            if (!place.EndsWith('.') && i + 1 < lines.Length && PlaceEnding.Match(lines[i + 1].Trim()) is { Success: true } ending)
-            {
-                place = $"{place} {ending.Value}";
-            }
-
+            var place = Continued(match.Groups["place"].Value.Trim(), lines, i, whereLies: false);
             var commodity = ContractText.NormalizeCommodity(match.Groups["commodity"].Value);
             var name = ContractText.NormalizePickup(place);
             if (commodity.Length > 0 && name.Length > 0)
@@ -118,15 +113,32 @@ internal static partial class ContractTextParser
         return lines[start..(end < 0 ? lines.Length : end)];
     }
 
+    /// <summary>
+    /// An objective's place without a name end (<see cref="ContractText.HasNameEnd"/>, <see cref="ContractText.EndsSentence"/>)
+    /// and the short end of it the next line holds (<see cref="PlaceEnding"/>), else as it is. Our OCR breaks long names
+    /// anywhere ("Greycat Stanton IV" / "Production Complex-A on microTech.", "Covalex Distribution Center" / "S4DC05.",
+    /// B23). A delivery's sentence ends in where the place lies ("on microTech.", "at Hurston's L4 Lagrange point."): with
+    /// <paramref name="whereLies"/> only such an end counts, so a line of prose or overlay text ("Hey.", "No plan.") doesn't.
+    /// </summary>
+    private static string Continued(string place, string[] lines, int i, bool whereLies) =>
+        !ContractText.HasNameEnd(place) && !ContractText.EndsSentence(place) && i + 1 < lines.Length && lines[i + 1].Trim() is var next
+        && !IsObjective(next) && PlaceEnding.Match(next) is { Success: true } ending && $"{place} {ending.Value}" is var whole
+        && (!whereLies || WhereItLies.IsMatch(whole))
+            ? whole
+            : place;
+
+    private static bool IsObjective(string line) => DeliveryLike.IsMatch(line) || CollectLine.IsMatch(line);
+
     private static IReadOnlyList<ParsedDelivery> Deliveries(string[] lines)
     {
-        var read = lines.Select(l => DeliveryLine.Match(l.Trim()))
-            .Where(m => m.Success)
+        var read = lines.Select((l, i) => (Match: DeliveryLine.Match(l.Trim()), Index: i))
+            .Where(m => m.Match.Success)
+            .Select(m => (Match: m.Match, Destination: Continued(m.Match.Groups["destination"].Value.Trim(), lines, m.Index, whereLies: true)))
             .Select(m => (
-                Destination: ContractText.NormalizeDestination(m.Groups["destination"].Value),
-                Complete: ContractText.HasNameEnd(m.Groups["destination"].Value),
-                Commodity: ContractText.NormalizeCommodity(m.Groups["commodity"].Value),
-                Scu: int.Parse(m.Groups["scu"].Value, CultureInfo.InvariantCulture)))
+                Destination: ContractText.NormalizeDestination(m.Destination),
+                Complete: ContractText.HasNameEnd(m.Destination),
+                Commodity: ContractText.NormalizeCommodity(m.Match.Groups["commodity"].Value),
+                Scu: int.Parse(m.Match.Groups["scu"].Value, CultureInfo.InvariantCulture)))
             .Where(d => d.Scu > 0 && d.Destination.Length > 0 && d.Commodity.Length > 0)
             .ToList();
 
@@ -235,11 +247,18 @@ internal static partial class ContractTextParser
     private static partial Regex DeliveryLike { get; }
 
     /// <summary>
-    /// The rest of a place broken across lines: one to three words of letters and a full stop at the start of the line
-    /// ("Station.", "Express Station."). Not a list number ("1. Pick up"), no prose sentence, no marker ("L"), no heading.
+    /// The rest of a place broken across lines: one to three words and a full stop at the start of the line ("Station.",
+    /// "Express Station."), the first a letter, the others also with digits ("Center S4DC05.", "SMCa-6."), and where it
+    /// lies before the stop ("IV Production Complex-A on microTech.", "Station at microTech's L4 Lagrange point.", B23).
+    /// Not a list number ("1. Pick up"), no prose sentence, no marker ("L"), no heading.
     /// </summary>
-    [GeneratedRegex(@"^\p{L}[\p{L}'’&-]*(?:\s+\p{L}[\p{L}'’&-]*){0,2}\.", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^\p{L}[\p{L}\d'’&-]*(?:\s+[\p{L}\d][\p{L}\d'’&-]*){0,2}"
+        + @"(?:\s+(?:on|in|above|at)\s+[\p{L}\d][\p{L}\d'’&-]*(?:\s+[\p{L}\d][\p{L}\d'’&-]*){0,3})?\.", RegexOptions.CultureInvariant)]
     private static partial Regex PlaceEnding { get; }
+
+    /// <summary>A delivery's end: where the place lies, "on microTech.", "in Lorville.", "at Hurston's L4 Lagrange point." (B23).</summary>
+    [GeneratedRegex(@"\s(?:on|in|above|at)\s+\S+(?:\s+\S+){0,3}\.$", RegexOptions.CultureInvariant)]
+    private static partial Regex WhereItLies { get; }
 
     /// <summary>
     /// "freight elevator at Faithful Dream Station at Hurston's L2": a full name, in lists and prose. The first letter of
@@ -256,9 +275,11 @@ internal static partial class ContractTextParser
     /// <summary>
     /// "to a freight elevator at High Course Station at …": a destination named in the prose, whatever the verb
     /// ("Deliver to", "taken to"). "from a freight elevator" is a pickup and doesn't match. The name may break across
-    /// lines and ends before " at", " above" or the end of the sentence.
+    /// lines and ends before " at", " above" or the end of the sentence, a question too ("…Workcenter? By the way", B23);
+    /// the full stop of "NB Int." ends none.
     /// </summary>
-    [GeneratedRegex(@"\bto\s+a\s+freight\s+\w?levator\s+at\s+(?<name>[^.]+?)(?:\s+(?:at|above)\b|\.)",
+    [GeneratedRegex(@"\bto\s+a\s+freight\s+\w?levator\s+at\s+(?<name>(?:[^.?!]|(?<=\bInt)\.)+?)(?:\s+(?:at|above)\b|[?!]|"
+        + ContractText.NoAbbreviation + @"\.)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ProseDestination { get; }
 

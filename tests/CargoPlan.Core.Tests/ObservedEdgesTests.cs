@@ -63,6 +63,24 @@ public sealed class ObservedEdgesTests
         TemplateMatch.Find(seen.Entries[0], [hurston, microTech], PlanetsTests.World).Should().BeOfType<MatchResult.None>("as a whole it lies in two areas");
     }
 
+    // B23 (D121 addendum): Martin scanned the microTech offers at Covalex Distribution Centre S4DC05 on the surface; the card
+    // reads "from a freight elevator at Port Tressler above microTech". The text decides, not where it was scanned (no
+    // observation keeps that): the empty pickup side is the area's hub, the edge starts there, and the surface does not pass.
+    [Fact]
+    public void A_planetary_offer_scanned_on_the_surface_is_an_edge_from_the_hub_its_text_names()
+    {
+        var quartz = T([], [PlanetsTests.NewBabbage], reward: 50_250, rank: HaulRank.Rookie, size: HaulSize.Xs, direct: true, areaKey: "Stanton4",
+            type: HaulMissionType.Planetary, legs: [Leg("Quartz", 6, 12, CrateSize.Two)]);
+        var key = new ObservationKey(HaulContractor.Covalex, HaulRank.Rookie, HaulSize.Xs, true, 50_250, ["Quartz"]);
+
+        var fromHub = ObservedEdges.From(Seen(Scan(key, [Tressler], (PlanetsTests.NewBabbage, "Quartz", 10))), [quartz], PlaceMatchTests.World);
+        var fromSurface = ObservedEdges.From(
+            Seen(Scan(key, ["Covalex Distribution Centre S4DC05"], (PlanetsTests.NewBabbage, "Quartz", 10))), [quartz], PlaceMatchTests.World);
+
+        fromHub.Of(quartz).Should().BeEquivalentTo([new ObservedEdge(Tressler, PlanetsTests.NewBabbage, 1, Monday)]);
+        (fromSurface.Matched, fromSurface.None).Should().Be((0, 1), "the pickup is the hub, the surface is in no pool");
+    }
+
     // K21c (D138): the same for a local key (Junior Direct Small Stims for 52,500 is local on Hurston and on microTech).
     [Fact]
     public void A_local_observation_over_two_areas_gives_each_areas_template_its_own_edges()

@@ -35,7 +35,7 @@ public sealed record MapExtra(string Pickup, string Dropoff, int ScanNo, long? R
         }
 
         HashSet<string> extras = [.. route.Extras];
-        string? Name(string place) => positions.Resolve(route.System, place)?.Name;
+        string? Name(string place) => PlaceMatch.One(route.System, place, positions).Position?.Name;
         return
         [
             .. plan.Missions.Where(m => m.Contract is { } c && extras.Contains(c.Scan.Key)).SelectMany(m =>

@@ -140,6 +140,48 @@ public class ObservationsTests
         folded.Folded().Entries.Should().BeEquivalentTo(folded.Entries, options => options.WithStrictOrdering());
     }
 
+    // --- A torn rest heals with a scan that names the place whole (E1 of B23) ---
+
+    [Fact]
+    public void A_torn_start_of_a_name_goes_once_a_scan_names_the_whole_place()
+    {
+        // B23: "microTech" was what the parser kept of "microTech" / "Logistics Depot S4LD13."; it is a place of its own
+        // (the planet), so only the whole name of a later scan can tell it was torn.
+        var observations = Observations.Empty
+            .Record(Scan(SeniorMedium, Monday, ("microTech", "Waste", 40), ("Greycat Stanton IV", "Waste", 30), ("Rayari", "Waste", 20)))
+            .Record(Scan(SeniorMedium, Monday.AddMinutes(1), ("microTech Logistics Depot S4LD13 on microTech", "Waste", 50),
+                ("Greycat Stanton IV Production Complex-A on microTech", "Waste", 30)));
+
+        observations.Entries.Single().Destinations.Should().Equal(
+            "Greycat Stanton IV Production Complex-A on microTech", "Rayari", "microTech Logistics Depot S4LD13 on microTech");
+    }
+
+    [Fact]
+    public void A_torn_start_alone_stays_and_names_that_share_first_words_stay_both()
+    {
+        var observations = Observations.Empty.Record(Scan(SeniorMedium, Monday,
+            ("microTech", "Waste", 40), ("CRU-L4 Shallow Fields Station", "Waste", 30), ("CRU-L4 Shallow Fields Hurston", "Waste", 30),
+            ("Shubin Mining Facility", "Waste", 20), ("Shubin Mining Facility SMCa-6", "Waste", 20), ("Shubin Mining Facility SMCa-8", "Waste", 20)));
+
+        observations.Entries.Single().Destinations.Should().Equal(
+            "CRU-L4 Shallow Fields Hurston", "CRU-L4 Shallow Fields Station", "Shubin Mining Facility SMCa-6", "Shubin Mining Facility SMCa-8", "microTech");
+    }
+
+    [Fact]
+    public void Folding_heals_a_file_that_holds_a_torn_start_beside_the_whole_name()
+    {
+        var unfolded = new Observations(
+        [
+            new Observation(SeniorMedium, null, ["Port Tressler"], ["NB Int", "NB Int. Spaceport on microTech", "Sakura Sun Goldenrod"],
+                [new ScuBand("Waste", 40, 40)], 2, Monday, Monday),
+        ]);
+
+        var folded = unfolded.Folded();
+
+        folded.Entries.Single().Destinations.Should().Equal("NB Int. Spaceport on microTech", "Sakura Sun Goldenrod");
+        folded.Folded().Entries.Should().BeEquivalentTo(folded.Entries, options => options.WithStrictOrdering());
+    }
+
     // --- One name per place in routes.json (E3 of the T13.3a approval) ---
 
     private static StarPosition At(string name, StarSystem system) => new(name, name, system, "Manmade", null, 0, 0, 0, []);

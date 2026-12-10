@@ -39,7 +39,9 @@ public class RouteBaselineTests
     [Fact]
     public void The_experienced_direct_from_Everus_to_HUR_L3_is_one_station_and_a_one_pickup_way_back_211_750()
     {
-        var run = HullB.Value.Where(c => c.Kind == LoopKind.Direct && c.Start == Everus && c.Contracts[0].Template.Title == "Experienced Rank - Direct Medium Cargo Haul")
+        // The stellar one: since B23 a planetary direct of that title starts at Everus too (D121 addendum).
+        var run = HullB.Value.Where(c => c.Kind == LoopKind.Direct && c.Start == Everus && c.Contracts[0].Template.Title == "Experienced Rank - Direct Medium Cargo Haul"
+                && c.Contracts[0].Template.MissionType == HaulMissionType.Stellar)
             .MaxBy(c => c.Reward)!;
 
         var route = From(run);

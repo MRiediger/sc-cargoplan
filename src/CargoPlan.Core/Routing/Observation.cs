@@ -64,14 +64,22 @@ public sealed record Observation(
 
     private static Observation Empty(ObservationKey key, DateTime utc) => new(key, null, [], [], [], 0, utc, utc);
 
-    /// <summary>One name per place (B1, <see cref="DestinationNames.Key"/>): the preferred spelling, sorted.</summary>
-    private static string[] Joined(IEnumerable<string> known, IEnumerable<string> seen) =>
-    [
-        .. known.Concat(seen)
-            .GroupBy(DestinationNames.Key, StringComparer.Ordinal)
-            .Select(place => place.Aggregate(DestinationNames.Preferred))
-            .Order(StringComparer.Ordinal),
-    ];
+    /// <summary>
+    /// One name per place (B1, <see cref="DestinationNames.Key"/>): the preferred spelling, sorted. A name whose words
+    /// start another name of the side goes (E1 of B23): the parser before B23 kept "microTech" of "microTech Logistics
+    /// Depot S4LD13", "Rayari" of "Rayari Cantwell Research Outpost on Clio"; a scan with the whole name heals the entry.
+    /// Words, not keys: "CRU-L4 Shallow Fields Station" starts no "CRU-L4 Shallow Fields Hurston".
+    /// </summary>
+    private static string[] Joined(IEnumerable<string> known, IEnumerable<string> seen)
+    {
+        string[] names = [.. known.Concat(seen).GroupBy(DestinationNames.Key, StringComparer.Ordinal).Select(place => place.Aggregate(DestinationNames.Preferred))];
+        string[][] words = [.. names.Select(Words)];
+        return [.. names.Where((_, i) => !words.Where((w, j) => j != i && w.Length > words[i].Length).Any(w => w.Take(words[i].Length).SequenceEqual(words[i]))).Order(StringComparer.Ordinal)];
+    }
+
+    /// <summary>The words of a name as OCR may read them, without their end's punctuation ("NB Int." → NB, INT).</summary>
+    private static string[] Words(string name) =>
+        [.. name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => OcrText.AnchorForm(w.TrimEnd('.', ',', ';', ':', '?', '!')))];
 
     /// <summary>One band per commodity as OCR may read it (<see cref="OcrText.AnchorForm"/>), named as first seen.</summary>
     private static ScuBand[] Widened(IEnumerable<ScuBand> known, IEnumerable<ObservedDelivery> seen) =>

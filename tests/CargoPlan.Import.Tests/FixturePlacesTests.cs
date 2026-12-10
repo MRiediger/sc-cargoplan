@@ -6,20 +6,18 @@ namespace CargoPlan.Import.Tests;
 
 /// <summary>
 /// Data test (T13.3): every place the RawText fixtures name, as the parser reads it, against the positions of the pinned
-/// release (D113). A pin bump or a parser change can fail it, which is its job. Places the parser leaves torn stay
-/// unresolved by name; they are listed here, not guessed.
+/// release (D113), resolved as the matching does (<see cref="PlaceMatch"/>, B23, D140). A pin bump or a parser change
+/// can fail it, which is its job. Places torn past any start of a place stay unresolved; they are listed here, not guessed.
 /// </summary>
 public sealed class FixturePlacesTests
 {
     private static readonly Lazy<Positions> Pinned = new(() =>
         HaulingFiles.Load(ActiveShipData.ReadBaseline(ActiveShipData.BaselineFolder)).Should().BeOfType<HaulingLoad.Loaded>().Which.Data.Positions);
 
-    // Fixture → places the pin can't resolve, as read: names torn by the line break or the capture, which B1 doesn't join.
+    // Fixture → places the pin can't resolve, as read: names torn by the capture past any start of a place (B23, D140).
     private static readonly Dictionary<string, string[]> Unresolved = new(StringComparer.Ordinal)
     {
-        [ImportFixtures.StimsAcceptedTab] = ["Everus H"],
-        [ImportFixtures.WasteTornAbov] = ["HuR-L5 High Course St", "HuR-L4 Melodic Fiel", "HUR-L1 Green Gle", "HUR-L3 Thundg"],
-        [ImportFixtures.WasteTornAboy] = ["HUR-L1 Green Glad"],
+        [ImportFixtures.WasteTornAbov] = ["HuR-L5 High Course St", "HUR-L1 Green Gle", "HUR-L3 Thundg"],
     };
 
     [Theory]
@@ -28,11 +26,14 @@ public sealed class FixturePlacesTests
     {
         var scanned = ScannedContract.Read(ImportFixtures.RawText(fixture));
         var system = scanned.Title?.Contractor == HaulContractor.RedWind ? StarSystem.Pyro : StarSystem.Stanton;
-        string[] places = [.. scanned.Pickups.Concat(scanned.Stops.Select(s => s.Destination)).Distinct(StringComparer.Ordinal)];
+        string[] stops = [.. scanned.Stops.Select(s => s.Destination).Distinct(StringComparer.Ordinal)];
 
-        string[] unresolved = [.. places.Where(p => Pinned.Value.Resolve(system, p) is null)];
+        var (pickups, destinations) = PlaceMatch.Of(system, scanned.Pickups, stops, Pinned.Value);
+        PlaceHit[] hits = [.. pickups.Concat(destinations).DistinctBy(h => h.Read, StringComparer.Ordinal)];
+
+        string[] unresolved = [.. hits.Where(h => h.Position is null).Select(h => h.Read)];
 
         unresolved.Should().BeEquivalentTo(Unresolved.GetValueOrDefault(fixture, []),
-            $"{fixture} reads {string.Join(" | ", places.Select(p => $"{p} → {Pinned.Value.Resolve(system, p)?.Name ?? "-"}"))}");
+            $"{fixture} reads {string.Join(" | ", hits.Select(h => $"{h.Read} → {h.Position?.Name ?? "-"} ({h.Step})"))}");
     }
 }

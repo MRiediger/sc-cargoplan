@@ -353,7 +353,17 @@ public partial class App : Application
         var edges = ObservedEdges.From(book.Observations, data.Templates, data.Positions);
         AppLog.Write("Routes", FormattableString.Invariant(
             $"{book.Observations.Entries.Count} observations: {edges.Matched} matched, {edges.Ambiguous} ambiguous, {edges.None} none{NoneReasons(edges)}; read {book.LoadMilliseconds} ms, matched {watch.ElapsedMilliseconds} ms"));
+        LogDistances(book.Observations.Entries, data.Positions);
         return edges;
+    }
+
+    // B23, P3 (D140): each name resolved one letter off, so a wrong guess shows in the log.
+    private static void LogDistances(IEnumerable<Observation> observations, Positions positions)
+    {
+        foreach (var hit in PlaceMatch.ByDistance(observations, positions))
+        {
+            AppLog.Write("Routes", $"resolved '{hit.Read}' as {hit.Position!.Name} (distance 1)");
+        }
     }
 
     /// <summary>
@@ -445,6 +455,7 @@ public partial class App : Application
             if (_hauling is { } haulingData)
             {
                 AppLog.Write("Routes", $"observed {Describe(entry.Key)}: {Describe(TemplateMatch.Find(entry, haulingData.Templates, haulingData.Positions))}");
+                LogDistances([entry], haulingData.Positions);
                 var edges = ObservedEdges.From(all, haulingData.Templates, haulingData.Positions);
                 Dispatcher.InvokeAsync(() => routes.ShowObserved(edges));
             }

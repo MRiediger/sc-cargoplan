@@ -24,6 +24,9 @@ public sealed class Positions
     // B1 key → the one position it names; null where two positions share a key (resolved to none, never guessed).
     private readonly Dictionary<(StarSystem, string), StarPosition?> _byKey = [];
 
+    // Every key of every position per system, shared ones too: the matching's prefix and near names (B23, PlaceMatch).
+    private readonly Dictionary<StarSystem, List<(string Key, StarPosition Position)>> _keys = [];
+
     /// <exception cref="ArgumentException">A name twice in one system.</exception>
     public Positions(IReadOnlyList<StarPosition> all)
     {
@@ -42,6 +45,13 @@ public sealed class Positions
                 {
                     _byKey[(position.System, key)] = null;
                 }
+
+                if (!_keys.TryGetValue(position.System, out var keys))
+                {
+                    _keys[position.System] = keys = [];
+                }
+
+                keys.Add((key, position));
             }
         }
     }
@@ -70,6 +80,20 @@ public sealed class Positions
             .Select(DestinationNames.Key)
             .Distinct(StringComparer.Ordinal),
     ];
+
+    /// <summary>Each position of <paramref name="system"/> one of whose keys starts with the B1 key <paramref name="key"/>, once.</summary>
+    internal IReadOnlyList<StarPosition> StartingWith(StarSystem system, string key) =>
+        [.. KeysIn(system).Where(k => k.Key.StartsWith(key, StringComparison.Ordinal)).Select(k => k.Position).Distinct()];
+
+    /// <summary>Each position of <paramref name="system"/> one of whose keys is one edit from the B1 key <paramref name="key"/> (<see cref="EditDistance"/>), once.</summary>
+    internal IReadOnlyList<StarPosition> OneEditFrom(StarSystem system, string key) =>
+    [
+        .. KeysIn(system).Where(k => Math.Abs(k.Key.Length - key.Length) <= 1 && EditDistance.Of(k.Key, key) == 1)
+            .Select(k => k.Position)
+            .Distinct(),
+    ];
+
+    private IReadOnlyList<(string Key, StarPosition Position)> KeysIn(StarSystem system) => _keys.GetValueOrDefault(system) ?? [];
 
     /// <summary>Whether <paramref name="name"/> is a place of any system (a template without a system).</summary>
     public bool AnySystemHas(string name) => Enum.GetValues<StarSystem>().Any(s => _byName.ContainsKey((s, name)));

@@ -102,13 +102,30 @@ public sealed class PortMatrixTests
         matrix.WithoutPlace.Should().Be(0);
     }
 
+    // B23 (D121 addendum): a planetary template's empty side is its area's LEO hub, the pickup "from a freight elevator at
+    // Port Tressler above microTech" even where the offer was scanned on the surface (S4DC05); the drop-off of a surface
+    // pickup the same ("Deliver … to Port Tressler above microTech").
+    [Fact]
+    public void An_empty_side_of_a_planetary_template_is_its_areas_hub_where_the_other_has_a_pool()
+    {
+        var matrix = PortMatrix.Build(
+        [
+            T([], ["New Babbage"], areaKey: "Stanton4", type: HaulMissionType.Planetary),
+            T(["S4DC05"], [], areaKey: "Stanton4", type: HaulMissionType.Planetary),
+        ], All);
+
+        matrix.Cell("Port Tressler", "New Babbage")!.Templates.Single().PickupFromHub.Should().BeTrue();
+        matrix.Cell("S4DC05", "Port Tressler")!.Templates.Single().DropoffFromHub.Should().BeTrue();
+        matrix.WithoutPlace.Should().Be(0);
+    }
+
     [Fact]
     public void Without_a_hub_an_empty_side_keeps_the_template_out_and_counts_it()
     {
         var matrix = PortMatrix.Build(
         [
             T(["Everus Harbor"], [], areaKey: "Stanton"),                                  // system-wide: any hub
-            T([], ["L1"], type: HaulMissionType.Planetary),                                 // no evidence where its board stands
+            T([], [], type: HaulMissionType.Planetary),                                     // both sides empty: Shubin, Rayari, no hub (B23)
             T([], ["L1"], type: HaulMissionType.Local),
             T(["A"], ["B"]),
         ], All);

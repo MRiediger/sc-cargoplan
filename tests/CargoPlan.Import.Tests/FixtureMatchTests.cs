@@ -8,8 +8,9 @@ namespace CargoPlan.Import.Tests;
 /// Data test (T13.3, D122): the RawText fixtures through parser, observation, folding and matching against the pinned
 /// release (D113). Every Covalex fixture that is an observation (offer or accepted, read whole, title and reward) is one
 /// template or has a named reason; the Red Wind fixtures, whose rewards the capture lost, match on their bands alone.
-/// A pin bump or a parser change can fail it, which is its job. Quota of ships-2026.11.2: Covalex 5 of 7 matched, 2 with
-/// places torn by the capture; Red Wind 3 of 3 ambiguous between the factions' twins.
+/// A pin bump or a parser change can fail it, which is its job. Quota of ships-2026.11.2: Covalex 10 of 11 matched (B23:
+/// the four planetary scans of 10 Dec 2026, and "HUR-L1 Green Glad" as the start of Green Glade), 1 with places torn
+/// by the capture; Red Wind 3 of 3 ambiguous between the factions' twins.
 /// </summary>
 public sealed class FixtureMatchTests
 {
@@ -27,7 +28,11 @@ public sealed class FixtureMatchTests
         [ImportFixtures.SiliconAtMost] = "matched HaulCargo_AToB_NonMetal_Silicon_Stanton1_SupplyGrade",
         [ImportFixtures.WasteCollectWrapped] = "matched HaulCargo_Multi4ToSingle_Waste_Waste_Stanton1_SmallGrade",
         [ImportFixtures.WasteTornAbov] = "none: places outside the template's pools: HUR-L1 Green Gle",
-        [ImportFixtures.WasteTornAboy] = "none: places outside the template's pools: HUR-L1 Green Glad",
+        [ImportFixtures.WasteTornAboy] = "matched HaulCargo_Multi2ToSingle_Waste_Waste_Stanton1_SmallGrade1",
+        [ImportFixtures.MicroTechDirectWrapped] = "matched HaulCargo_AToB_RefinedOre_Quartz_Stanton4_SmallGrade",
+        [ImportFixtures.MicroTechFourDrops] = "matched HaulCargo_SingleToMulti3_Processed_Mixed_QTFuelHydroFuelShipAmmo_Stanton4_SupplyGrade",
+        [ImportFixtures.MicroTechSurfaceToHub] = "matched HaulCargo_AToB_Waste_Mixed_ScrapWaste_Stanton4_SupplyGrade",
+        [ImportFixtures.HurstonPlanetaryList] = "matched HaulCargo_SingleToMulti4_RefinedOre_Corundum_Stanton1_SmallGrade",
     };
 
     public static TheoryData<string> CovalexObservations() =>

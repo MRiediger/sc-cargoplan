@@ -254,7 +254,14 @@ positions; the app shows it in Gm (10⁹ m). A matrix in the file would be redun
   suffix "Station" optional; in Core since T13.3) against `name`, `name` without an L station's code ("Green Glade
   Station" for "HUR-L1 Green Glade Station": the form the card's delivery lines use) **and** every `contractNames` entry
   of the scan's system (K1). The files carry no key: a second implementation in the pipeline would drift. The app's data
-  test (T13.3) checks that no key names two places of one system, across all these forms.
+  test (T13.3) checks that no key names two places of one system, across all these forms. **From B23 (D140) the
+  matching goes further where the exact key finds nothing** (`PlaceMatch`): the name cleaned of a question's tail, a
+  dangling preposition and where it lies ("Teasa Spaceport in Lorville" → Lorville); a torn start of exactly one
+  position, from 5 characters of its key ("NB Int" → New Babbage), else the one in the area of the scan's other places;
+  one letter off one position, from 8 characters ("Port Tressiler"); last the body a place lies on ("… on Clio" → Clio,
+  the moon the pools name). No alias list: the game's forms of the spaceports are the `contractNames` the pin carries
+  ("NB Int. Spaceport", "Teasa Spaceport", "Riker Memorial Spaceport", "August Dunlow Spaceport", a data test checks
+  them). Display and routes.json keep the exact rule above.
 
 ## Checks of the loader
 

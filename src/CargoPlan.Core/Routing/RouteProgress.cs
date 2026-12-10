@@ -168,7 +168,7 @@ public sealed record RouteProgress(IReadOnlyList<RouteStop> Stops)
     }
 
     private static string Place(Route route, string destination, Positions positions) =>
-        positions.Resolve(route.System, destination)?.Name ?? destination;
+        PlaceMatch.One(route.System, destination, positions).Position?.Name ?? destination;
 
     // K6: the route's stations and the extras' places off the ring.
     private static IReadOnlyList<string> StationsOf(Route route, SavedPlan plan, Positions positions)
