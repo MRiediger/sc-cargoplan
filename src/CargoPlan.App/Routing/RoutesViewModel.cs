@@ -30,7 +30,8 @@ public sealed record PortCellView(string Text, string ToolTip);
 /// <param name="Chosen">The row clicked last: "Start plan" starts it (K4 of T13.6).</param>
 public sealed record LoopRowView(LoopCandidate Loop, string Type, string Title, string? Figures, string Details, string ToolTip, bool Grey, string? Hub, bool Chosen = false)
 {
-    public bool CanOpen => Hub is not null;
+    /// <summary>A click shows a recipe: a hub's ring its hub's, any other row with contracts its own roles (B24).</summary>
+    public bool CanOpen => Loop.Kind == LoopKind.LocalRing ? Hub is not null : Loop.HasNumbers;
 }
 
 /// <summary>"Start plan" (T13.6): the loop to make a route of, its row's title as the route's name, what the scans saw.</summary>
@@ -138,8 +139,9 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
 
     private int _type;
 
-    // The shuttle whose roles the recipe shows (K20, D135), for the session, by its ends: the loops are computed anew.
-    private (string Start, string Place)? _shownShuttle;
+    // The row whose own roles the recipe shows (K20, D135; every kind but a hub's ring since B24), for the session, by the
+    // key of _chosen: the loops are computed anew.
+    private (LoopKind Kind, string Start, string Title)? _shownLoop;
 
     private Ship? _ship;
 
@@ -356,10 +358,11 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
 
     /// <summary>
     /// "Hub: Everus Harbor"; "(from Loops)" while a loop's row shows another hub than routes.hub; "Shuttle: Port Tressler ⇄
-    /// MIC-L2 (from Loops)" while the recipe shows a shuttle's roles (K20).
+    /// MIC-L2 (from Loops)", "Direct: Port Tressler → New Babbage (from Loops)", "LEO ring from Everus Harbor (from Loops)"
+    /// while the recipe shows a row's own roles (K20, B24).
     /// </summary>
-    public string HubLabel => ShownShuttle() is { } shuttle
-        ? $"Shuttle: {Title(shuttle)} (from Loops)"
+    public string HubLabel => ShownLoop() is { } loop
+        ? $"{RolesTitle(loop)} (from Loops)"
         : _shownHub is { } shown && shown != _hub ? $"Hub: {Hubs[shown].Name} (from Loops)" : $"Hub: {Hubs[_hub].Name}";
 
     public string SortLabel => Sorts[_sort].Label;
@@ -399,7 +402,7 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
 
         (_loops, _loopsComputed, _loopsFrom) = (loops, true, inputs);
         BuildLoops();
-        if (_shownShuttle is not null)
+        if (_shownLoop is not null)
         {
             BuildRecipe();
         }
@@ -649,8 +652,9 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
     }
 
     /// <summary>
-    /// A loop's row: chosen for "Start plan" (K4 of T13.6); a Stanton hub's row also shows the recipe of its hub, for the
-    /// session (T13.4, D124); routes.hub stays. A row without a recipe (LEO, Pyro) is only marked.
+    /// A loop's row: chosen for "Start plan" (K4 of T13.6); a Stanton hub's ring also shows the recipe of its hub, for the
+    /// session (T13.4, D124), any other row with contracts its own roles, in its system (K20, B24); routes.hub stays. A row
+    /// that can't (a ring without a hub, a row without contracts) is only marked.
     /// </summary>
     [RelayCommand]
     private void OpenLoop(LoopRowView? row)
@@ -661,17 +665,17 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
         }
 
         _chosen = (row.Loop.Kind, row.Loop.Start, row.Title);
-        if (row.Hub is not { } hub)
+        if (!row.CanOpen)
         {
             BuildLoops();
             return;
         }
 
-        // A shuttle's row shows its own roles (K20, D135); any other row its hub's recipe.
-        _shownShuttle = row.Loop.Kind == LoopKind.Shuttle ? (row.Loop.Start, row.Loop.Stations[0]) : null;
-        _shownHub = Array.FindIndex(Hubs, h => h.Name == hub);
+        // A hub's ring shows its hub's recipe; any other row its own roles (K20, D135, B24), the hub button ends them.
+        _shownLoop = row.Loop.Kind == LoopKind.LocalRing ? null : _chosen;
+        _shownHub = row.Hub is { } hub ? Array.FindIndex(Hubs, h => h.Name == hub) : null;
         _view = 1;
-        _system = Array.FindIndex(Systems, s => s.Value == StarSystem.Stanton);
+        _system = Array.FindIndex(Systems, s => s.Value == row.Loop.System);
         OnPropertyChanged(nameof(HubLabel));
         OnPropertyChanged(nameof(SystemLabel));
         ViewChanged();
@@ -839,8 +843,15 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
                 ViewChanged();
                 break;
             case "hub":
-                // From the hub shown: after a loop's row, the next hub from there becomes routes.hub.
-                (_hub, _shownHub, _shownShuttle) = (Step(_shownHub ?? _hub, Hubs.Length, step), null, null);
+                // From the hub shown: after a loop's row, the next hub from there becomes routes.hub; a row's roles end,
+                // after a Pyro row a Stanton hub shows (B24).
+                if (_shownLoop is not null && Systems[_system].Value != StarSystem.Stanton)
+                {
+                    _system = Array.FindIndex(Systems, s => s.Value == StarSystem.Stanton);
+                    OnPropertyChanged(nameof(SystemLabel));
+                }
+
+                (_hub, _shownHub, _shownLoop) = (Step(_shownHub ?? _hub, Hubs.Length, step), null, null);
                 Save(_settings with { Hub = Hubs[_hub].Name });
                 OnPropertyChanged(nameof(HubLabel));
                 AskForLoops();
@@ -1154,6 +1165,8 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
             (2, _) => LoopRows.FirstOrDefault(r => r.Chosen) is { } chosen
                 ? (chosen.Loop, chosen.Title)
                 : LoopRows.FirstOrDefault(r => r.Loop.HasNumbers) is { } top ? (top.Loop, top.Title) : null,
+            // A row's own roles (B24): that row, wherever it starts.
+            _ when ShownLoop() is { } shown => (shown, Title(shown)),
             _ => (_loops.FirstOrDefault(l => l.Start == shownHub && IsChosen(l, Title(l)))
                     ?? _loops.FirstOrDefault(l => l.Kind == LoopKind.LocalRing && l.System == StarSystem.Stanton && l.Start == shownHub))
                 is { } loop ? (loop, Title(loop)) : null,
@@ -1250,31 +1263,41 @@ public sealed partial class RoutesViewModel : ObservableObject, IMeasuredSummary
     private static string Plain(string title) => title.Replace(" Rank - ", " ", StringComparison.Ordinal).Replace(" Cargo Haul", "", StringComparison.Ordinal);
 
     /// <summary>
-    /// The recipe of the hub's board for the ship (<see cref="Recipe.For"/>, D123), only while it is shown; a shuttle's own
-    /// roles after a click on its row (K20, D135), out first, then the ways back.
+    /// The recipe of the hub's board for the ship (<see cref="Recipe.For"/>, D123), only while it is shown; a row's own
+    /// roles after a click on it (K20, D135; every kind but a hub's ring, Pyro and surface rows too, B24), out first, then
+    /// the ways back.
     /// </summary>
     private void BuildRecipe()
     {
-        var shuttle = ShownShuttle();
+        var shown = ShownLoop();
         (IReadOnlyList<string> lines, string? summary, string? note) = (IsRecipe, _ship, Systems[_system].Value) switch
         {
             (false, _, _) => ([], null, null),
             (true, null, _) => ([], null, "Recipe: no ship"),
+            (true, { } ship, _) when shown is not null => Shown(
+                new Recipe(shown.Start, [.. shown.Contracts.Where(c => c.Kind != RecipeKind.Return)], [.. shown.Contracts.Where(c => c.Kind == RecipeKind.Return)]), ship),
             (true, _, not StarSystem.Stanton) => ([], null, "Recipe: Stanton hubs only"),
-            (true, { } ship, _) when shuttle is not null => Shown(
-                new Recipe(shuttle.Start, [.. shuttle.Contracts.Where(c => c.Kind != RecipeKind.Return)], [.. shuttle.Contracts.Where(c => c.Kind == RecipeKind.Return)]), ship),
             (true, { } ship, _) => Shown(RecipeFor(ship, _shownHub ?? _hub), ship),
         };
         (RecipeLines, RecipeSummary, RecipeNote) = (lines, summary, note);
         OnPropertyChanged(nameof(HubLabel));
     }
 
-    // The shuttle the recipe shows: its row among the loops of the current inputs; null while they are worked out anew or
-    // no such shuttle is left (the hub's recipe shows then).
-    private LoopCandidate? ShownShuttle() =>
-        _shownShuttle is { } ends && _loopsComputed && ReferenceEquals(_loopsFrom, LoopInputs)
-            ? _loops.FirstOrDefault(l => l.Kind == LoopKind.Shuttle && l.Start == ends.Start && l.Stations[0] == ends.Place)
+    // The row whose roles the recipe shows: among the loops of the current inputs; null while they are worked out anew or
+    // no such row is left (the hub's recipe shows then).
+    private LoopCandidate? ShownLoop() =>
+        _shownLoop is { } key && _loopsComputed && ReferenceEquals(_loopsFrom, LoopInputs)
+            ? _loops.FirstOrDefault(l => l.Kind == key.Kind && l.Start == key.Start && Title(l) == key.Title)
             : null;
+
+    // The recipe's head for a row's own roles: "Shuttle: Port Tressler ⇄ MIC-L2", "Direct: Port Tressler → New Babbage",
+    // "LEO ring from Everus Harbor" (B24).
+    private static string RolesTitle(LoopCandidate loop) => loop.Kind switch
+    {
+        LoopKind.Shuttle => $"Shuttle: {Title(loop)}",
+        LoopKind.Direct => $"Direct: {loop.Start} → {PlaceNames.Short(loop.Stations[0])}",
+        _ => Title(loop),
+    };
 
     private (IReadOnlyList<string> Lines, string? Summary, string? Note) Shown(Recipe recipe, Ship ship) =>
     (

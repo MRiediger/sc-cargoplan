@@ -253,6 +253,45 @@ Notice. SHOTLIST, README- und Wiki-Alt-Texte auf die Bilder nachgezogen.
 
 ---
 
+## Bugfix B24 – Loop-Zeile zeigt ihre eigenen Verträge (Branch `fix/b24-loop-recipe`)
+
+### [ ] B24 Zeilenklick zeigt die Rollen der Zeile für jede Art außer Ring
+
+**Warum:** Martin, 10.12.2026: Loops, Type direct, Klick auf „Port Tressler → New Babbage · Experienced Direct Medium“
+öffnete „Recipe · Hub: Port Tressler“ mit Bulk, Smalls, Back und Planetary-Abschnitt; „Start plan“ nahm dagegen nur den
+Direct mit Rückläufer. Ursache: die Rollen-Ansicht (`_shownShuttle`, K20 A1.1/P8) gab es nur für Shuttle-Zeilen.
+
+**Präzisierungen in der Planphase, ratifiziert durch Freigabe** (Antwort und Freigabe, Claude.ai, 10.12.2026):
+- Zeilenklick zeigt die Verträge der Zeile für jede `LoopKind` außer `LocalRing` (Ring = Hub-Rezept wie heute), **auch
+  Oberflächen- und Pyro-Zeilen**; das Rezept wechselt dann ins System der Zeile. Kopf `Direct: Port Tressler → New
+  Babbage (from Loops)`, `LEO ring from Everus Harbor (from Loops)`, `Shuttle: …` wie bisher; Zeilen und Σ wie beim
+  Shuttle.
+- Der Hub-Button löscht die Auswahl und zeigt einen Stanton-Hub wie heute, auch nach einer Pyro-Zeile.
+- Zeilen ohne Verträge (LEO „needs scans“) und Ringe ohne Hub (Pyro) bleiben nur markiert.
+- Schlüssel `(Kind, Start, Title)` wie `_chosen`; ein Pfad (`_shownShuttle` → `_shownLoop`), keine zweite Ansicht.
+- Start plan unverändert; im Recipe-Reiter nimmt er die angezeigte Zeile, wo immer sie startet.
+- Kein D-Eintrag: D135-Addendum B24, D136-Addendum B24 („no recipe at an outpost“ entfällt), Wiki „Plan tab“.
+- Merge nach B23; der TASKS-Konflikt an derselben Stelle ist erwartet.
+
+**Befund (CC, 10.12.2026):**
+- Tests zuerst rot (4): Direct-Zeile (Kopf, genau ein Outbound plus Rückläufer, Σ, Hub-Button), LEO-Zeile mit Verträgen
+  (systemweites Template mit beobachteter Kante), Oberflächen-Zeile `Lorville → Ita` (Nachfolger von
+  `…one_from_an_outpost_opens_no_recipe`), Pyro-Shuttle `Ruin Station ⇄ Checkmate` (Kopf, Rollen, Hub-Button zurück
+  nach Stanton); dazu `A_Pyro_ring_stays_only_marked` als Wächter. Unverändert grün: Baijini-Ring (Hub-Rezept), LEO
+  „needs scans“ nur markiert, Start plan aus Loops und Recipe, Shuttle-Ansicht.
+- `LoopRowView.CanOpen`: Ring = hat Hub, jede andere Art = hat Verträge.
+- Wiki: Branch `b24-loop-recipe` ab `v0.10.0` (`8899952`, lokal), Abschnitte „Loops“ und „Planetary“ von
+  `Plan-tab.md`.
+
+**Akzeptanz:**
+- [x] Tests zuerst rot, dann grün; Ring-Golden und Start plan unverändert
+- [x] D135-/D136-Addenda B24, CLAUDE.md, Wiki-Satz
+- [ ] Gate Martin: Klick auf eine Direct-, Shuttle-, LEO-, Oberflächen- und Pyro-Zeile zeigt deren Verträge; Ring zeigt
+  das Hub-Rezept; Hub-Button zurück; Start plan wie vorher
+- [ ] Merge `--no-ff` nach B23, mit v0.10.1
+
+---
+
 ## Backlog (nur bei Bedarf)
 
 Kein Plan, sondern Reaktion: wird erst zum Task, wenn der Anlass eintritt.
