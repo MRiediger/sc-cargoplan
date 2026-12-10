@@ -404,6 +404,37 @@ Auto-Update-Gate bei Halt 3 auf `cargotest`.
   v0.10.0 1 081 ms (85 Kandidaten), v0.10.1 1 349 ms (168 Kandidaten), 1,25×.
 - Link-Check nach den Auflagen: 277 Links, 0 kaputt.
 
+**Stufe 3 (CC, 10.12.2026):** Draft-PR #42 nur für CI (Run 48548653922 success, alle drei Jobs auf `f4d29d4`); DoD im
+sauberen Worktree `..\sc-cargoplan-rel0101` auf `f4d29d4`: Build `0 Warnung(en)`, `dotnet format --verify-no-changes`
+Exit 0, Tests 6010/6010 (Import 472, Ocr 34, App 2758, Core 2746). Merge `--no-ff` nach `main` (`e82c46d`, Baum =
+`f4d29d4`), Pack auf dem Merge grün (Delta 1 097 978 B, ZIP 104 894 343 B). Martin hat `main` gepusht und `v0.10.1`
+getaggt; PR #42 damit merged.
+
+**Release-Prüfung (CC, 10.12.2026)**, alle Assets frisch in einen leeren Ordner geladen:
+
+| Prüfung | Soll | Ist |
+|---|---|---|
+| CI auf `main` (Merge-Push) | grün | Run 48550651996 success |
+| Workflow „Release“ | grün | Run 48550692542 success auf `e82c46d` |
+| Tag | auf dem Merge | `v0.10.1` annotiert („v0.10.1 - planetary contracts from the hub, surface scans that count“), zeigt auf `e82c46d` = `origin/main` |
+| Release | Latest, kein Pre-Release, kein Draft | `isPrerelease false`, `isDraft false`, `releases/latest` = `v0.10.1`, 12:59:39 UTC |
+| Body | = `docs/release-notes/v0.10.1.md` | zeichengleich nach CRLF→LF bis auf eine Leerzeile am Ende (wie v0.10.0) |
+| Assets | 7 | ZIP 104 894 382, `.sha256` 99, Full 104 938 393, Delta 1 090 477, Feed 741, Tarball 66 737 952, `.sha256` 108 |
+| SHA256 ZIP / Tarball | = `.sha256` | beide gleich |
+| `releases.win.json` | 0.10.1 voll + Delta, SHA1/SHA256/Size = Asset | alle gleich; dazu `Full 0.10.0` 104 918 461 = Asset von v0.10.0 |
+| `check-portable.ps1` gegen den Download | passed | `passed (394 files in current\, 110 ship files of ships-2026.11.2, 5 PDBs, version 0.10.1)` (PublishDir = Pack von `e82c46d`) |
+| `check-cli-tarball.ps1` gegen den Download | passed | `passed (328 files in SC-CargoPlan-Cli/, 110 ship files of ships-2026.11.2, CargoPlan.Cli executable, version 0.10.1)` |
+| ZIP-Wurzel | `SC-CargoPlan.exe`, `Update.exe`, `.portable`, `current\` | genau diese |
+| Runtime (B7) | = v0.10.0 | `coreclr.dll` 10.0.1526.53008 |
+| Cli-Version | `0.10.1+e82c46d…` | `0.10.1+e82c46d67a426eebf5a248cdfa51e5c48b114b73`; `ships --version` mit leerem Datenordner `ships-2026.11.2 (baseline)` |
+| OpenVR im ZIP | byte-gleich | `openvr_api.dll` SHA256 `BAB8AC6E…` = v0.9.2 |
+| Erster Frame gegen v0.10.0 | unverändert, keiner über 1 s | abwechselnd, je leerer `--data-dir`, aus den Downloads, 5 Paare: v0.10.0 688/666/700/676/670 → **676 ms**, v0.10.1 968/669/683/675/683 → **683 ms** (+7 ms, Rauschen; 968 = Kaltstart der frisch entpackten Exe) |
+| Größe | ≈ v0.10.0, Delta ≈ 1,1 MB | ZIP +19 932 B gegen v0.10.0; Delta 1,09 MB (Notes „about 1.1 MB“, „about 100 MB“ stimmen) |
+| Wiki | live nach Push | `master` `5b7a2d7` lokal (`--no-ff` aus `v0.10.1`, Baum = `v0.10.1`, 6 Commits, 5 Dateien: `Home`, `Installation-and-first-start`, `Plan-tab`, `Troubleshooting`, `_Footer`), Link-Check 277 Links (Wiki, README, Nexus, Notes v0.10.1), 0 kaputt; Push Martin |
+
+**Offen für Halt 3 (Martin):** Gate Auto-Update v0.10.0 → v0.10.1 auf `cargotest` (ersetzt zugleich das v0.9.2 → v0.10.0-Gate,
+E2); Push von `main` (dieser Eintrag) und Wiki-`master` `5b7a2d7`.
+
 **Vollständigkeit `git log --no-merges v0.10.0..main` (10 Commits) → Abschnitt der Notes:**
 
 | Commits | Inhalt | In den Notes |
