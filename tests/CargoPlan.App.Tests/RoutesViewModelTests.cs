@@ -461,8 +461,9 @@ public sealed class RoutesViewModelTests
     }
 
     [Fact]
-    public void A_loop_that_lands_on_a_surface_says_so_and_one_from_an_outpost_opens_no_recipe()
+    public void A_loop_that_lands_on_a_surface_says_so_and_one_from_an_outpost_shows_its_own_roles()
     {
+        // B24: before, such a row opened no recipe ("none stands at a landing zone"); its roles need no hub.
         var bulk = SeniorBulk with { Uuid = "bulk", DropoffPool = ["Lorville"] };
         var model = Model([bulk, Quartz], observed: SeenOnHurston(Quartz, "Lorville", "Ita"), positions: Hurston);
         model.NextCommand.Execute("view");
@@ -477,7 +478,16 @@ public sealed class RoutesViewModelTests
         var run = model.LoopRows.Single(r => r.Loop.Start == "Lorville");
         run.Title.Should().Be("Lorville → Ita · Senior Direct Small");
         run.Details.Should().StartWith("2 landings (2 surface) · ");
-        run.CanOpen.Should().BeFalse("no recipe stands at a landing zone");
+        run.CanOpen.Should().BeTrue();
+        List<PlanStart> started = [];
+        model.StartRequested += (_, start) => started.Add(start);
+
+        model.OpenLoopCommand.Execute(run);
+
+        (model.IsRecipe, model.HubLabel).Should().Be((true, "Direct: Lorville → Ita (from Loops)"));
+        model.RecipeLines.Should().Equal("Direct · Senior Rank - Direct Small Cargo Haul · 40,000 aUEC · 1–32 SCU in 4s · Ita");
+        model.StartPlanCommand.Execute(null);
+        started.Should().ContainSingle().Which.Should().Match<PlanStart>(s => s.Loop == run.Loop && s.Name == run.Title);
     }
 
     [Fact]
@@ -1039,6 +1049,102 @@ public sealed class RoutesViewModelTests
             ["Bulk · Senior Rank - Medium Cargo Haul · 325,250 aUEC · 41–432 SCU in 16s · HUR-L1",
             "Back · Junior Rank - Small Cargo Haul · 72,500 aUEC · 4–16 SCU in 4s · accept at HUR-L1"],
             "the hub's recipe again, which takes one way back per station");
+    }
+
+    // --- A row's own roles (B24): every kind but the hub's ring ---
+
+    [Fact]
+    public void A_direct_rows_click_shows_its_own_roles_in_the_recipe_and_the_hub_button_ends_them()
+    {
+        // B24 (Martin, 10 Dec): the direct opened the hub's recipe (bulk, smalls, ways back), Start plan took the direct.
+        var model = Shuttles();
+        List<PlanStart> started = [];
+        model.StartRequested += (_, start) => started.Add(start);
+        var direct = model.LoopRows.Single(r => r.Loop.Kind == LoopKind.Direct);
+
+        model.OpenLoopCommand.Execute(direct);
+
+        (model.IsRecipe, model.HubLabel).Should().Be((true, "Direct: Everus Harbor → HUR-L1 (from Loops)"));
+        model.RecipeLines.Should().HaveCount(direct.Loop.Contracts.Count);
+        model.RecipeLines.Where(l => !l.StartsWith("Back · ", StringComparison.Ordinal)).Should().ContainSingle()
+            .Which.Should().StartWith("Direct · Senior Rank - Direct Small Cargo Haul · 90,000 aUEC");
+        model.RecipeLines.Should().Contain(l => l.StartsWith("Back · ", StringComparison.Ordinal) && l.EndsWith("accept at HUR-L1", StringComparison.Ordinal));
+        model.RecipeLines.Should().NotContain(l => l.StartsWith("Bulk · ", StringComparison.Ordinal), "the hub's bulk is not this row's");
+        model.RecipeSummary.Should().StartWith("Σ 90,000 out · +");
+        model.StartPlanCommand.Execute(null);
+        started.Should().ContainSingle().Which.Should().Match<PlanStart>(s => s.Loop == direct.Loop && s.Name == direct.Title);
+
+        model.PreviousCommand.Execute("hub");
+        model.NextCommand.Execute("hub");
+        model.HubLabel.Should().Be("Hub: Everus Harbor", "the hub button ends the row's view");
+        model.RecipeLines[0].Should().StartWith("Bulk · ", "the hub's recipe again");
+    }
+
+    [Fact]
+    public void A_LEO_rows_click_shows_its_own_roles_and_one_without_contracts_stays_only_marked()
+    {
+        var wide = T([], [], reward: 289_000, areaKey: "Stanton", title: "Senior Rank - Medium Cargo Haul") with { Uuid = "wide" };
+        var model = Model([EverusBulk, BaijiniBulk, wide], observed: Seen(wide, HaulContractor.Covalex, 289_000, "Everus Harbor", "Baijini Point"), positions: Stanton);
+        model.NextCommand.Execute("view");
+        model.NextCommand.Execute("view");
+        model.ShowShip(HullB);
+        Compute(model);
+        List<PlanStart> started = [];
+        model.StartRequested += (_, start) => started.Add(start);
+        var leo = model.LoopRows.Single(r => r.Loop.Kind == LoopKind.SystemWide);
+        leo.Loop.HasNumbers.Should().BeTrue("a scan saw the system-wide contract leave Everus Harbor");
+
+        model.OpenLoopCommand.Execute(leo);
+
+        (model.IsRecipe, model.HubLabel).Should().Be((true, "LEO ring from Everus Harbor (from Loops)"));
+        model.RecipeLines.Should().HaveCount(leo.Loop.Contracts.Count).And.Contain(l => l.Contains("289,000 aUEC", StringComparison.Ordinal));
+        model.StartPlanCommand.Execute(null);
+        started.Should().ContainSingle().Which.Loop.Should().Be(leo.Loop);
+    }
+
+    [Fact]
+    public void A_Pyro_rows_click_shows_its_own_roles_and_the_hub_button_goes_back_to_a_Stanton_hub()
+    {
+        var back = T(["Checkmate"], ["Ruin Station"], reward: null, max: 20, contractor: HaulContractor.RedWind, system: StarSystem.Pyro, areaKey: "Solar",
+            faction: HaulFaction.Hh) with
+        { Uuid = "pyro-back", Size = HaulSize.Small };
+        var model = Loops(null, EverusBulk, PyroSmall, back);
+        model.ShowShip(HullB);
+        Compute(model);
+        model.NextCommand.Execute("system");
+        List<PlanStart> started = [];
+        model.StartRequested += (_, start) => started.Add(start);
+        var shuttle = model.LoopRows.Single(r => r.Loop.Kind == LoopKind.Shuttle && r.Loop.Start == "Ruin Station");
+        shuttle.CanOpen.Should().BeTrue();
+
+        model.OpenLoopCommand.Execute(shuttle);
+
+        (model.IsRecipe, model.SystemLabel, model.HubLabel).Should().Be((true, "Pyro", "Shuttle: Ruin Station ⇄ Checkmate (from Loops)"));
+        model.RecipeNote.Should().BeNull("a row's roles need no Stanton hub");
+        model.RecipeLines.Should().HaveCount(2);
+        model.RecipeLines[0].Should().EndWith("Checkmate");
+        model.RecipeLines[1].Should().StartWith("Back · ").And.EndWith("accept at Checkmate");
+        model.StartPlanCommand.Execute(null);
+        started.Should().ContainSingle().Which.Loop.Should().Be(shuttle.Loop);
+
+        model.PreviousCommand.Execute("hub");
+        model.NextCommand.Execute("hub");
+        (model.SystemLabel, model.HubLabel).Should().Be(("Stanton", "Hub: Everus Harbor"));
+        model.RecipeLines[0].Should().StartWith("Bulk · ");
+    }
+
+    [Fact]
+    public void A_Pyro_ring_stays_only_marked()
+    {
+        var model = Loops();
+        model.ShowShip(HullB);
+        Compute(model);
+        model.NextCommand.Execute("system");
+        var ring = model.LoopRows.Single(r => r.Title == "Ruin Station ring");
+
+        model.OpenLoopCommand.Execute(ring);
+
+        (ring.CanOpen, model.IsLoops).Should().Be((false, true), "a ring shows its hub's recipe, and Pyro has none");
     }
 
     [Fact]
