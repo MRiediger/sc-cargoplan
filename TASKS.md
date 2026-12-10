@@ -325,13 +325,13 @@ Karten „from a freight elevator at Port Tressler above microTech“ lesen, ges
 - [ ] **Gate Martin:** Neustart mit der heutigen routes.json: Loops, Area Planetary, Zeilen ab Port Tressler (Direct
   und Shuttle); Rezept-Abschnitt „Planetary (surface)“ am Hub gefüllt; Logzeilen „matched … · Stanton4 planetary“ und
   „resolved … (distance 1)“; Neuscan an Port Tressler, danach Handtest **≥ 139** (126 + 13 Reste)
-- [ ] Merge `--no-ff` nach Abnahme; Release v0.10.1 in eigener Session
+- [x] Merge `--no-ff` nach `main` (`2e7d02a`, 10.12.2026, Anweisung Martin); Release v0.10.1 in eigener Session
 
 ---
 
 ## Bugfix B24 – Loop-Zeile zeigt ihre eigenen Verträge (Branch `fix/b24-loop-recipe`)
 
-### [ ] B24 Zeilenklick zeigt die Rollen der Zeile für jede Art außer Ring
+### [x] B24 Zeilenklick zeigt die Rollen der Zeile für jede Art außer Ring
 
 **Warum:** Martin, 10.12.2026: Loops, Type direct, Klick auf „Port Tressler → New Babbage · Experienced Direct Medium“
 öffnete „Recipe · Hub: Port Tressler“ mit Bulk, Smalls, Back und Planetary-Abschnitt; „Start plan“ nahm dagegen nur den
@@ -362,9 +362,9 @@ Direct mit Rückläufer. Ursache: die Rollen-Ansicht (`_shownShuttle`, K20 A1.1/
 **Akzeptanz:**
 - [x] Tests zuerst rot, dann grün; Ring-Golden und Start plan unverändert
 - [x] D135-/D136-Addenda B24, CLAUDE.md, Wiki-Satz
-- [ ] Gate Martin: Klick auf eine Direct-, Shuttle-, LEO-, Oberflächen- und Pyro-Zeile zeigt deren Verträge; Ring zeigt
+- [x] Gate Martin (abgenommen 10.12.2026): Klick auf eine Direct-, Shuttle-, LEO-, Oberflächen- und Pyro-Zeile zeigt deren Verträge; Ring zeigt
   das Hub-Rezept; Hub-Button zurück; Start plan wie vorher
-- [ ] Merge `--no-ff` nach B23, mit v0.10.1
+- [x] Merge `--no-ff` nach B23 (`bfc8fbd`, Doku-Konflikte als Anhänge B23 → B24 gelöst), Release mit v0.10.1
 
 ---
 
