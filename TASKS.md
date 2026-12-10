@@ -393,7 +393,7 @@ Direct mit Rückläufer. Ursache: die Rollen-Ansicht (`_shownShuttle`, K20 A1.1/
 
 ## Bugfix B23b – Orte über den Körper zählen als eigene Stopps (Branch `fix/b23b-body-stops`)
 
-### [ ] B23b Ein über den Körper aufgelöster Ort ist ein eigener Stopp
+### [x] B23b Ein über den Körper aufgelöster Ort ist ein eigener Stopp
 
 **Warum:** Handtest nach Martins Neuscans an Port Tressler (10.12.2026, 11:55): Rookie Small 48,500 Agricultural
 Supplies und Rookie Small 55,000 Hydrogen lesen beide Ziele ganz, „Rayari Cantwell Research Outpost on Clio“ und
@@ -425,7 +425,30 @@ Gegenargument von D140 hatte es vorhergesagt.
 - [x] Fixture-Anker gemessen (126, nur steigend), Handtest ≥ 138 von 148, Golden zeilengleich gegen `main`
 - [x] D140-Addendum B23b, `hauling-data-format.md`, CLAUDE.md
 - [x] Gate B23 neu gefasst und abgehakt, Backlog (1)–(3)
-- [ ] Abnahme Martin, Merge `--no-ff` nach `main`, Release mit v0.10.1
+- [x] Abnahme Martin (Log 10.12.2026 11:16: 148 Beobachtungen, 138 matched, 0 ambiguous, 10 none, alle in den fünf
+  Gruppen; Distanz-Zeilen für S4aco5, Baiini, Tressiler), Merge `--no-ff` nach `main` (`a766258`), Release mit v0.10.1
+
+---
+
+## T13.10 – routes.json beim Start schneller lesen (nach Release v0.10.1)
+
+### [ ] T13.10 Lesezeit von routes.json messen und senken
+
+**Warum:** Auslöser der T13.9-Backlog-Zeile eingetreten. Martins Start am 10.12.2026 (11:16): routes.json lesen
+**81 ms** vor dem ersten Frame (T13.9: 17–20 ms für 56 KB / 91 Beobachtungen), jetzt 148 Beobachtungen, 95 KB, volle
+Rohnamen. Gemessen (CC, 10.12.2026, Release, `RoutesFile.Read` auf einer Kopie der Datei, je frischer Prozess, 5
+Runden): vor B23 (`7cb8b77`) 86–121 ms, `main` nach B23b (`a766258`) 59–122 ms – also nicht von B23 verursacht,
+sondern mit der Datei gewachsen. Kein Blocker für v0.10.1, nicht in den Notes.
+
+**Vorgehen:** messen, nicht raten. Zuerst die Stufen von `RoutesFile.Read` einzeln (JSON-Deserialisierung,
+`ToObservations`, Schlüsselauflösung, `Observations.Folded`/`Joined`) kalt und warm, mit Martins Datei als lokaler
+Eingabe (CIG-Material, nie ins Repo; Fixture nur reduziert wie `B23Surface`). Dann gezielt die größte Stufe.
+
+**Akzeptanz:**
+- [ ] Messung je Stufe (kalt, Median warm) vor dem Code, Tabelle hier
+- [ ] routes.json lesen mit Martins Datei unter 50 ms (Log `read N ms`), oder begründete neue Grenze
+- [ ] Tests zuerst rot, wo Logik sich ändert; Rundweg schreiben → lesen → schreiben unverändert (Lehre B18)
+- [ ] Erster Frame mit Spielerdaten nicht schlechter (`tools/measure-first-frame.ps1 -DataTemplate`)
 
 ---
 
@@ -475,6 +498,16 @@ Kein Plan, sondern Reaktion: wird erst zum Task, wenn der Anlass eintritt.
 - routes.json-Lesen beim Start (T13.9, E1): 17–20 ms für 56 KB / 91 Beobachtungen ist hoch, vermutlich die
   Schlüsselauflösung der Beobachtungen; bleibt synchron vor dem ersten Frame (P2 T13.9), nicht in T13.9 angefasst.
   **Auslöser:** routes.json-Lesen > 50 ms im Log (`Routes: … read N ms`) oder > 300 Beobachtungen.
+  **Auslöser eingetreten (10.12.2026, 81 ms bei 148 Beobachtungen)** → Task **T13.10** nach v0.10.1.
+
+- Loops kalt mit echten Scans (B23, 10.12.2026): Martins Start 2 762 ms für 168 Kandidaten (80 beobachtet), parallel
+  zum OCR-Warm-up. Gemessen (CC, Release, Martins routes.json mit 148 Beobachtungen, Hull B, Master, Port Tressler, je
+  frischer Prozess, 5 Runden abwechselnd): vor B23 (`7cb8b77`) **kalt 2 498 ms**, Median warm 480 ms, 85 Kandidaten
+  (40 beobachtet, 100 matched); `main` nach B23b (`a766258`) **kalt 3 591 ms (1,44×)**, Median warm 890 ms (1,85×), 168
+  Kandidaten (80 beobachtet, 138 matched). Unter dem K21a-Budget (kalt ≤ 2× vorher), daher kein Task; je Kandidat
+  schneller als vorher (doppelt so viele Zeilen durch den Planetary-Hub). D124s 200 ms gelten nur ohne Scans und waren
+  schon vor B23 überschritten. Die Liste rechnet im Hintergrund, der erste Frame wartet nicht. **Auslöser:** kalt > 2×
+  des vorigen Release in einer Release-Prüfung oder ein Nutzer-Report über eine langsame Loops-Liste.
 
 - Erster Frame mit Spielerdaten über 1 s (T13.9, Serie B): Martins Datenordner 1 075 ms gegen 767 ms leer, nach T13.9
   ohne Hauling-Anteil; Ursache nicht untersucht (Kandidaten: heruntergeladener Datenstand mit 111 Schiffen, Plan mit
