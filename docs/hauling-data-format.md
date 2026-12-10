@@ -259,7 +259,8 @@ positions; the app shows it in Gm (10⁹ m). A matrix in the file would be redun
   dangling preposition and where it lies ("Teasa Spaceport in Lorville" → Lorville); a torn start of exactly one
   position, from 5 characters of its key ("NB Int" → New Babbage), else the one in the area of the scan's other places;
   one letter off one position, from 8 characters ("Port Tressiler"); last the body a place lies on ("… on Clio" → Clio,
-  the moon the pools name). No alias list: the game's forms of the spaceports are the `contractNames` the pin carries
+  the moon the pools name; each place found so is a stop of its own, two outposts on Clio are two stops, B23b). No
+  alias list: the game's forms of the spaceports are the `contractNames` the pin carries
   ("NB Int. Spaceport", "Teasa Spaceport", "Riker Memorial Spaceport", "August Dunlow Spaceport", a data test checks
   them). Display and routes.json keep the exact rule above.
 
