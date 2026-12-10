@@ -970,7 +970,8 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
 
     // By hand (B23 gate, Martin): a real routes.json, read and matched as at the start; prints the counts, every none with
     // its reason and every name resolved one letter off. Same number as SurfaceScansMatchTests on the fixture of that day,
-    // at least 139 after the rescan at Port Tressler (E1). Env CARGOPLAN_ROUTES_JSON (CIG material, never into the repo).
+    // at least 138 of 148 after the rescans at Port Tressler (E1, B23b). Env CARGOPLAN_ROUTES_JSON (CIG material, never
+    // into the repo).
     [Fact]
     public void A_real_routes_json_matches_as_at_the_start()
     {
