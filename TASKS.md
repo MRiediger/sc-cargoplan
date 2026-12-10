@@ -106,7 +106,7 @@ Regeln aus Fehlern, die durchgerutscht sind. Gelten für jeden Task.
 
 Backlog V (T13.9, B21, K19, K19b, K19c.1/1b, K19c.2, K20, K21a, K21c, K21b, D135–D139) steht im
 [Archiv](docs/tasks-archive/backlog-v.md); hier bleibt der Release bis zu seinem Abschluss. Nächste freie D-Nummer:
-**D140**.
+**D141** (D140 an Bugfix B23).
 
 ### [ ] Release v0.10.0
 
@@ -250,6 +250,82 @@ Notice. SHOTLIST, README- und Wiki-Alt-Texte auf die Bilder nachgezogen.
 - [ ] Auto-Update v0.9.2 → v0.10.0 auf `cargotest` (Martin)
 - [ ] Screenshots P3 und P4 neu (Martin), Wiki live
 - [ ] Archivierung Backlog V (Stufe 1) und Release (Nachlauf) nach `backlog-v.md`
+
+---
+
+## Bugfix B23 – Planetary-Scans werden nicht zugeordnet (Branch `fix/b23-surface-places`)
+
+### [ ] B23 Orte wie gelesen auflösen, Hub für Planetary
+
+**Warum:** `cargoplan.log` vom 10.12.2026 (07:49): 145 Beobachtungen, **88 matched, 57 none**, fast alle „places outside
+the template's pools“; Martins microTech-Planetary-Scans kamen weder in Loops noch ins Rezept. Ursache 1: der Parser
+schnitt Objective-Zeilen ab, die die Karte umbricht („NB Int“, „Covalex Distribution Center⏎S4DC05 on microTech.“).
+Ursache 2: die Spielnamen weichen von positions.json ab („Teasa Spaceport in Lorville“, „Port Tressiler“, „… on Clio“),
+und routes.json hält die abgeschnittenen Namen schon. Dazu fehlte Planetary der Hub (D121-Addendum K21a), obwohl die
+Karten „from a freight elevator at Port Tressler above microTech“ lesen, gescannt an S4DC05.
+
+**Präzisierungen in der Planphase, ratifiziert durch Freigabe** (Antworten Martin und Freigabe, Claude.ai, 10.12.2026):
+- **P1 Hub-Seite:** jede leere Seite eines Covalex-Planetary-Templates in Stanton = LEO-Hub der Area, Pickup wie
+  Drop-off, wenn die andere Seite einen Pool hat; beide leer → kein Hub; Local ohne Hub. Grundlage ist der
+  Vertragstext, nicht der Scan-Ort (nicht „Board = Standort“).
+- **P2 Körper-Regel:** unbekannter Ort „X on <Körper>“ → der Körper, wenn er eine Position ist; der Rohname bleibt in
+  routes.json, aufgelöst wird nur beim Matching (Rundweg-Test).
+- **P3 OCR-Toleranz:** Editierdistanz 1, eindeutig, Schlüssel ≥ 8 Zeichen, je Auflösung eine Logzeile
+  `resolved '<read>' as <Position> (distance 1)`.
+- **P4 Keine Aliasliste:** `contractNames` reicht; Datentest der vier Spaceport-Formen.
+- **P5 Reihenfolge:** exakt → bereinigt → Präfix → Distanz → Körper (der Körper ist die gröbste Antwort).
+- **P6 ObservedEdges** nutzt den Resolver, schreibt keine Datei.
+- **P7 Parser-Fortsetzung** nur mit kurzem Namensende, kein freies Anhängen bis zum Punkt.
+- **Anker 126 statt 130** (Stopp bei 126, Option 1): die 19 none unten mit Grund; keine Regel „Pool entscheidet
+  Präfix“.
+- **E1 Heilen durch neue Scans:** ein Name, dessen Wörter die ersten Wörter eines anderen Namens derselben Seite sind,
+  geht beim Zusammenführen und beim Laden (A1-Befund: „microTech“ löst exakt auf den Planeten auf, eine Regel „das
+  Unauflösbare streichen“ griffe nicht; Wörter statt Schlüssel, damit „CRU-L4 Shallow Fields Station“ neben „… Hurston“
+  bleibt).
+- Testgenerator `SyntheticScans.Planetary` liefert neben einem Pickup-Pool an den Hub (P1 im Golden).
+
+**Befund (CC, 10.12.2026):**
+- Commit 1 `3da9d1c` Parser (vier Rohtext-Fixtures aus Martins scans.log, nur Titel, Orte, Objectives, Reward), Commit 2
+  `0569092` `PlaceMatch` + E1 + Log + Fixture `Routes/B23Surface` (145 Beobachtungen ohne Vertragstext), Commit 3
+  `7f9cc76` Hub für Planetary, Commit 4 Doku (D121-/D136-Addenda B23, D140, `hauling-data-format.md`,
+  `routes-format.md`, CLAUDE.md).
+- Anker: `SurfaceScansMatchTests` **126 von 145** (vorher 88), Handtest `A_real_routes_json_matches_as_at_the_start`
+  auf einer Kopie von Martins routes.json **126 matched, 0 ambiguous, 19 none**, dazu drei Distanz-Zeilen
+  (S4aco5 → S4DC05, Baiini → Baijini, Tressiler → Port Tressler). Mit dem Hub unverändert 126.
+- Fixtures: Covalex 10 von 11 matched (vorher 6 von 11), `waste_torn_abov` bleibt none (Capture).
+- Golden (`LoopsGoldenTests` gegen `main`): 254 Match-Zeilen und jede Stellar-Zeile bitgleich; Planetary-Zeilen ohne
+  Scans **0 → 208**, mit allen Planetary-Scans **168 → 306** (Hull A/B/C, Senior und Master).
+- Timing (`LoopsTimingTests`, Release, `main` und B23 abwechselnd, Median aus 3): kalt höchstens **1,62×** (Hull A
+  Master 21 → 34 ms), Hull B 1,20–1,47×, Median höchstens 1,88×; Hull B Senior 61 → 130 Loops. D124s 200 ms reißt auf
+  dieser Maschine auch `main` (Hull B Senior kalt 612–683 ms).
+- Nachfolger der Tests mit altem Verhalten: K20-Baseline und Everus-Direct nehmen die Stellar-Zeilen, die
+  Vorrang-Tests scannen Planetary vom Hub, `PortMatrixTests` „without a hub“ mit zwei leeren Seiten, neu
+  `An_empty_side_of_a_planetary_template_is_its_areas_hub_where_the_other_has_a_pool`.
+- Offen, nicht angefasst: der Leertext „No planetary loops yet – scan offers at a surface location …“ (ratifiziert
+  „bleibt“) rät zum Scan auf der Oberfläche, obwohl das Board auch am Hub sichtbar ist; er erscheint nur noch ohne
+  Zeile.
+
+**Die 19 none nach B23 (Martins routes.json vom 10.12.2026), mit Grund:**
+
+| Gruppe | Schlüssel (Covalex) | Grund |
+|---|---|---|
+| Alte Reste: Rayari ohne Körper (6) | Rookie Small 48,500 Stims · Junior Small 59,750 Scrap/Waste · Junior Small 65,250 Hydrogen Fuel/QT Fuel/Ammo · Rookie Small 55,000 Hydrogen · Junior Small 59,750 Agricultural Supplies (Anvik/Kaltag, Calliope) · Rookie Small 48,500 Agricultural Supplies | erste Zeile abgeschnitten („Rayari Cantwell“ ohne „on Clio“), Calliope ohne Position; heilt mit Neuscan (E1) |
+| Alte Reste: Shubin ohne Code (2) | Junior Small 59,750 Corundum/Quartz (raw) · Member Small 123,500 | „Shubin Mining Facility“ ohne Code, Stopp-Zahl passt nicht; heilt mit Neuscan |
+| Alte Reste: „microTech“ (2) | Junior Small 65,250 Pressurized Ice/Processed Food · Rookie Direct Small 45,000 Agricultural Supplies | nur der Rest „microTech“ gelesen (= Planet, in keinem Pool); heilt mit Neuscan (Test E1) |
+| Alte Reste: „microTech Logistics“ (3) | Senior Medium 332,250 · Member Small 90,250 Stims · Member Small 95,000 Scrap/Waste | mehrdeutig S4LD01/S4LD13 in derselben Area; heilt mit Neuscan |
+| **Datenbefund: Pool kennt den Hub nicht** (2) | Junior Direct Medium 56,000 Tin · Rookie Direct XS 50,250 Tungsten | **Spiel bietet vom Hub (Port Tressler), der Pin-Pool nennt nur Oberflächenorte**; nicht umgangen (Martin) |
+| Stellar / OCR (4) | Senior Large 209,500 Waste · Junior Direct Medium 55,250 Quartz · Senior Medium 318,250 Aluminum · Member Medium 84,000 Scrap/Waste | Stopps passen nicht (ein Pickup statt zwei bzw. Large); Schlüssel über mehrere Boards; „CRU-L4 Shallow Fields Hurston“ (OCR) |
+
+**Akzeptanz:**
+- [x] Tests zuerst rot, dann grün (Parser, `PlaceMatch`, E1, Hub)
+- [x] Fixture-Test ≥ 126 von 145; Handtest auf Martins routes.json dieselbe Zahl (126)
+- [x] Stellar-Golden bitgleich, Planetary-Zeilen gezählt; Timing kalt ≤ 2×
+- [x] Kein Schema-Bump (routes.json 3, plan.json 11, settings.json unverändert)
+- [x] D121-/D136-Addenda B23, D140, Format-Doku, CLAUDE.md
+- [ ] **Gate Martin:** Neustart mit der heutigen routes.json: Loops, Area Planetary, Zeilen ab Port Tressler (Direct
+  und Shuttle); Rezept-Abschnitt „Planetary (surface)“ am Hub gefüllt; Logzeilen „matched … · Stanton4 planetary“ und
+  „resolved … (distance 1)“; Neuscan an Port Tressler, danach Handtest **≥ 139** (126 + 13 Reste)
+- [ ] Merge `--no-ff` nach Abnahme; Release v0.10.1 in eigener Session
 
 ---
 

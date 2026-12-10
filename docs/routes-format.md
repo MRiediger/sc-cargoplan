@@ -237,6 +237,13 @@ every place without hauling data, is kept as read, with the name rule of the pla
 Station", "Melodic Fieids" and "Melodic Fields Station" are one, the longer name stays). Reading a file joins and names
 what an older file kept apart (T13.3), in memory; the next save writes it so, never the reading.
 
+**Names as read stay (B23, D140).** Only the exact rule above renames: a name the matching resolves further (a torn
+start "NB Int", one letter off "Port Tressiler", an outpost "on Clio" resolved to the moon) is written as read, the
+matching resolves it anew at every start. **A torn rest heals with a new scan:** a name whose words are the first words
+of another name of the same side goes ("microTech" or "Rayari" beside "microTech Logistics Depot S4LD13 on microTech"),
+at the merge of a new scan and when a file is read; names that only share first words ("CRU-L4 Shallow Fields Station"
+and "CRU-L4 Shallow Fields Hurston") both stay. Schema 3 unchanged.
+
 ## Route
 
 Started with **Start plan** in the Plan tab (recipe or loops, T13.6): a loop's stations in the order flown and one
