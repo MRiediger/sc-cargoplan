@@ -80,6 +80,18 @@ public sealed class BaselineHaulingDataTests
     public void A_delivery_line_names_an_L_station_without_its_code(string scanned, string position) =>
         Data.Positions.Resolve(StarSystem.Stanton, scanned)!.Name.Should().Be(position);
 
+    // B23, P4 (D140): the game's names of the four spaceports are the pin's contractNames, no alias list; read with where
+    // they lie, as the parser keeps it, they resolve the same.
+    [Theory]
+    [InlineData("NB Int. Spaceport", "New Babbage")]
+    [InlineData("Teasa Spaceport", "Lorville")]
+    [InlineData("Riker Memorial Spaceport", "Area18")]
+    [InlineData("August Dunlow Spaceport", "Orison")]
+    [InlineData("NB Int. Spaceport on microTech", "New Babbage")]
+    [InlineData("Teasa Spaceport in Lorville", "Lorville")]
+    public void The_games_names_of_the_spaceports_resolve_to_their_city(string read, string city) =>
+        PlaceMatch.One(StarSystem.Stanton, read, Data.Positions).Position!.Name.Should().Be(city);
+
     // Design §7.3 (T13.0a), T13.3 through Board.For: the boards as the terminal shows them to a Senior. Everus has 23
     // local templates, not the 22 of the T13.3 start prompt (Rookie 11, Junior 5, Member 2, Experienced 3, Senior 2);
     // Port Tressler was never scanned. K21a (D136): the area's planetary block on top, up to Senior (Hurston 62 of 63).

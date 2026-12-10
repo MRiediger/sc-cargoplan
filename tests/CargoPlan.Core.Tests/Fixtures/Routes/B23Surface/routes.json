@@ -1,0 +1,3847 @@
+{
+  "schemaVersion": 3,
+  "observations": [
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "xs",
+      "reward": 61500,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Greycat Stanton IV",
+        "NB Int",
+        "Sakura Sun Goldenrod",
+        "Sakura Sun Goldenrod Workcenter on microTech"
+      ],
+      "scu": [
+        {
+          "commodity": "Aluminum",
+          "min": 3,
+          "max": 5
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-03T16:17:46.2331811Z",
+      "lastUtc": "2026-12-10T07:33:30.7160611Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "senior",
+      "size": "medium",
+      "reward": 345500,
+      "pickups": [
+        "CRU-L4 Shallow Fields Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Everus Harbor",
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Aluminum",
+          "min": 71,
+          "max": 87
+        },
+        {
+          "commodity": "Tungsten",
+          "min": 65,
+          "max": 104
+        }
+      ],
+      "count": 3,
+      "firstUtc": "2026-12-04T07:00:41.5422705Z",
+      "lastUtc": "2026-12-07T11:14:58.4146798Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "small",
+      "reward": 33250,
+      "pickups": [
+        "MIC-L2 Long Forest Station"
+      ],
+      "destinations": [
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Corundum",
+          "min": 10,
+          "max": 10
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-04T07:03:26.2438058Z",
+      "lastUtc": "2026-12-04T07:03:26.2438058Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "experienced",
+      "size": "small",
+      "reward": 103000,
+      "pickups": [
+        "MIC-L2 Long Forest Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Everus Harbor",
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Corundum",
+          "min": 4,
+          "max": 6
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-04T07:03:32.0733336Z",
+      "lastUtc": "2026-12-04T07:03:32.0733336Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "experienced",
+      "size": "medium",
+      "reward": 163250,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Covalex Distribution Center S4DC05 on microTech",
+        "Covalex Distribution Center S4aco5 on microTech"
+      ],
+      "scu": [
+        {
+          "commodity": "Pressurized Ice",
+          "min": 15,
+          "max": 26
+        },
+        {
+          "commodity": "Processed Food",
+          "min": 239,
+          "max": 253
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:03:34.8619859Z",
+      "lastUtc": "2026-12-10T06:58:29.2337002Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "medium",
+      "reward": 51250,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "MIC-L2 Long Forest Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Quartz (Raw)",
+          "min": 106,
+          "max": 106
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-04T07:03:37.9899037Z",
+      "lastUtc": "2026-12-04T07:03:37.9899037Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "member",
+      "size": "small",
+      "reward": 85750,
+      "pickups": [
+        "MIC-L1 Shallow Frontier Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Everus Harbor",
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Corundum",
+          "min": 5,
+          "max": 10
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-04T07:03:42.1892736Z",
+      "lastUtc": "2026-12-04T07:03:42.1892736Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "small",
+      "reward": 52500,
+      "pickups": [
+        "MIC-L1 Shallow Frontier Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Corundum",
+          "min": 5,
+          "max": 6
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-04T07:03:45.2794271Z",
+      "lastUtc": "2026-12-04T07:03:45.2794271Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "member",
+      "size": "medium",
+      "reward": 79250,
+      "pickups": [
+        "CRU-L1 Ambitious Dream Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Aluminum",
+          "min": 23,
+          "max": 26
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-04T07:03:48.0251313Z",
+      "lastUtc": "2026-12-04T07:03:48.0251313Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "senior",
+      "size": "large",
+      "reward": 209500,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Everus Harbor"
+      ],
+      "scu": [
+        {
+          "commodity": "Waste",
+          "min": 502,
+          "max": 590
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:03:53.5230233Z",
+      "lastUtc": "2026-12-07T11:14:24.701981Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "experienced",
+      "size": "large",
+      "reward": 248250,
+      "pickups": [
+        "Baijini Point"
+      ],
+      "destinations": [
+        "Everus Harbor"
+      ],
+      "scu": [
+        {
+          "commodity": "Processed Food",
+          "min": 1031,
+          "max": 2725
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:03:56.4213052Z",
+      "lastUtc": "2026-12-07T11:14:27.4323033Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "experienced",
+      "size": "large",
+      "reward": 136500,
+      "pickups": [
+        "Baijini Point",
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "destinations": [
+        "Everus Harbor"
+      ],
+      "scu": [
+        {
+          "commodity": "Waste",
+          "min": 451,
+          "max": 555
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:04:00.4522819Z",
+      "lastUtc": "2026-12-07T11:14:54.1815574Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "medium",
+      "reward": 55250,
+      "pickups": [
+        "HUR-L2 Faithful Dream Station",
+        "MIC-L1 Shallow Frontier Station",
+        "MIC-L2 Long Forest Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Quartz",
+          "min": 95,
+          "max": 107
+        }
+      ],
+      "count": 4,
+      "firstUtc": "2026-12-04T07:04:05.3272146Z",
+      "lastUtc": "2026-12-07T11:17:00.933406Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "senior",
+      "size": "medium",
+      "reward": 323500,
+      "pickups": [
+        "CRU-L4 Shallow Fields Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Everus Harbor",
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Tungsten",
+          "min": 64,
+          "max": 107
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:04:09.6594593Z",
+      "lastUtc": "2026-12-07T11:14:45.3597999Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "experienced",
+      "size": "medium",
+      "reward": 162250,
+      "pickups": [
+        "Baijini Point"
+      ],
+      "destinations": [
+        "Everus Harbor"
+      ],
+      "scu": [
+        {
+          "commodity": "Pressurized Ice",
+          "min": 258,
+          "max": 364
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:04:14.5654717Z",
+      "lastUtc": "2026-12-07T11:15:05.7957057Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "medium",
+      "reward": 59500,
+      "pickups": [
+        "ARC-L1 Wide Forest Station",
+        "ARC-L2 Lively Pathway Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Aluminum",
+          "min": 109,
+          "max": 111
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:04:19.642941Z",
+      "lastUtc": "2026-12-07T11:14:30.7306946Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "senior",
+      "size": "medium",
+      "reward": 314000,
+      "pickups": [
+        "MIC-L2 Long Forest Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Everus Harbor",
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Quartz",
+          "min": 61,
+          "max": 102
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:04:23.1800554Z",
+      "lastUtc": "2026-12-07T11:15:02.1588345Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "senior",
+      "size": "medium",
+      "reward": 319000,
+      "pickups": [
+        "ARC-L1 Wide Forest Station",
+        "ARC-L5 Yellow Core Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Everus Harbor",
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Aluminum",
+          "min": 66,
+          "max": 106
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:04:26.3110814Z",
+      "lastUtc": "2026-12-07T11:15:21.3088924Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "medium",
+      "reward": 66000,
+      "pickups": [
+        "ARC-L2 Lively Pathway Station",
+        "ARC-L5 Yellow Core Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Tungsten",
+          "min": 41,
+          "max": 45
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:04:28.828987Z",
+      "lastUtc": "2026-12-07T11:15:09.0746831Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "small",
+      "reward": 57000,
+      "pickups": [
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "destinations": [
+        "Everus Harbor"
+      ],
+      "scu": [
+        {
+          "commodity": "Agricultural Supplies",
+          "min": 12,
+          "max": 14
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:04:31.8230229Z",
+      "lastUtc": "2026-12-07T11:15:12.3287563Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "medium",
+      "reward": 64250,
+      "pickups": [
+        "ARC-L5 Yellow Core Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Everus Harbor",
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Aluminum",
+          "min": 47,
+          "max": 54
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:04:35.5260985Z",
+      "lastUtc": "2026-12-07T11:15:18.1623365Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "experienced",
+      "size": "large",
+      "reward": 127250,
+      "pickups": [
+        "Baijini Point",
+        "Seraphim Station"
+      ],
+      "destinations": [
+        "Everus Harbor"
+      ],
+      "scu": [
+        {
+          "commodity": "Waste",
+          "min": 457,
+          "max": 588
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:04:38.3881068Z",
+      "lastUtc": "2026-12-07T11:15:25.5693216Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "medium",
+      "reward": 66750,
+      "pickups": [
+        "CRU-L1 Ambitious Dream Station"
+      ],
+      "destinations": [
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Aluminum",
+          "min": 42,
+          "max": 45
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:04:42.5031757Z",
+      "lastUtc": "2026-12-07T11:15:28.7081523Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "medium",
+      "reward": 87250,
+      "pickups": [
+        "Baijini Point",
+        "Everus Harbor"
+      ],
+      "destinations": [
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Stims",
+          "min": 88,
+          "max": 105
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:04:55.3056135Z",
+      "lastUtc": "2026-12-07T11:15:31.0181652Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "senior",
+      "size": "medium",
+      "reward": 278000,
+      "pickups": [
+        "MIC-L1 Shallow Frontier Station",
+        "MIC-L2 Long Forest Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Everus Harbor",
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Quartz",
+          "min": 105,
+          "max": 138
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:04:58.812807Z",
+      "lastUtc": "2026-12-07T11:15:34.3826206Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "medium",
+      "reward": 68250,
+      "pickups": [
+        "MIC-L2 Long Forest Station"
+      ],
+      "destinations": [
+        "Everus Harbor",
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Quartz",
+          "min": 41,
+          "max": 47
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-04T07:05:01.8926171Z",
+      "lastUtc": "2026-12-04T07:05:01.8926171Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "medium",
+      "reward": 64000,
+      "pickups": [
+        "CRU-L4 Shallow Fields Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Tungsten",
+          "min": 41,
+          "max": 54
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:05:04.8831641Z",
+      "lastUtc": "2026-12-07T11:15:38.5673876Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "medium",
+      "reward": 55750,
+      "pickups": [
+        "CRU-L4 Shallow Fields Station"
+      ],
+      "destinations": [
+        "Everus Harbor",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Tungsten",
+          "min": 91,
+          "max": 105
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:05:08.696783Z",
+      "lastUtc": "2026-12-07T11:15:45.4126018Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "medium",
+      "reward": 55750,
+      "pickups": [
+        "CRU-L4 Shallow Fields Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Everus Harbor"
+      ],
+      "scu": [
+        {
+          "commodity": "Aluminum",
+          "min": 42,
+          "max": 44
+        },
+        {
+          "commodity": "Tungsten",
+          "min": 41,
+          "max": 53
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:05:12.6477812Z",
+      "lastUtc": "2026-12-07T11:15:41.9488606Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "medium",
+      "reward": 57750,
+      "pickups": [
+        "ARC-L1 Wide Forest Station",
+        "ARC-L2 Lively Pathway Station"
+      ],
+      "destinations": [
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Aluminum",
+          "min": 35,
+          "max": 37
+        },
+        {
+          "commodity": "Corundum",
+          "min": 21,
+          "max": 23
+        },
+        {
+          "commodity": "Tungsten",
+          "min": 35,
+          "max": 38
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:05:17.3653791Z",
+      "lastUtc": "2026-12-07T11:15:48.2454914Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "senior",
+      "size": "medium",
+      "reward": 289000,
+      "pickups": [
+        "Everus Harbor"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Tin",
+          "min": 84,
+          "max": 133
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:05:23.7959095Z",
+      "lastUtc": "2026-12-07T11:15:52.6161247Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "xs",
+      "reward": 56250,
+      "pickups": [
+        "Baijini Point",
+        "Seraphim Station"
+      ],
+      "destinations": [
+        "Everus Harbor",
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Carbon",
+          "min": 10,
+          "max": 11
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:05:26.8448812Z",
+      "lastUtc": "2026-12-07T11:15:55.8494055Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "member",
+      "size": "medium",
+      "reward": 81000,
+      "pickups": [
+        "MIC-L2 Long Forest Station"
+      ],
+      "destinations": [
+        "Everus Harbor",
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Corundum",
+          "min": 11,
+          "max": 12
+        },
+        {
+          "commodity": "Quartz",
+          "min": 35,
+          "max": 39
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:05:31.1909952Z",
+      "lastUtc": "2026-12-07T11:16:08.8996069Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "medium",
+      "reward": 66750,
+      "pickups": [
+        "CRU-L1 Ambitious Dream Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Everus Harbor",
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Titanium",
+          "min": 40,
+          "max": 52
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:05:34.731395Z",
+      "lastUtc": "2026-12-07T11:16:13.0966298Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "member",
+      "size": "medium",
+      "reward": 76000,
+      "pickups": [
+        "ARC-L2 Lively Pathway Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Aluminum",
+          "min": 21,
+          "max": 26
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-04T07:05:37.8797486Z",
+      "lastUtc": "2026-12-04T07:05:37.8797486Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "senior",
+      "size": "medium",
+      "reward": 318250,
+      "pickups": [
+        "CRU-L4 Shallow Fields Hurston",
+        "CRU-L4 Shallow Fields Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Everus Harbor",
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Aluminum",
+          "min": 62,
+          "max": 106
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:05:42.5497983Z",
+      "lastUtc": "2026-12-07T11:16:04.0070763Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "experienced",
+      "size": "medium",
+      "reward": 165250,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Everus Harbor"
+      ],
+      "scu": [
+        {
+          "commodity": "Pressurized Ice",
+          "min": 250,
+          "max": 362
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:05:46.2504929Z",
+      "lastUtc": "2026-12-07T11:16:17.8443233Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "senior",
+      "size": "medium",
+      "reward": 339750,
+      "pickups": [
+        "MIC-L1 Shallow Frontier Station",
+        "MIC-L2 Long Forest Station"
+      ],
+      "destinations": [
+        "Baiini Point",
+        "Baijini Point",
+        "Everus Harbor",
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Corundum",
+          "min": 9,
+          "max": 14
+        },
+        {
+          "commodity": "Quartz",
+          "min": 136,
+          "max": 194
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:05:53.5913951Z",
+      "lastUtc": "2026-12-07T11:16:26.7793683Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "medium",
+      "reward": 69250,
+      "pickups": [
+        "Everus Harbor"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Tin",
+          "min": 40,
+          "max": 49
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:05:56.7556877Z",
+      "lastUtc": "2026-12-07T11:16:22.6244231Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "medium",
+      "reward": 57500,
+      "pickups": [
+        "CRU-L1 Ambitious Dream Station",
+        "CRU-L4 Shallow Fields Station"
+      ],
+      "destinations": [
+        "Baijini Point"
+      ],
+      "scu": [
+        {
+          "commodity": "Aluminum",
+          "min": 90,
+          "max": 106
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:05:59.9657094Z",
+      "lastUtc": "2026-12-07T11:16:29.16834Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "senior",
+      "size": "medium",
+      "reward": 337750,
+      "pickups": [
+        "CRU-L1 Ambitious Dream Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Everus Harbor",
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Aluminum",
+          "min": 66,
+          "max": 74
+        },
+        {
+          "commodity": "Titanium",
+          "min": 88,
+          "max": 106
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:06:04.1742394Z",
+      "lastUtc": "2026-12-07T11:16:33.8428449Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "senior",
+      "size": "medium",
+      "reward": 276250,
+      "pickups": [
+        "CRU-L1 Ambitious Dream Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Everus Harbor",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Titanium",
+          "min": 87,
+          "max": 128
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:06:09.4883459Z",
+      "lastUtc": "2026-12-07T11:16:41.7547573Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "senior",
+      "size": "medium",
+      "reward": 282500,
+      "pickups": [
+        "CRU-L4 Shallow Fields Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Everus Harbor",
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Tungsten",
+          "min": 87,
+          "max": 103
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:06:14.59626Z",
+      "lastUtc": "2026-12-07T11:16:44.6465646Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "xs",
+      "reward": 63250,
+      "pickups": [
+        "Baijini Point"
+      ],
+      "destinations": [
+        "Everus Harbor",
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Carbon",
+          "min": 3,
+          "max": 5
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:06:23.310623Z",
+      "lastUtc": "2026-12-07T11:16:52.1480157Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "experienced",
+      "size": "large",
+      "reward": 245500,
+      "pickups": [
+        "Everus Harbor"
+      ],
+      "destinations": [
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Processed Food",
+          "min": 1059,
+          "max": 1906
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:06:26.8210347Z",
+      "lastUtc": "2026-12-07T11:16:38.0214919Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "small",
+      "reward": 41750,
+      "pickups": [
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "destinations": [
+        "Everus Harbor"
+      ],
+      "scu": [
+        {
+          "commodity": "Agricultural Supplies",
+          "min": 8,
+          "max": 11
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:06:30.8083384Z",
+      "lastUtc": "2026-12-07T11:16:56.6994391Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "senior",
+      "size": "medium",
+      "reward": 339500,
+      "pickups": [
+        "ARC-L1 Wide Forest Station",
+        "ARC-L2 Lively Pathway Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Everus Harbor",
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Aluminum",
+          "min": 70,
+          "max": 90
+        },
+        {
+          "commodity": "Corundum",
+          "min": 29,
+          "max": 29
+        },
+        {
+          "commodity": "Tungsten",
+          "min": 148,
+          "max": 185
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:06:35.6344193Z",
+      "lastUtc": "2026-12-07T11:16:48.1096892Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "medium",
+      "reward": 51500,
+      "pickups": [
+        "MIC-L1 Shallow Frontier Station"
+      ],
+      "destinations": [
+        "Baijini Point"
+      ],
+      "scu": [
+        {
+          "commodity": "Corundum",
+          "min": 23,
+          "max": 23
+        },
+        {
+          "commodity": "Quartz",
+          "min": 72,
+          "max": 72
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-04T07:06:39.3884478Z",
+      "lastUtc": "2026-12-04T07:06:39.3884478Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "medium",
+      "reward": 57500,
+      "pickups": [
+        "CRU-L1 Ambitious Dream Station"
+      ],
+      "destinations": [
+        "Baiini Point",
+        "Everus Harbor"
+      ],
+      "scu": [
+        {
+          "commodity": "Titanium",
+          "min": 91,
+          "max": 102
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:06:42.8106839Z",
+      "lastUtc": "2026-12-07T11:17:04.0257858Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "senior",
+      "size": "medium",
+      "reward": 277000,
+      "pickups": [
+        "ARC-L2 Lively Pathway Station",
+        "ARC-L5 Yellow Core Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Everus Harbor",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Aluminum",
+          "min": 82,
+          "max": 133
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:06:54.4258547Z",
+      "lastUtc": "2026-12-07T11:17:08.1275164Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "senior",
+      "size": "medium",
+      "reward": 319500,
+      "pickups": [
+        "HUR-L2 Faithful Dream Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Everus Harbor",
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Quartz",
+          "min": 68,
+          "max": 107
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:06:57.8677959Z",
+      "lastUtc": "2026-12-07T11:17:11.6708536Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "medium",
+      "reward": 57500,
+      "pickups": [
+        "CRU-L1 Ambitious Dream Station"
+      ],
+      "destinations": [
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Aluminum",
+          "min": 45,
+          "max": 49
+        },
+        {
+          "commodity": "Titanium",
+          "min": 42,
+          "max": 54
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:07:03.4811602Z",
+      "lastUtc": "2026-12-07T11:17:15.4395387Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "medium",
+      "reward": 59500,
+      "pickups": [
+        "ARC-L1 Wide Forest Station",
+        "ARC-L5 Yellow Core Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Tungsten",
+          "min": 81,
+          "max": 94
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:07:06.4588336Z",
+      "lastUtc": "2026-12-07T11:17:22.9009773Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "medium",
+      "reward": 57750,
+      "pickups": [
+        "Everus Harbor"
+      ],
+      "destinations": [
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Tin",
+          "min": 97,
+          "max": 109
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:07:10.2831685Z",
+      "lastUtc": "2026-12-07T11:17:26.3110245Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "medium",
+      "reward": 64500,
+      "pickups": [
+        "HUR-L2 Faithful Dream Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Quartz",
+          "min": 40,
+          "max": 53
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:07:14.3662779Z",
+      "lastUtc": "2026-12-07T11:17:19.156722Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "member",
+      "size": "medium",
+      "reward": 77500,
+      "pickups": [
+        "ARC-L2 Lively Pathway Station",
+        "ARC-L5 Yellow Core Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Aluminum",
+          "min": 20,
+          "max": 27
+        },
+        {
+          "commodity": "Tungsten",
+          "min": 21,
+          "max": 27
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:07:20.1327427Z",
+      "lastUtc": "2026-12-07T11:17:32.9687423Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "medium",
+      "reward": 59500,
+      "pickups": [
+        "ARC-L1 Wide Forest Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Everus Harbor"
+      ],
+      "scu": [
+        {
+          "commodity": "Aluminum",
+          "min": 41,
+          "max": 54
+        },
+        {
+          "commodity": "Tungsten",
+          "min": 43,
+          "max": 51
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:07:39.1418323Z",
+      "lastUtc": "2026-12-07T11:17:29.6185154Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "small",
+      "reward": 52250,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Pressurized Ice",
+          "min": 26,
+          "max": 28
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:07:47.5002931Z",
+      "lastUtc": "2026-12-07T11:17:40.6355968Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "senior",
+      "size": "medium",
+      "reward": 280250,
+      "pickups": [
+        "HUR-L2 Faithful Dream Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Everus Harbor",
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Quartz",
+          "min": 130,
+          "max": 139
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:07:53.2574255Z",
+      "lastUtc": "2026-12-07T11:17:36.0975081Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "experienced",
+      "size": "large",
+      "reward": 263750,
+      "pickups": [
+        "Everus Harbor"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Hydrogen",
+          "min": 531,
+          "max": 1198
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:08:06.1781838Z",
+      "lastUtc": "2026-12-07T11:17:43.6867216Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "senior",
+      "size": "medium",
+      "reward": 338500,
+      "pickups": [
+        "ARC-L5 Yellow Core Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Everus Harbor",
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Aluminum",
+          "min": 90,
+          "max": 99
+        },
+        {
+          "commodity": "Tungsten",
+          "min": 80,
+          "max": 95
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:08:25.6996865Z",
+      "lastUtc": "2026-12-07T11:17:53.3216896Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "experienced",
+      "size": "large",
+      "reward": 247750,
+      "pickups": [
+        "Everus Harbor",
+        "Seraphim Station"
+      ],
+      "destinations": [
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Hydrogen",
+          "min": 2659,
+          "max": 2721
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:08:29.8536113Z",
+      "lastUtc": "2026-12-07T11:17:55.8796491Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "member",
+      "size": "medium",
+      "reward": 77750,
+      "pickups": [
+        "ARC-L1 Wide Forest Station"
+      ],
+      "destinations": [
+        "Everus Harbor",
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Aluminum",
+          "min": 17,
+          "max": 18
+        },
+        {
+          "commodity": "Corundum",
+          "min": 29,
+          "max": 29
+        },
+        {
+          "commodity": "Tungsten",
+          "min": 35,
+          "max": 35
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:08:36.4653687Z",
+      "lastUtc": "2026-12-07T11:17:59.8172259Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "senior",
+      "size": "medium",
+      "reward": 279250,
+      "pickups": [
+        "CRU-L1 Ambitious Dream Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Aluminum",
+          "min": 105,
+          "max": 140
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:08:41.6628763Z",
+      "lastUtc": "2026-12-07T11:18:02.7944815Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "senior",
+      "size": "medium",
+      "reward": 277750,
+      "pickups": [
+        "ARC-L2 Lively Pathway Station",
+        "ARC-L5 Yellow Core Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Everus Harbor",
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Tungsten",
+          "min": 89,
+          "max": 143
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:08:44.8478452Z",
+      "lastUtc": "2026-12-07T11:18:06.8528821Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "xs",
+      "reward": 45750,
+      "pickups": [
+        "MIC-L2 Long Forest Station"
+      ],
+      "destinations": [
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Carbon",
+          "min": 8,
+          "max": 8
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:08:51.511086Z",
+      "lastUtc": "2026-12-07T11:18:15.6510572Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "experienced",
+      "size": "small",
+      "reward": 135250,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "MIC-L1 Shallow Frontier Station",
+        "MIC-L2 Long Forest Station",
+        "MIC-L3 Endless Odyssey Station",
+        "MIC-L4 Red Crossroads Station",
+        "MIC-L5 Modern Icarus Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Pressurized Ice",
+          "min": 4,
+          "max": 7
+        },
+        {
+          "commodity": "Processed Food",
+          "min": 4,
+          "max": 7
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:09:01.0129708Z",
+      "lastUtc": "2026-12-07T11:18:20.2056605Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "small",
+      "reward": 49500,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "MIC-L2 Long Forest Station",
+        "MIC-L5 Modern Icarus Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Pressurized Ice",
+          "min": 13,
+          "max": 15
+        },
+        {
+          "commodity": "Processed Food",
+          "min": 8,
+          "max": 15
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:09:04.2393863Z",
+      "lastUtc": "2026-12-07T11:18:23.4007093Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "experienced",
+      "size": "small",
+      "reward": 93750,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "MIC-L1 Shallow Frontier Station",
+        "MIC-L2 Long Forest Station",
+        "MIC-L3 Endless Odyssey Station",
+        "MIC-L4 Red Crossroads Station",
+        "MIC-L5 Modern Icarus Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Stims",
+          "min": 2,
+          "max": 3
+        }
+      ],
+      "count": 3,
+      "firstUtc": "2026-12-04T07:09:09.4785287Z",
+      "lastUtc": "2026-12-07T11:18:09.9462577Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "medium",
+      "reward": 51250,
+      "pickups": [
+        "MIC-L2 Long Forest Station"
+      ],
+      "destinations": [
+        "Port Tressiler",
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Silicon",
+          "min": 92,
+          "max": 95
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:09:14.662285Z",
+      "lastUtc": "2026-12-07T11:18:12.7278862Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "experienced",
+      "size": "small",
+      "reward": 93750,
+      "pickups": [
+        "MIC-L1 Shallow Frontier Station",
+        "MIC-L2 Long Forest Station",
+        "MIC-L3 Endless Odyssey Station",
+        "MIC-L4 Red Crossroads Station",
+        "MIC-L5 Modern Icarus Station"
+      ],
+      "destinations": [
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Scrap",
+          "min": 5,
+          "max": 6
+        },
+        {
+          "commodity": "Waste",
+          "min": 4,
+          "max": 5
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:09:18.778968Z",
+      "lastUtc": "2026-12-07T11:18:26.3632183Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "small",
+      "reward": 64500,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "MIC-L2 Long Forest Station",
+        "MIC-L3 Endless Odyssey Station",
+        "MIC-L4 Red Crossroads Station",
+        "MIC-L5 Modern Icarus Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Pressurized Ice",
+          "min": 3,
+          "max": 7
+        },
+        {
+          "commodity": "Processed Food",
+          "min": 4,
+          "max": 7
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:09:23.496005Z",
+      "lastUtc": "2026-12-07T11:18:31.9066666Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "experienced",
+      "size": "medium",
+      "reward": 166500,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "MIC-L1 Shallow Frontier Station",
+        "MIC-L3 Endless Odyssey Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Hydrogen Fuel",
+          "min": 93,
+          "max": 126
+        },
+        {
+          "commodity": "Quantum Fuel",
+          "min": 84,
+          "max": 91
+        },
+        {
+          "commodity": "Ship Ammunition",
+          "min": 103,
+          "max": 143
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:09:27.4125542Z",
+      "lastUtc": "2026-12-07T11:18:41.5621023Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "small",
+      "reward": 44500,
+      "pickups": [
+        "MIC-L3 Endless Odyssey Station"
+      ],
+      "destinations": [
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Scrap",
+          "min": 5,
+          "max": 7
+        },
+        {
+          "commodity": "Waste",
+          "min": 4,
+          "max": 5
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:09:37.4572943Z",
+      "lastUtc": "2026-12-07T11:18:37.0072054Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "senior",
+      "size": "medium",
+      "reward": 320500,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "MIC-L1 Shallow Frontier Station",
+        "MIC-L3 Endless Odyssey Station",
+        "MIC-L4 Red Crossroads Station",
+        "MIC-L5 Modern Icarus Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Hydrogen Fuel",
+          "min": 41,
+          "max": 112
+        },
+        {
+          "commodity": "Quantum Fuel",
+          "min": 42,
+          "max": 67
+        },
+        {
+          "commodity": "Ship Ammunition",
+          "min": 88,
+          "max": 132
+        }
+      ],
+      "count": 4,
+      "firstUtc": "2026-12-04T07:09:43.3907998Z",
+      "lastUtc": "2026-12-07T11:18:46.4954091Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "member",
+      "size": "small",
+      "reward": 96500,
+      "pickups": [
+        "Port Tressiler",
+        "Port Tressler"
+      ],
+      "destinations": [
+        "MIC-L1 Shallow Frontier Station",
+        "MIC-L2 Long Forest Station",
+        "MIC-L3 Endless Odyssey Station",
+        "MIC-L4 Red Crossroads Station",
+        "MIC-L5 Modern Icarus Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Stims",
+          "min": 2,
+          "max": 4
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:09:49.1842635Z",
+      "lastUtc": "2026-12-07T11:18:50.7462468Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "medium",
+      "reward": 51250,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "MIC-L1 Shallow Frontier Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Corundum (Raw)",
+          "min": 91,
+          "max": 102
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:09:53.3741598Z",
+      "lastUtc": "2026-12-07T11:18:58.4483556Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "member",
+      "size": "small",
+      "reward": 96500,
+      "pickups": [
+        "MIC-L1 Shallow Frontier Station",
+        "MIC-L2 Long Forest Station",
+        "MIC-L3 Endless Odyssey Station",
+        "MIC-L4 Red Crossroads Station",
+        "MIC-L5 Modern Icarus Station"
+      ],
+      "destinations": [
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Scrap",
+          "min": 4,
+          "max": 6
+        },
+        {
+          "commodity": "Waste",
+          "min": 5,
+          "max": 5
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:09:58.9901755Z",
+      "lastUtc": "2026-12-07T11:18:53.9221776Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "small",
+      "reward": 44500,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "MIC-L1 Shallow Frontier Station",
+        "MIC-L3 Endless Odyssey Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Stims",
+          "min": 8,
+          "max": 13
+        }
+      ],
+      "count": 3,
+      "firstUtc": "2026-12-04T07:10:02.2753078Z",
+      "lastUtc": "2026-12-07T11:19:07.3577846Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "xs",
+      "reward": 63500,
+      "pickups": [
+        "MIC-L1 Shallow Frontier Station",
+        "MIC-L2 Long Forest Station"
+      ],
+      "destinations": [
+        "MIC-L3 Endless Odyssey Station",
+        "MIC-L4 Red Crossroads Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Silicon",
+          "min": 6,
+          "max": 7
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:10:08.4742243Z",
+      "lastUtc": "2026-12-07T11:19:03.2190012Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "small",
+      "reward": 50250,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "MIC-L2 Long Forest Station",
+        "MIC-L3 Endless Odyssey Station",
+        "MIC-L5 Modern Icarus Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Stims",
+          "min": 4,
+          "max": 6
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:10:12.790691Z",
+      "lastUtc": "2026-12-07T11:19:11.6924644Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "small",
+      "reward": 50250,
+      "pickups": [
+        "MIC-L1 Shallow Frontier Station",
+        "MIC-L2 Long Forest Station",
+        "MIC-L5 Modern Icarus Station"
+      ],
+      "destinations": [
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Scrap",
+          "min": 4,
+          "max": 6
+        },
+        {
+          "commodity": "Waste",
+          "min": 5,
+          "max": 5
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:10:16.6916328Z",
+      "lastUtc": "2026-12-07T11:19:16.0862101Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "experienced",
+      "size": "medium",
+      "reward": 202250,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "MIC-L3 Endless Odyssey Station",
+        "MIC-L5 Modern Icarus Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Hydrogen Fuel",
+          "min": 42,
+          "max": 52
+        },
+        {
+          "commodity": "Quantum Fuel",
+          "min": 81,
+          "max": 92
+        },
+        {
+          "commodity": "Ship Ammunition",
+          "min": 114,
+          "max": 137
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-04T07:10:23.411856Z",
+      "lastUtc": "2026-12-07T11:19:19.8685837Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "member",
+      "size": "medium",
+      "reward": 79250,
+      "pickups": [
+        "CRU-L1 Ambitious Dream Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Aluminum",
+          "min": 22,
+          "max": 22
+        },
+        {
+          "commodity": "Titanium",
+          "min": 23,
+          "max": 27
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-07T11:14:18.7496047Z",
+      "lastUtc": "2026-12-07T11:14:18.7496047Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "member",
+      "size": "medium",
+      "reward": 76000,
+      "pickups": [
+        "ARC-L2 Lively Pathway Station"
+      ],
+      "destinations": [
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Aluminum",
+          "min": 21,
+          "max": 22
+        },
+        {
+          "commodity": "Tungsten",
+          "min": 27,
+          "max": 27
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-07T11:15:59.6895965Z",
+      "lastUtc": "2026-12-07T11:15:59.6895965Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "senior",
+      "size": "medium",
+      "reward": 319000,
+      "pickups": [
+        "ARC-L1 Wide Forest Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Everus Harbor",
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Tungsten",
+          "min": 73,
+          "max": 80
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-07T11:17:46.9285889Z",
+      "lastUtc": "2026-12-07T11:17:46.9285889Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "senior",
+      "size": "medium",
+      "reward": 313250,
+      "pickups": [
+        "CRU-L1 Ambitious Dream Station"
+      ],
+      "destinations": [
+        "Baijini Point",
+        "Everus Harbor",
+        "Port Tressler",
+        "Seraphim Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Titanium",
+          "min": 61,
+          "max": 104
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-07T11:17:50.1345556Z",
+      "lastUtc": "2026-12-07T11:17:50.1345556Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "experienced",
+      "size": "medium",
+      "reward": 160500,
+      "pickups": [
+        "NB Int"
+      ],
+      "destinations": [
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Pressurized Ice",
+          "min": 419,
+          "max": 420
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-07T14:43:53.3673424Z",
+      "lastUtc": "2026-12-10T07:34:17.654025Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "xs",
+      "reward": 50250,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "NB Int",
+        "Sakura Sun Goldenrod Workcenter? By the way, we strongly encourage contractors to bring a handheld tractor beam along"
+      ],
+      "scu": [
+        {
+          "commodity": "Corundum",
+          "min": 6,
+          "max": 7
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-07T14:48:34.1729916Z",
+      "lastUtc": "2026-12-10T07:35:05.0380411Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "xs",
+      "reward": 50250,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "NB Int"
+      ],
+      "scu": [
+        {
+          "commodity": "Quartz",
+          "min": 6,
+          "max": 11
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-07T14:51:07.6727847Z",
+      "lastUtc": "2026-12-10T07:35:13.1673574Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "experienced",
+      "size": "medium",
+      "reward": 163250,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "NB Int"
+      ],
+      "scu": [
+        {
+          "commodity": "Hydrogen",
+          "min": 266,
+          "max": 322
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-07T14:52:49.7462863Z",
+      "lastUtc": "2026-12-10T07:37:29.949281Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "medium",
+      "reward": 76750,
+      "pickups": [
+        "Covalex Distribution"
+      ],
+      "destinations": [
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Corundum (Raw)",
+          "min": 40,
+          "max": 40
+        },
+        {
+          "commodity": "Quartz (Raw)",
+          "min": 43,
+          "max": 43
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-10T07:32:13.7690136Z",
+      "lastUtc": "2026-12-10T07:39:44.6533837Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "member",
+      "size": "medium",
+      "reward": 84000,
+      "pickups": [
+        "Greycat Stanton IV Production Complex-A"
+      ],
+      "destinations": [
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Scrap",
+          "min": 46,
+          "max": 46
+        },
+        {
+          "commodity": "Waste",
+          "min": 46,
+          "max": 46
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:33:40.9416761Z",
+      "lastUtc": "2026-12-10T07:33:40.9416761Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "xs",
+      "reward": 50250,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "NB Int"
+      ],
+      "scu": [
+        {
+          "commodity": "Aluminum",
+          "min": 9,
+          "max": 9
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:33:43.4240595Z",
+      "lastUtc": "2026-12-10T07:33:43.4240595Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "xs",
+      "reward": 61500,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "NB Int",
+        "Sakura Sun Goldenrod"
+      ],
+      "scu": [
+        {
+          "commodity": "Titanium",
+          "min": 3,
+          "max": 5
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:33:48.1881708Z",
+      "lastUtc": "2026-12-10T07:33:48.1881708Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "member",
+      "size": "small",
+      "reward": 99500,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Greycat Stanton IV",
+        "NB Int",
+        "Sakura Sun Goldenrod"
+      ],
+      "scu": [
+        {
+          "commodity": "Aluminum",
+          "min": 5,
+          "max": 10
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:33:52.7118755Z",
+      "lastUtc": "2026-12-10T07:33:52.7118755Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "small",
+      "reward": 48500,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Covalex Distribution Center",
+        "Rayari Cantwell Research",
+        "Rayari McGrath Research",
+        "microTech Logistics Depot"
+      ],
+      "scu": [
+        {
+          "commodity": "Stims",
+          "min": 4,
+          "max": 6
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-10T07:33:55.1802899Z",
+      "lastUtc": "2026-12-10T07:36:32.9637122Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "small",
+      "reward": 59750,
+      "pickups": [
+        "Rayari Cantwell Research Outpost",
+        "Rayari McGrath Research Outpost",
+        "Sakura Sun Goldenrod Workcenter",
+        "microTech Logistics Depot"
+      ],
+      "destinations": [
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Scrap",
+          "min": 5,
+          "max": 5
+        },
+        {
+          "commodity": "Waste",
+          "min": 5,
+          "max": 5
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-10T07:34:02.6922411Z",
+      "lastUtc": "2026-12-10T07:34:47.3381993Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "small",
+      "reward": 34500,
+      "pickups": [
+        "NB Int"
+      ],
+      "destinations": [
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Agricultural Supplies",
+          "min": 15,
+          "max": 15
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:34:11.0250994Z",
+      "lastUtc": "2026-12-10T07:34:11.0250994Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "member",
+      "size": "small",
+      "reward": 90750,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Covalex Distribution Center",
+        "Greycat Stanton IV",
+        "Rayari Anvik Research",
+        "Rayari Kaltag Research",
+        "Shubin Mining Facility SMCa-6",
+        "Shubin Mining Facility SMCa-8",
+        "microTech Logistics Depot"
+      ],
+      "scu": [
+        {
+          "commodity": "Stims",
+          "min": 2,
+          "max": 6
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-10T07:34:14.5688718Z",
+      "lastUtc": "2026-12-10T07:38:23.9329617Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "experienced",
+      "size": "small",
+      "reward": 123500,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Greycat Stanton IV",
+        "Rayari Anvik",
+        "Rayari Kaltag",
+        "Sakura Sun",
+        "Shubin Mining",
+        "microTech"
+      ],
+      "scu": [
+        {
+          "commodity": "Pressurized Ice",
+          "min": 5,
+          "max": 7
+        },
+        {
+          "commodity": "Processed Food",
+          "min": 6,
+          "max": 12
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-10T07:34:23.2904086Z",
+      "lastUtc": "2026-12-10T07:36:54.2208176Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "small",
+      "reward": 37250,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Covalex Distribution Center S4DC05 on microTech",
+        "Devlin Scrap & Salvage on Euterpe"
+      ],
+      "scu": [
+        {
+          "commodity": "Stims",
+          "min": 11,
+          "max": 15
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-10T07:34:25.7479348Z",
+      "lastUtc": "2026-12-10T07:34:39.1276502Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "experienced",
+      "size": "medium",
+      "reward": 163250,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "NB Int"
+      ],
+      "scu": [
+        {
+          "commodity": "Processed Food",
+          "min": 388,
+          "max": 388
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:34:29.3303918Z",
+      "lastUtc": "2026-12-10T07:34:29.3303918Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "small",
+      "reward": 45000,
+      "pickups": [
+        "Sakura Sun Goldenrod Workcenter"
+      ],
+      "destinations": [
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Scrap",
+          "min": 4,
+          "max": 4
+        },
+        {
+          "commodity": "Waste",
+          "min": 6,
+          "max": 6
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:34:33.227978Z",
+      "lastUtc": "2026-12-10T07:34:33.227978Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "member",
+      "size": "small",
+      "reward": 99500,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Greycat Stanton IV",
+        "NB Int",
+        "Sakura Sun Goldenrod"
+      ],
+      "scu": [
+        {
+          "commodity": "Titanium",
+          "min": 4,
+          "max": 8
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:34:51.5719747Z",
+      "lastUtc": "2026-12-10T07:34:51.5719747Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "small",
+      "reward": 65250,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Greycat Stanton IV",
+        "microTech"
+      ],
+      "scu": [
+        {
+          "commodity": "Pressurized Ice",
+          "min": 3,
+          "max": 6
+        },
+        {
+          "commodity": "Processed Food",
+          "min": 6,
+          "max": 7
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:34:55.2688695Z",
+      "lastUtc": "2026-12-10T07:34:55.2688695Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "experienced",
+      "size": "medium",
+      "reward": 163250,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Covalex Distribution Center S4DC05 on microTech"
+      ],
+      "scu": [
+        {
+          "commodity": "Hydrogen Fuel",
+          "min": 92,
+          "max": 92
+        },
+        {
+          "commodity": "Quantum Fuel",
+          "min": 99,
+          "max": 99
+        },
+        {
+          "commodity": "Ship Ammunition",
+          "min": 84,
+          "max": 84
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:34:58.7625088Z",
+      "lastUtc": "2026-12-10T07:34:58.7625088Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "small",
+      "reward": 48500,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "NB Int",
+        "Sakura Sun Goldenrod"
+      ],
+      "scu": [
+        {
+          "commodity": "Tin",
+          "min": 5,
+          "max": 5
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:35:01.6703266Z",
+      "lastUtc": "2026-12-10T07:35:01.6703266Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "senior",
+      "size": "medium",
+      "reward": 332250,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Covalex",
+        "Sakura Sun",
+        "microTech Logistics"
+      ],
+      "scu": [
+        {
+          "commodity": "Hydrogen Fuel",
+          "min": 43,
+          "max": 130
+        },
+        {
+          "commodity": "Quantum Fuel",
+          "min": 48,
+          "max": 48
+        },
+        {
+          "commodity": "Ship Ammunition",
+          "min": 100,
+          "max": 100
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:35:08.9528285Z",
+      "lastUtc": "2026-12-10T07:35:08.9528285Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "xs",
+      "reward": 61500,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Greycat Stanton IV",
+        "NB Int"
+      ],
+      "scu": [
+        {
+          "commodity": "Corundum",
+          "min": 3,
+          "max": 3
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:35:18.0652294Z",
+      "lastUtc": "2026-12-10T07:35:18.0652294Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "xs",
+      "reward": 61500,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Greycat Stanton IV",
+        "Sakura Sun Goldenrod"
+      ],
+      "scu": [
+        {
+          "commodity": "Quartz",
+          "min": 4,
+          "max": 5
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:35:20.9692308Z",
+      "lastUtc": "2026-12-10T07:35:20.9692308Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "xs",
+      "reward": 61500,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Greycat Stanton IV",
+        "Sakura Sun Goldenrod"
+      ],
+      "scu": [
+        {
+          "commodity": "Silicon",
+          "min": 3,
+          "max": 4
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:35:24.6934401Z",
+      "lastUtc": "2026-12-10T07:35:24.6934401Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "small",
+      "reward": 65250,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Rayari Cantwell",
+        "Rayari McGrath"
+      ],
+      "scu": [
+        {
+          "commodity": "Hydrogen Fuel",
+          "min": 3,
+          "max": 4
+        },
+        {
+          "commodity": "Quantum Fuel",
+          "min": 10,
+          "max": 10
+        },
+        {
+          "commodity": "Ship Ammunition",
+          "min": 6,
+          "max": 6
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:35:28.9908135Z",
+      "lastUtc": "2026-12-10T07:35:28.9908135Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "member",
+      "size": "small",
+      "reward": 90250,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Covalex Distribution Center",
+        "microTech Logistics Depot"
+      ],
+      "scu": [
+        {
+          "commodity": "Stims",
+          "min": 4,
+          "max": 6
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:35:33.3209025Z",
+      "lastUtc": "2026-12-10T07:35:33.3209025Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "member",
+      "size": "small",
+      "reward": 95000,
+      "pickups": [
+        "Sakura Sun Goldenrod Workcenter",
+        "microTech Logistics Depot"
+      ],
+      "destinations": [
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Scrap",
+          "min": 6,
+          "max": 6
+        },
+        {
+          "commodity": "Waste",
+          "min": 4,
+          "max": 4
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:35:38.6959287Z",
+      "lastUtc": "2026-12-10T07:35:38.6959287Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "small",
+      "reward": 59750,
+      "pickups": [
+        "Shubin Mining Facility"
+      ],
+      "destinations": [
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Corundum (Raw)",
+          "min": 4,
+          "max": 4
+        },
+        {
+          "commodity": "Quartz (Raw)",
+          "min": 5,
+          "max": 5
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:35:42.6911754Z",
+      "lastUtc": "2026-12-10T07:35:42.6911754Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "medium",
+      "reward": 53000,
+      "pickups": [
+        "NB Int"
+      ],
+      "destinations": [
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Scrap",
+          "min": 41,
+          "max": 41
+        },
+        {
+          "commodity": "Waste",
+          "min": 41,
+          "max": 41
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:35:46.537199Z",
+      "lastUtc": "2026-12-10T07:35:46.537199Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "small",
+      "reward": 43750,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Devlin Scrap & Salvage on Euterpe",
+        "Greycat Stanton IV Production Complex-A on microTech"
+      ],
+      "scu": [
+        {
+          "commodity": "Pressurized Ice",
+          "min": 8,
+          "max": 14
+        },
+        {
+          "commodity": "Processed Food",
+          "min": 8,
+          "max": 11
+        }
+      ],
+      "count": 2,
+      "firstUtc": "2026-12-10T07:35:50.5233466Z",
+      "lastUtc": "2026-12-10T07:38:28.05396Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "small",
+      "reward": 45000,
+      "pickups": [
+        "microTech"
+      ],
+      "destinations": [
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Agricultural Supplies",
+          "min": 10,
+          "max": 10
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:35:53.9869741Z",
+      "lastUtc": "2026-12-10T07:35:53.9869741Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "small",
+      "reward": 37250,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Sakura Sun Goldenrod Workcenter on microTech"
+      ],
+      "scu": [
+        {
+          "commodity": "Tin",
+          "min": 10,
+          "max": 10
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:36:04.4897447Z",
+      "lastUtc": "2026-12-10T07:36:04.4897447Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "member",
+      "size": "small",
+      "reward": 99500,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Greycat Stanton IV",
+        "NB Int",
+        "Sakura Sun Goldenrod"
+      ],
+      "scu": [
+        {
+          "commodity": "Tungsten",
+          "min": 5,
+          "max": 9
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:36:10.5263951Z",
+      "lastUtc": "2026-12-10T07:36:10.5263951Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "xs",
+      "reward": 50250,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "NB Int"
+      ],
+      "scu": [
+        {
+          "commodity": "Carbon",
+          "min": 8,
+          "max": 8
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:36:13.5300797Z",
+      "lastUtc": "2026-12-10T07:36:13.5300797Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "member",
+      "size": "small",
+      "reward": 123500,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Rayari Anvik",
+        "Rayari Kaltag",
+        "Shubin Mining Facility"
+      ],
+      "scu": [
+        {
+          "commodity": "Hydrogen Fuel",
+          "min": 2,
+          "max": 3
+        },
+        {
+          "commodity": "Quantum Fuel",
+          "min": 9,
+          "max": 9
+        },
+        {
+          "commodity": "Ship Ammunition",
+          "min": 5,
+          "max": 5
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:36:19.3274725Z",
+      "lastUtc": "2026-12-10T07:36:19.3274725Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "xs",
+      "reward": 50250,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Greycat Stanton IV Production Complex-A? By the way, we strongly encourage contractors to bring a handheld tractor beam along"
+      ],
+      "scu": [
+        {
+          "commodity": "Titanium",
+          "min": 7,
+          "max": 7
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:36:27.8006638Z",
+      "lastUtc": "2026-12-10T07:36:27.8006638Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "experienced",
+      "size": "medium",
+      "reward": 207000,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Covalex Distribution",
+        "Sakura Sun"
+      ],
+      "scu": [
+        {
+          "commodity": "Hydrogen Fuel",
+          "min": 53,
+          "max": 66
+        },
+        {
+          "commodity": "Quantum Fuel",
+          "min": 117,
+          "max": 117
+        },
+        {
+          "commodity": "Ship Ammunition",
+          "min": 116,
+          "max": 116
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:36:42.124542Z",
+      "lastUtc": "2026-12-10T07:36:42.124542Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "medium",
+      "reward": 56000,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "NB Int"
+      ],
+      "scu": [
+        {
+          "commodity": "Tin",
+          "min": 83,
+          "max": 83
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:36:48.2386408Z",
+      "lastUtc": "2026-12-10T07:36:48.2386408Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "small",
+      "reward": 43750,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "microTech Logistics Depot S4LD13 on microTech"
+      ],
+      "scu": [
+        {
+          "commodity": "Hydrogen",
+          "min": 23,
+          "max": 23
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:36:57.2509409Z",
+      "lastUtc": "2026-12-10T07:36:57.2509409Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "xs",
+      "reward": 61500,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Greycat Stanton IV",
+        "Sakura Sun Goldenrod"
+      ],
+      "scu": [
+        {
+          "commodity": "Tungsten",
+          "min": 3,
+          "max": 5
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:37:00.9188765Z",
+      "lastUtc": "2026-12-10T07:37:00.9188765Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "medium",
+      "reward": 76500,
+      "pickups": [
+        "NB Int"
+      ],
+      "destinations": [
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Stims",
+          "min": 100,
+          "max": 100
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:37:05.4407814Z",
+      "lastUtc": "2026-12-10T07:37:05.4407814Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "small",
+      "reward": 37250,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "NB Int"
+      ],
+      "scu": [
+        {
+          "commodity": "Agricultural Supplies",
+          "min": 14,
+          "max": 14
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:37:10.7468447Z",
+      "lastUtc": "2026-12-10T07:37:10.7468447Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "medium",
+      "reward": 56000,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "NB Int"
+      ],
+      "scu": [
+        {
+          "commodity": "Silicon",
+          "min": 110,
+          "max": 110
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:37:14.7491094Z",
+      "lastUtc": "2026-12-10T07:37:14.7491094Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "xs",
+      "reward": 50250,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Greycat Stanton IV Production Complex-A on microTech"
+      ],
+      "scu": [
+        {
+          "commodity": "Silicon",
+          "min": 11,
+          "max": 11
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:37:18.6338418Z",
+      "lastUtc": "2026-12-10T07:37:18.6338418Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "member",
+      "size": "small",
+      "reward": 90250,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Greycat Stanton IV",
+        "NB Int",
+        "Sakura Sun Goldenrod"
+      ],
+      "scu": [
+        {
+          "commodity": "Carbon",
+          "min": 4,
+          "max": 4
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:37:23.2443567Z",
+      "lastUtc": "2026-12-10T07:37:23.2443567Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "member",
+      "size": "small",
+      "reward": 90250,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Greycat Stanton IV",
+        "NB Int",
+        "Sakura Sun Goldenrod"
+      ],
+      "scu": [
+        {
+          "commodity": "Corundum",
+          "min": 3,
+          "max": 4
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:37:35.1113555Z",
+      "lastUtc": "2026-12-10T07:37:35.1113555Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "xs",
+      "reward": 50250,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "NB Int"
+      ],
+      "scu": [
+        {
+          "commodity": "Tungsten",
+          "min": 11,
+          "max": 11
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:37:43.4817668Z",
+      "lastUtc": "2026-12-10T07:37:43.4817668Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "member",
+      "size": "small",
+      "reward": 99500,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Greycat Stanton IV",
+        "NB Int",
+        "Sakura Sun Goldenrod"
+      ],
+      "scu": [
+        {
+          "commodity": "Quartz",
+          "min": 6,
+          "max": 8
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:37:47.1687401Z",
+      "lastUtc": "2026-12-10T07:37:47.1687401Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "medium",
+      "reward": 69250,
+      "pickups": [
+        "Covalex Distribution Center"
+      ],
+      "destinations": [
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Scrap",
+          "min": 47,
+          "max": 47
+        },
+        {
+          "commodity": "Waste",
+          "min": 51,
+          "max": 51
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:37:50.8470955Z",
+      "lastUtc": "2026-12-10T07:37:50.8470955Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "experienced",
+      "size": "small",
+      "reward": 163750,
+      "pickups": [
+        "Rayari Anvik Research Outpost",
+        "Rayari Kaltag Research Outpost",
+        "Shubin Mining Facility SMCa-6",
+        "Shubin Mining Facility SMCa-8"
+      ],
+      "destinations": [
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Scrap",
+          "min": 5,
+          "max": 5
+        },
+        {
+          "commodity": "Waste",
+          "min": 6,
+          "max": 6
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:38:07.2267868Z",
+      "lastUtc": "2026-12-10T07:38:07.2267868Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "experienced",
+      "size": "medium",
+      "reward": 160500,
+      "pickups": [
+        "NB Int"
+      ],
+      "destinations": [
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Hydrogen Fuel",
+          "min": 127,
+          "max": 127
+        },
+        {
+          "commodity": "Quantum Fuel",
+          "min": 102,
+          "max": 102
+        },
+        {
+          "commodity": "Ship Ammunition",
+          "min": 129,
+          "max": 129
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:38:14.6575418Z",
+      "lastUtc": "2026-12-10T07:38:14.6575418Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "medium",
+      "reward": 73000,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Devlin Scrap & Salvage on Euterpe for processing"
+      ],
+      "scu": [
+        {
+          "commodity": "Scrap",
+          "min": 92,
+          "max": 92
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:38:33.6860098Z",
+      "lastUtc": "2026-12-10T07:38:33.6860098Z",
+      "direct": true
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "small",
+      "reward": 48500,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Rayari"
+      ],
+      "scu": [
+        {
+          "commodity": "Agricultural Supplies",
+          "min": 11,
+          "max": 11
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:38:40.1108421Z",
+      "lastUtc": "2026-12-10T07:38:40.1108421Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "rookie",
+      "size": "small",
+      "reward": 55000,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "Rayari Cantwell",
+        "Rayari McGrath"
+      ],
+      "scu": [
+        {
+          "commodity": "Hydrogen",
+          "min": 11,
+          "max": 12
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:38:44.4681961Z",
+      "lastUtc": "2026-12-10T07:38:44.4681961Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "junior",
+      "size": "small",
+      "reward": 59750,
+      "pickups": [
+        "Rayari Anvik Research Outpost",
+        "Rayari Kaltag Research Outpost"
+      ],
+      "destinations": [
+        "Port Tressler"
+      ],
+      "scu": [
+        {
+          "commodity": "Agricultural Supplies",
+          "min": 13,
+          "max": 13
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:38:49.5183023Z",
+      "lastUtc": "2026-12-10T07:38:49.5183023Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "member",
+      "size": "small",
+      "reward": 90750,
+      "pickups": [
+        "Everus Harbor"
+      ],
+      "destinations": [
+        "HDPC-Cassillo on",
+        "HDPC-Farnesway on",
+        "Sakura Sun Magnolia",
+        "Teasa Spaceport in"
+      ],
+      "scu": [
+        {
+          "commodity": "Corundum",
+          "min": 2,
+          "max": 3
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:38:54.5903345Z",
+      "lastUtc": "2026-12-10T07:38:54.5903345Z",
+      "direct": false
+    },
+    {
+      "contractor": "covalex",
+      "rank": "experienced",
+      "size": "small",
+      "reward": 121000,
+      "pickups": [
+        "Port Tressler"
+      ],
+      "destinations": [
+        "MIC-L1 Shallow Frontier Station",
+        "MIC-L2 Long Forest Station",
+        "MIC-L4 Red Crossroads Station"
+      ],
+      "scu": [
+        {
+          "commodity": "Pressurized Ice",
+          "min": 3,
+          "max": 6
+        },
+        {
+          "commodity": "Processed Food",
+          "min": 3,
+          "max": 6
+        }
+      ],
+      "count": 1,
+      "firstUtc": "2026-12-10T07:39:01.1085477Z",
+      "lastUtc": "2026-12-10T07:39:01.1085477Z",
+      "direct": false
+    }
+  ]
+}

@@ -968,6 +968,36 @@ public sealed class RouteMapViewTests(ITestOutputHelper output)
         return ObservedEdges.From(new Observations([Observation.Of(scan).With(scan)]), [Seen], Places);
     }
 
+    // By hand (B23 gate, Martin): a real routes.json, read and matched as at the start; prints the counts, every none with
+    // its reason and every name resolved one letter off. Same number as SurfaceScansMatchTests on the fixture of that day,
+    // at least 139 after the rescan at Port Tressler (E1). Env CARGOPLAN_ROUTES_JSON (CIG material, never into the repo).
+    [Fact]
+    public void A_real_routes_json_matches_as_at_the_start()
+    {
+        if (Environment.GetEnvironmentVariable("CARGOPLAN_ROUTES_JSON") is not { Length: > 0 } path)
+        {
+            return;
+        }
+
+        var data = ((HaulingLoad.Loaded)HaulingFiles.Load(ActiveShipData.ReadBaseline(ActiveShipData.BaselineFolder))).Data;
+        var book = RoutesBook.Load(path, data.Positions);
+
+        var observed = ObservedEdges.From(book.Observations, data.Templates, data.Positions);
+
+        output.WriteLine($"{book.Observations.Entries.Count} observations: {observed.Matched} matched, {observed.Ambiguous} ambiguous, {observed.None} none");
+        foreach (var (key, reason) in observed.Unmatched)
+        {
+            output.WriteLine($"  none {key}: {reason}");
+        }
+
+        foreach (var hit in PlaceMatch.ByDistance(book.Observations.Entries, data.Positions))
+        {
+            output.WriteLine($"  resolved '{hit.Read}' as {hit.Position!.Name} (distance 1)");
+        }
+
+        observed.Matched.Should().BeGreaterThanOrEqualTo(126, "the anchor of B23");
+    }
+
     // By hand (K19c.2 gate condition, Martin): a real routes.json, folded as at the start; at fit every observed edge between
     // two clusters is part of an observed bundle between them, under the default area and under all areas. Env
     // CARGOPLAN_ROUTES_JSON (CIG material, never into the repo), pictures with CARGOPLAN_MAP_PNG.

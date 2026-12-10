@@ -72,4 +72,10 @@
     <EmbeddedResource Include="Fixtures/Routes/AtIndexCustom/routes.json" LogicalName="routes/at_index_custom.json" />
   </ItemGroup>
 
+  <!-- B23: the observations of Martin's routes.json of 10 Dec 2026 (runs left out), 145 entries, most of them planetary
+       scans at microTech read with torn names. Checked by SurfaceScansMatchTests against the pin. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Fixtures/Routes/B23Surface/routes.json" LogicalName="routes/b23_surface.json" />
+  </ItemGroup>
+
 </Project>

@@ -118,22 +118,23 @@ public sealed class TemplateMatchTests
     }
 
     [Theory]
-    [InlineData(Everus, L1, true)]
-    [InlineData(Seraphim, L1, false)]
-    [InlineData(Everus, Baijini, false)]
-    [InlineData(Everus, "Green Gle", false)]
-    public void Places_lie_in_the_pools_or_at_the_hub_of_an_empty_side(string pickup, string destination, bool matches)
+    [InlineData(Everus, L1, null)]
+    [InlineData(Seraphim, L1, Seraphim)]
+    [InlineData(Everus, Baijini, Baijini)]
+    [InlineData(Everus, "Green Gle", "Green Gle")]
+    public void Places_lie_in_the_pools_or_at_the_hub_of_an_empty_side(string pickup, string destination, string? outside)
     {
-        // Iron: pickup pool empty, so Everus Harbor stands in (D121); drop-offs L1, L2.
+        // Iron: pickup pool empty, so Everus Harbor stands in (D121); drop-offs L1, L2. B23: the reason names only the
+        // places outside, the log named every one.
         var result = TemplateMatch.Find(Scan(Key(HaulRank.Rookie, HaulSize.Medium, true, 50_500), [pickup], (destination, "Iron (Ore)", 94)), [Iron], Places);
 
-        if (matches)
+        if (outside is null)
         {
             result.Should().Be(new MatchResult.Matched(Iron));
         }
         else
         {
-            result.Should().BeOfType<MatchResult.None>().Which.Reason.Should().StartWith("places outside the template's pools: ").And.Contain(destination);
+            result.Should().BeOfType<MatchResult.None>().Which.Reason.Should().Be($"places outside the template's pools: {outside}");
         }
     }
 

@@ -8,6 +8,7 @@ using System.Text.Json.Serialization.Metadata;
 using CargoPlan.App.Updates;
 using CargoPlan.Core.Json;
 using CargoPlan.Core.Routing;
+using CargoPlan.Core.Text;
 
 namespace CargoPlan.App.Settings;
 
@@ -182,7 +183,7 @@ public static class SettingsStore
         {
             var lower = name.ToLowerInvariant();
             var closest = KnownKeys
-                .Select(known => (Known: known, Distance: EditDistance(lower, known.ToLowerInvariant())))
+                .Select(known => (Known: known, Distance: EditDistance.Of(lower, known.ToLowerInvariant())))
                 .Where(k => k.Distance <= MisspeltDistance)
                 .OrderBy(k => k.Distance)
                 .FirstOrDefault();
@@ -194,25 +195,6 @@ public static class SettingsStore
     }
 
     private const int MisspeltDistance = 2;
-
-    /// <summary>Levenshtein distance: insertions, deletions and substitutions, one row at a time.</summary>
-    private static int EditDistance(string a, string b)
-    {
-        var row = Enumerable.Range(0, b.Length + 1).ToArray();
-        for (var i = 1; i <= a.Length; i++)
-        {
-            var diagonal = row[0];
-            row[0] = i;
-            for (var j = 1; j <= b.Length; j++)
-            {
-                var above = row[j];
-                row[j] = Math.Min(Math.Min(row[j] + 1, row[j - 1] + 1), diagonal + (a[i - 1] == b[j - 1] ? 0 : 1));
-                diagonal = above;
-            }
-        }
-
-        return row[b.Length];
-    }
 
     /// <summary>
     /// Schema 1 or 2 → 3 in place (T10.4a, D105): <c>contractTracker</c> and <c>hotkeys.syncContractTracker</c> go,

@@ -123,9 +123,9 @@ public sealed class ObservedEdges
 
         void Add(Observation observation, IReadOnlyList<HaulTemplate> those)
         {
-            var system = observation.Key.System;
-            string[] from = [.. Resolved(observation.Pickups, system, positions)];
-            string[] to = [.. Resolved(observation.Destinations, system, positions)];
+            var (pickups, destinations) = PlaceMatch.Of(observation, positions);
+            string[] from = [.. Resolved(pickups)];
+            string[] to = [.. Resolved(destinations)];
             foreach (var template in those)
             {
                 if (!edges.TryGetValue(template.Uuid, out var pairs))
@@ -159,8 +159,9 @@ public sealed class ObservedEdges
         && a.Stops == b.Stops && a.System == b.System && a.AreaKey == b.AreaKey && a.MissionType == b.MissionType && a.Reward == b.Reward
         && a.Legs.SequenceEqual(b.Legs) && a.PickupPool.SequenceEqual(b.PickupPool) && a.DropoffPool.SequenceEqual(b.DropoffPool);
 
-    private static IEnumerable<string> Resolved(IEnumerable<string> places, StarSystem system, Positions positions) =>
-        places.Select(p => positions.Resolve(system, p)?.Name).OfType<string>().Distinct(StringComparer.Ordinal);
+    // The positions' names of a side (B23: as the matching found them, PlaceMatch); a place none answers to adds no edge.
+    private static IEnumerable<string> Resolved(IEnumerable<PlaceHit> hits) =>
+        hits.Select(h => h.Position?.Name).OfType<string>().Distinct(StringComparer.Ordinal);
 
     // One band per commodity as OCR may read it, as Observation keeps them: two observations of one template join.
     private static ScuBand[] Widened(IEnumerable<ScuBand> known, IEnumerable<ScuBand> seen) =>
