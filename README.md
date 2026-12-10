@@ -17,8 +17,8 @@ shows it in a translucent window next to the game.
 - Drag, turn, split and merge crates to match what the cargo elevator really did.
 - Mark each delivery loaded, then delivered at its stop; undo any step.
 - A **Plan** tab for the run before you fly it: the hauling contracts of your hub as a matrix, a recipe for your ship,
-  loops ranked by aUEC per hour or per crate (hub rings, direct runs, shuttles to one station and back, planetary and
-  local runs from your scans), and a map that folds each planet's board into one dot when zoomed out. Start a plan; at
+  loops ranked by aUEC per hour or per crate (hub rings, direct runs, shuttles to one station and back, planetary runs
+  from the planet's hub, more planetary and local runs from your scans), and a map that folds each planet's board into one dot when zoomed out. Start a plan; at
   the terminal F3 on an offer marks its line seen, F3 on the accepted contract fills it, and a station bar takes you
   through the stops.
 - **VR mode** (Windows 11, SteamVR): the overlay mirrored into your headset, placed relative to your head; you still
@@ -150,10 +150,17 @@ Seen lines in the plan are new in v0.9.2:
 - Going back to v0.9.1 after you changed the plan colours or the plan block: v0.9.1 starts with the default settings.
   Use **Reset to defaults** in the Plan tab section first.
 
+Planetary contracts from the hub and planetary scans that count are new in v0.10.1:
+
+- Some planetary scans still count for no contract: outposts the game data don't place yet (Rayari, Shubin), contracts
+  that pick up at the hub while the game data name only surface places for their pickup, and two contracts with the
+  same rank, size, reward and commodity. They stay in `routes.json`.
+- Going back to v0.10.0 loses nothing; v0.10.0 matches fewer planetary scans.
+
 Shuttles, planetary and local contracts and the new map are new in v0.10.0:
 
-- Planetary and local loops come only from your scans: the game data leave one side of most of these contracts open.
-  Scan offers at a surface location first.
+- Local loops come only from your scans: the game data leave one side of these contracts open. Scan offers where the
+  terminal shows them first. Planetary contracts start at the planet's hub without a scan since v0.10.1.
 - Going back to v0.9.2 while a shuttle plan runs: v0.9.2 can't read `routes.json` and shows no plan, no observed
   contracts and no measured loop times. Click **End plan** first. v0.9.2 drops finished shuttle rounds.
 - Going back to v0.9.2 after you changed the loop list's **Type**, the time per surface landing or the map's lines or

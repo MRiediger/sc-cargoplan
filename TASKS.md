@@ -58,6 +58,7 @@ Abgeschlossene Phasen, Releases und Sessions, wortgleich verschoben (K11). Zeitr
 | Backlog III (K14, K15), Release v0.9.1, Bugfix B20 | 03.12.2026 | D132 | [backlog-iii.md](docs/tasks-archive/backlog-iii.md) |
 | Backlog IV (K16, K17, K18), Release v0.9.2 | 04.–05.12.2026 | D133–D134 | [backlog-iv.md](docs/tasks-archive/backlog-iv.md) |
 | Backlog V (T13.9, B21, K19–K21), Release v0.10.0 | 08.–09.12.2026 | D135–D139 | [backlog-v.md](docs/tasks-archive/backlog-v.md) |
+| Bugfixes B23, B24, B23b, Release v0.10.1 | 10.12.2026 | D140 | [release-v0.10.1.md](docs/tasks-archive/release-v0.10.1.md) |
 
 ---
 
@@ -232,6 +233,30 @@ Notice. SHOTLIST, README- und Wiki-Alt-Texte auf die Bilder nachgezogen.
 Wiki), 0 kaputt; Gegenprobe 1 von 1 gemeldet. Wiki-Branch `v0.10.1` (`43f36b1`: B24-Satz, Planetary und Local nach B23)
 bleibt über `v0.10.0` und wird nach dem Tag `v0.10.1` gemergt. **Push: Martin.**
 
+**Stufe 3 nachgeholt in Release v0.10.1, Stufe 1 (CC, 10.12.2026):** der Befund zu Tag, ZIP und erstem Frame fehlte in
+diesem Abschnitt. Alle Assets frisch in einen leeren Ordner geladen:
+
+| Prüfung | Soll | Ist |
+|---|---|---|
+| Workflow „Release“ | grün | Run 48350040678 success auf `7cb8b77` |
+| Tag | auf dem Merge | `v0.10.0` annotiert („v0.10.0 - shuttles, planetary and local runs, map clusters“), zeigt auf `7cb8b77` |
+| Release | Latest, kein Pre-Release, kein Draft | `isPrerelease false`, `isDraft false`, `releases/latest` = `v0.10.0`, 09.12.2026 16:35:19 UTC |
+| Body | = `docs/release-notes/v0.10.0.md` | zeichengleich nach CRLF→LF bis auf einen Zeilenumbruch am Ende (13 527 / 13 526 Zeichen) |
+| Assets | 7 | ZIP 104 874 450, `.sha256` 99, Full 104 918 461, Delta 1 189 002, Feed 739, Tarball 66 719 342, `.sha256` 108 |
+| SHA256 ZIP / Tarball | = `.sha256` | beide gleich |
+| `releases.win.json` | 0.10.0 voll + Delta, SHA1/SHA256/Size = Asset | alle gleich; dazu `Full 0.9.2` 104 863 459 = Asset von v0.9.2 |
+| `check-portable.ps1` gegen den Download | passed | `passed (394 files in current\, 110 ship files of ships-2026.11.2, 5 PDBs, version 0.10.0)` (PublishDir = lokaler Pack von `7cb8b77`) |
+| `check-cli-tarball.ps1` gegen den Download | passed | `passed (328 files in SC-CargoPlan-Cli/, 110 ship files of ships-2026.11.2, CargoPlan.Cli executable, version 0.10.0)` |
+| ZIP-Wurzel | `SC-CargoPlan.exe`, `Update.exe`, `.portable`, `current\` | genau diese |
+| Runtime (B7) | = v0.9.2 | `coreclr.dll` 10.0.1526.53008 |
+| Cli-Version | `0.10.0+7cb8b77…` | `0.10.0+7cb8b77e8dd70159b5eccd5347c006c0e7b05e13`; `ships --version` mit leerem Datenordner `ships-2026.11.2 (baseline)` |
+| Erster Frame gegen v0.9.2 | T13.9-Zahl bestätigt, keiner über 1 s | abwechselnd, je leerer `--data-dir`, aus den Downloads, 5 Paare: v0.9.2 **1038**/749/742/738/744 → **744 ms**, v0.10.0 890/701/698/687/686 → **698 ms** (−46 ms); v0.10.0 ohne Lauf über 1 s, v0.9.2 wieder mit dem Kaltstart der Serie |
+| Größe | ≈ v0.9.2, Delta ≈ 1,2 MB | ZIP +55 002 B gegen v0.9.2; Delta 1,19 MB (Notes „about 1.2 MB“ stimmt) |
+
+**E2 Release v0.10.1 (Martin, 10.12.2026):** das Auto-Update v0.9.2 → v0.10.0 auf `cargotest` ist nicht gelaufen. Das
+Gate gilt als **ersetzt durch v0.10.0 → v0.10.1** (Halt 3 von v0.10.1): v0.9.2-Nutzer landen ab jetzt bei v0.10.1;
+über eine Version hinweg lädt Velopack das volle Paket.
+
 **Vollständigkeit `git log --no-merges v0.9.2..main` (35 Commits) → Abschnitt der Notes:**
 
 | Commits | Inhalt | In den Notes |
@@ -262,171 +287,160 @@ bleibt über `v0.10.0` und wird nach dem Tag `v0.10.1` gemergt. **Push: Martin.*
 
 ---
 
-## Bugfix B23 – Planetary-Scans werden nicht zugeordnet (Branch `fix/b23-surface-places`)
+## Release v0.10.1 (Bugfixes B23, B24, B23b, Branch `release/v0.10.1`)
 
-### [x] B23 Orte wie gelesen auflösen, Hub für Planetary
+B23, B24 und B23b (D140) stehen im [Archiv](docs/tasks-archive/release-v0.10.1.md); hier bleibt der Release bis zu
+seinem Abschluss. Nächste freie D-Nummer: **D141**.
 
-**Warum:** `cargoplan.log` vom 10.12.2026 (07:49): 145 Beobachtungen, **88 matched, 57 none**, fast alle „places outside
-the template's pools“; Martins microTech-Planetary-Scans kamen weder in Loops noch ins Rezept. Ursache 1: der Parser
-schnitt Objective-Zeilen ab, die die Karte umbricht („NB Int“, „Covalex Distribution Center⏎S4DC05 on microTech.“).
-Ursache 2: die Spielnamen weichen von positions.json ab („Teasa Spaceport in Lorville“, „Port Tressiler“, „… on Clio“),
-und routes.json hält die abgeschnittenen Namen schon. Dazu fehlte Planetary der Hub (D121-Addendum K21a), obwohl die
-Karten „from a freight elevator at Port Tressler above microTech“ lesen, gescannt an S4DC05.
+### [ ] Release v0.10.1
 
-**Präzisierungen in der Planphase, ratifiziert durch Freigabe** (Antworten Martin und Freigabe, Claude.ai, 10.12.2026):
-- **P1 Hub-Seite:** jede leere Seite eines Covalex-Planetary-Templates in Stanton = LEO-Hub der Area, Pickup wie
-  Drop-off, wenn die andere Seite einen Pool hat; beide leer → kein Hub; Local ohne Hub. Grundlage ist der
-  Vertragstext, nicht der Scan-Ort (nicht „Board = Standort“).
-- **P2 Körper-Regel:** unbekannter Ort „X on <Körper>“ → der Körper, wenn er eine Position ist; der Rohname bleibt in
-  routes.json, aufgelöst wird nur beim Matching (Rundweg-Test).
-- **P3 OCR-Toleranz:** Editierdistanz 1, eindeutig, Schlüssel ≥ 8 Zeichen, je Auflösung eine Logzeile
-  `resolved '<read>' as <Position> (distance 1)`.
-- **P4 Keine Aliasliste:** `contractNames` reicht; Datentest der vier Spaceport-Formen.
-- **P5 Reihenfolge:** exakt → bereinigt → Präfix → Distanz → Körper (der Körper ist die gröbste Antwort).
-- **P6 ObservedEdges** nutzt den Resolver, schreibt keine Datei.
-- **P7 Parser-Fortsetzung** nur mit kurzem Namensende, kein freies Anhängen bis zum Punkt.
-- **Anker 126 statt 130** (Stopp bei 126, Option 1): die 19 none unten mit Grund; keine Regel „Pool entscheidet
-  Präfix“.
-- **E1 Heilen durch neue Scans:** ein Name, dessen Wörter die ersten Wörter eines anderen Namens derselben Seite sind,
-  geht beim Zusammenführen und beim Laden (A1-Befund: „microTech“ löst exakt auf den Planeten auf, eine Regel „das
-  Unauflösbare streichen“ griffe nicht; Wörter statt Schlüssel, damit „CRU-L4 Shallow Fields Station“ neben „… Hurston“
-  bleibt).
-- Testgenerator `SyntheticScans.Planetary` liefert neben einem Pickup-Pool an den Hub (P1 im Golden).
+Muster [Release v0.10.0](#release-v0100-abschluss-backlog-v-branch-releasev0100), Branch `release/v0.10.1` ab `e5119d0`
+(Startprompt Martin, 10.12.2026): Textabgleich → Release-Notes mit Freigabe durch Claude.ai → Tag → ZIP nachmessen →
+Auto-Update prüfen → Wiki-Push → Archivierung. Inhalt laut `git log v0.10.0..main`; T13.10 ist nicht im Release.
 
-**Befund (CC, 10.12.2026):**
-- Commit 1 `3da9d1c` Parser (vier Rohtext-Fixtures aus Martins scans.log, nur Titel, Orte, Objectives, Reward), Commit 2
-  `0569092` `PlaceMatch` + E1 + Log + Fixture `Routes/B23Surface` (145 Beobachtungen ohne Vertragstext), Commit 3
-  `7f9cc76` Hub für Planetary, Commit 4 Doku (D121-/D136-Addenda B23, D140, `hauling-data-format.md`,
-  `routes-format.md`, CLAUDE.md).
-- Anker: `SurfaceScansMatchTests` **126 von 145** (vorher 88), Handtest `A_real_routes_json_matches_as_at_the_start`
-  auf einer Kopie von Martins routes.json **126 matched, 0 ambiguous, 19 none**, dazu drei Distanz-Zeilen
-  (S4aco5 → S4DC05, Baiini → Baijini, Tressiler → Port Tressler). Mit dem Hub unverändert 126.
-- Fixtures: Covalex 10 von 11 matched (vorher 6 von 11), `waste_torn_abov` bleibt none (Capture).
-- Golden (`LoopsGoldenTests` gegen `main`): 254 Match-Zeilen und jede Stellar-Zeile bitgleich; Planetary-Zeilen ohne
-  Scans **0 → 208**, mit allen Planetary-Scans **168 → 306** (Hull A/B/C, Senior und Master).
-- Timing (`LoopsTimingTests`, Release, `main` und B23 abwechselnd, Median aus 3): kalt höchstens **1,62×** (Hull A
-  Master 21 → 34 ms), Hull B 1,20–1,47×, Median höchstens 1,88×; Hull B Senior 61 → 130 Loops. D124s 200 ms reißt auf
-  dieser Maschine auch `main` (Hull B Senior kalt 612–683 ms).
-- Nachfolger der Tests mit altem Verhalten: K20-Baseline und Everus-Direct nehmen die Stellar-Zeilen, die
-  Vorrang-Tests scannen Planetary vom Hub, `PortMatrixTests` „without a hub“ mit zwei leeren Seiten, neu
-  `An_empty_side_of_a_planetary_template_is_its_areas_hub_where_the_other_has_a_pool`.
-- Offen, nicht angefasst: der Leertext „No planetary loops yet – scan offers at a surface location …“ (ratifiziert
-  „bleibt“) rät zum Scan auf der Oberfläche, obwohl das Board auch am Hub sichtbar ist; er erscheint nur noch ohne
-  Zeile.
+**Befund vor dem Plan (10.12.2026):**
+- `main` = `origin/main` = `e5119d0`, CI grün (Run 48535543248), keine offenen PRs.
+- `git log --no-merges v0.10.0..main`: 10 Commits, B23 (4), B24 (1), B23b (2), dazu drei TASKS-Commits. Kein
+  Schema-Bump (routes.json 3, plan.json 11, settings.json unverändert, B23).
+- Pin `ships-2026.11.2`; `ships-2026.12.1` gibt es nicht, Latest im Shipdata-Repo weiter `ships-2026.12`.
+- Wiki `master` = `origin/master` = `25c75cf` (v0.10.0 live); Branch `v0.10.1` (`43f36b1`) mit B24- und B23-Sätzen in
+  `Plan-tab`.
+- Abschnitt Release v0.10.0 ohne Befund zu Stufe 3 (Tag, ZIP, erster Frame, Auto-Update), daher nicht geschlossen.
 
-**Die 19 none nach B23 (Martins routes.json vom 10.12.2026), mit Grund:**
+**Präzisierungen in der Planphase, ratifiziert durch Freigabe (10.12.2026, „Freigabe Release v0.10.1 mit E1 und E3 wie
+empfohlen“):** Stufen wie v0.10.0: (1) Textabgleich, Rückweg-Messung, D113-Addendum, Archiv → Halt 1, (2) Notes mit
+lokalem Pack → Halt 2 (Claude.ai), (3) Draft-PR nur für CI, Merge `--no-ff` lokal, Martin pusht und taggt,
+Release-Prüfung, erster Frame gegen v0.10.0, Gate Auto-Update v0.10.0 → v0.10.1 auf `cargotest` → Halt 3, (4) Wiki
+`master` ← `v0.10.1` nach dem Tag, Nachlauf.
+- **E1 Kein Pin-Bump**, Pin bleibt `ships-2026.11.2`; zweites D113-Addendum mit hartem Auslöser: die Shipdata-Session
+  `ships-2026.12.1` (Hyun, Rayari/Shubin-Positionen mit Mond, Hub-Pools Tin 56.000 / Tungsten 50.250) kommt vor dem
+  nächsten App-Release, unabhängig von Sciirofs Antwort; Schlüssel des Duplikats: stabile Id, wenn vorhanden, sonst
+  `modelKey` + normalisierter Name. „Als Nächstes“ entsprechend.
+- **E2 Stufe 3 von v0.10.0:** hat Martin Auto-Update v0.9.2 → v0.10.0 auf `cargotest` und die ZIP-Prüfung gemacht,
+  trägt CC die Ergebnisse ein; sonst ZIP-Check und erster Frame von v0.10.0 am Download in Stufe 1 und das
+  Auto-Update-Gate beschriftet als „ersetzt durch v0.10.0 → v0.10.1“ (v0.9.2-Nutzer landen ab jetzt bei v0.10.1, über
+  eine Version = volles Paket). Danach Abschnitt v0.10.0 schließen und archivieren; die Lehre „Release ist zu, wenn
+  Stufe 3 und Wiki-Push im Abschnitt stehen“ bleibt.
+- **E3 Leertext Planetary unverändert** („No planetary loops yet – scan offers at a surface location …“).
+- Rückweg v0.10.1 → v0.10.0 am Download messen (routes.json mit vollen Rohnamen); Notes mit Fixed (B23, B23b, B24) und
+  der Zahl 138/148, Known issues mit den none-Gruppen, Delta gemessen.
 
-| Gruppe | Schlüssel (Covalex) | Grund |
+**Befund Stufe 1 (CC, 10.12.2026):**
+- **E2, Teil CC:** ZIP-Check, Tarball-Check und erster Frame von v0.10.0 am Download nachgeholt, Tabelle im Abschnitt
+  v0.10.0 (alles bestanden; erster Frame v0.10.0 698 ms gegen v0.9.2 744 ms). Offen: Antwort Martin zum Auto-Update.
+- **Rückweg auf v0.10.0, am Download gemessen** (`SC-CargoPlan-v0.10.0-win-x64.zip`, SHA256 = `.sha256`). Eingabe:
+  Kopie von Martins routes.json (95 533 B, 148 Beobachtungen, laufende Route, 1 Lauf), zuletzt geschrieben 10.12.2026
+  11:55 vom B23b-Build (= Code von `main`), also mit vollen Rohnamen und E1-Heilung.
+
+  | Fall | v0.10.0 | v0.10.1 (`main`, Release) |
+  |---|---|---|
+  | Start auf einer Kopie des Datenordners (ohne `holo`) | keine Notice; `148 observations: 100 matched, 0 ambiguous, 48 none`; Stationsleiste `Port Tressler (2/2)` | `148 observations: 138 matched, 0 ambiguous, 10 none`; drei Zeilen `resolved … (distance 1)` |
+  | Speichern (Harness gegen die ausgelieferte `CargoPlan.Core.dll`: `RoutesFile.Read` → `Named(positions)` → `RoutesFile.Write`, wie `RoutesBook.Save`) | 148 → 148, Route und Lauf bleiben; Datei **byte-gleich** (SHA256 `CC9C844B…`) | dieselbe Datei wieder gelesen und geschrieben: byte-gleich |
+
+  Folgerung: der Rückweg verliert nichts; v0.10.0 ordnet weniger Scans zu (altes Matching). Ein Satz in Wiki
+  (Installation, Troubleshooting), README und Notes; kein Handweg nötig.
+- Wiki-Branch `v0.10.1` (`08f9818`, lokal): `_Footer` 0.10.1; `Home` (Fixed in v0.10.1); `Installation-and-first-start`
+  (Rückweg-Zeile, Abschnitt „Coming from v0.10.0“, Planetary-Satz in „Coming from v0.9.2“ nachgezogen);
+  `Troubleshooting` (Block v0.10.1: Scan ohne Vertrag mit den vier Fällen, Rückweg; im Block v0.10.0 der Punkt
+  „No planetary or local loops“ → „No local loops“, Planetary ab dem Hub). `⌂` im Code belegt (`RoutesViewModel.HubMark`),
+  Leertexte wörtlich aus `RoutesViewModel`. Link-Check gegen den Branch: 279 Links (Wiki intern mit `media/`, README,
+  Nexus `description.bbcode`, `checklist.md`, `summary.txt`, Notes v0.10.0 ins Wiki), 0 kaputt; Gegenprobe 2 von 2
+  gemeldet (kaputter Anker, fehlende Seite).
+- README: Plan-Zeile (Planetary ab dem Hub), Known-issue-Block „new in v0.10.1“ (Scans ohne Vertrag, Rückweg), Block
+  v0.10.0 Planetary-Zeile korrigiert. Nexus: dieselben Zeilen, Versionsbeispiel 0.10.1 (auch `checklist.md`); dazu
+  **Fehler aus v0.10.0 behoben:** zwei Known-issue-Einträge waren zu einem verklebt („… drops finished shuttle rounds.
+  once you scanned an offer of it, v0.9.1 …“), jetzt wieder zwei.
+- D113-Addendum Release v0.10.1 (E1) in `docs/decisions.md`.
+- Archiv (K11): B23, B24, B23b nach `docs/tasks-archive/release-v0.10.1.md`, zeichengleich gegen `e5119d0` geprüft
+  (165 Zeilen); Index-Zeile.
+
+**Halt 1 abgenommen (Claude.ai, 10.12.2026):** v0.10.0 Stufe 3 am Download nachgeholt und belegt, Rückweg
+v0.10.1 → v0.10.0 gemessen, Texte und Link-Check, D113-Addendum, Archiv. Notes-Satz „in a test with 148 real scans,
+138 now match (88 before)“ freigegeben. E2 beantwortet Martin; ohne Antwort gilt „ersetzt durch v0.10.0 → v0.10.1“,
+Auto-Update-Gate bei Halt 3 auf `cargotest`.
+
+**Befund Stufe 2 (CC, 10.12.2026):**
+- Lokaler Pack auf `release/v0.10.1` (`9fb35a0`, `publish.ps1 -Version 0.10.1 -DeltaBase github`): `Delta 0.10.0 ->
+  0.10.1`, 16 Dateien gepatcht, 380 gleich, 0 neu; Delta 1 098 350 B (**1,10 MB**, v0.10.0: 1,20 MB); Layout-Check
+  passed (394 Dateien in `current\`, 110 Schiffsdateien `ships-2026.11.2`, 5 PDBs, Version 0.10.1); Tarball-Check
+  passed (328 Dateien, 66 737 690 B, +18 348 B). ZIP 104 894 363 B (100,04 MiB) gegen v0.10.0 104 874 450 B:
+  **+19 913 B**. Publish-Ordner 394 Dateien, 229,5 MiB.
+- Notes `docs/release-notes/v0.10.1.md`, Aufbau v0.10.0: Headline (mit dem freigegebenen 138/148-Satz) · Updating
+  (≈ 1,1 MB; ab v0.9.2 volles Paket mit Verweis auf v0.10.0) · Fixed (Planetary ab dem Hub B23, Scans an der Oberfläche
+  B23/B23b mit 138/148, Zeilenklick B24) · Files (nichts Neues, Schemas gleich) · Size (Pin `ships-2026.11.2`, E1) ·
+  Known issues (neu: Scan ohne Vertrag mit den vier Fällen, Local nur aus Scans und Planetary-Leertext nach E3, Rückweg
+  v0.10.0 nach der Messung; die gültigen aus v0.10.0 übernommen, „in v0.10.0“ → „in v0.10.1“) · Fuß unverändert.
+  Link-Check: 7 externe URLs 200, Wiki-Anker gegen den Branch `v0.10.1` 0 kaputt (277 Links mit README und Nexus).
+- **Korrektur am Wiki (B23-Text):** `⌂` steht im Tooltip der Zelle vor dem Vertrag, nicht an der Zelle
+  (`RoutesViewModel.HubLines`/`TemplateLines`); `Plan-tab` und `Installation` nachgezogen (`38a142f`), Notes so.
+- CLAUDE.md (Distribution): v0.10.1 100,0 MiB (+20 KB), Delta von v0.10.0 1,10 MB, Stand v0.10.1.
+- „Als Nächstes“ (3) mit dem Stand Sciirof (Martin, 10.12.2026).
+
+**Halt 2 (Claude.ai, 10.12.2026): Notes freigegeben mit drei Auflagen, eingearbeitet:**
+- **K1** Hyun-Zeile: der Satz „A GAMA Hyūn you picked in … is no problem in v0.9.2 with the same data.“ wieder drin (für
+  v0.10.1).
+- **P1** „The line goes with the next data release“ → **„The line goes once the data have the Hyun once“** (Entscheidung
+  Martin, 10.12.2026), in Notes, Wiki `Troubleshooting` und Nexus; die Shipdata-Session bleibt ohne Zusatzauflage.
+- **P2 (A8, Beleg):** die Bereinigung ist `Observation.Joined` (ein Name geht, dessen Wörter die ersten Wörter eines
+  anderen Namens derselben Seite desselben Eintrags sind); sie läuft in `With` (neuer Scan), `Folded` (beim Lesen,
+  `RoutesFile.Read`) und `Named` (vor dem Speichern). Tests `ObservationsTests.A_torn_start_of_a_name_goes_once_a_scan_names_the_whole_place`,
+  `…A_torn_start_alone_stays_and_names_that_share_first_words_stay_both`,
+  `…Folding_heals_a_file_that_holds_a_torn_start_beside_the_whole_name`. Log von Martins Start (10.12.2026 11:16):
+  `covalex junior small 65250: places outside the template's pools: microTech`; der Eintrag hält neben `microTech` nur
+  Greycat, zweimal Rayari und Sakura Sun – kein Name beginnt mit „microTech“, also bleibt er (Known issue stimmt).
+  **Befund am eigenen Text:** „cut off at its start“ war falsch herum (gelesen ist der *Anfang*, abgeschnitten das
+  *Ende*; `PlaceMatch.MinPrefixLength` = 5, „NB Int“). Notes (Fixed, Files, Known issues), Wiki `Installation` und
+  `Troubleshooting` sagen jetzt „read only by its first words“; der Files-Satz beschreibt genau die Regel.
+- **P3 (A4, Beleg):** „freight elevator at Port Tressler above microTech“ steht **15-mal** in Martins scans.log (Scan an
+  S4DC05, B23) – Zitat bleibt. Der Hub-Fall: Junior Direct Medium 56.000 Tin, Pickup laut Karte `Port Tressler`, Log
+  `places outside the template's pools: Port Tressler`. Dass das Terminal *am Hub* anbietet, belegt das Log nicht, nur
+  den Pickup → Wortlaut „a contract whose card picks up at the hub (Port Tressler) while the game data name only surface
+  places for its pickup“ in Notes, Wiki, README, Nexus.
+- **E1** Headline „(148 real scans: 138 match, 88 before)“.
+- **Timing-Frage (Loops kalt 2 762 ms):** die 2 762 ms sind Martins Start-Log, keine LoopsTimingTests-Zahl. Gemessen mit
+  Martins routes.json (Backlog-Zeile, 10.12.2026): kalt 3 591 gegen 2 498 ms vor B23 = **1,44×**, Median warm 1,85×;
+  LoopsTimingTests gegen den Pin (B23-Archiv): kalt höchstens **1,62×**. K21a-Budget kalt ≤ 2× → **kein Task**,
+  Backlog-Zeile mit Auslöser steht. Dazu der Start-Test der Stufe 1 (Kopie von Martins Daten, je ein Lauf): Loops
+  v0.10.0 1 081 ms (85 Kandidaten), v0.10.1 1 349 ms (168 Kandidaten), 1,25×.
+- Link-Check nach den Auflagen: 277 Links, 0 kaputt.
+
+**Vollständigkeit `git log --no-merges v0.10.0..main` (10 Commits) → Abschnitt der Notes:**
+
+| Commits | Inhalt | In den Notes |
 |---|---|---|
-| Alte Reste: Rayari ohne Körper (6) | Rookie Small 48,500 Stims · Junior Small 59,750 Scrap/Waste · Junior Small 65,250 Hydrogen Fuel/QT Fuel/Ammo · Rookie Small 55,000 Hydrogen · Junior Small 59,750 Agricultural Supplies (Anvik/Kaltag, Calliope) · Rookie Small 48,500 Agricultural Supplies | erste Zeile abgeschnitten („Rayari Cantwell“ ohne „on Clio“), Calliope ohne Position; heilt mit Neuscan (E1) |
-| Alte Reste: Shubin ohne Code (2) | Junior Small 59,750 Corundum/Quartz (raw) · Member Small 123,500 | „Shubin Mining Facility“ ohne Code, Stopp-Zahl passt nicht; heilt mit Neuscan |
-| Alte Reste: „microTech“ (2) | Junior Small 65,250 Pressurized Ice/Processed Food · Rookie Direct Small 45,000 Agricultural Supplies | nur der Rest „microTech“ gelesen (= Planet, in keinem Pool); heilt mit Neuscan (Test E1) |
-| Alte Reste: „microTech Logistics“ (3) | Senior Medium 332,250 · Member Small 90,250 Stims · Member Small 95,000 Scrap/Waste | mehrdeutig S4LD01/S4LD13 in derselben Area; heilt mit Neuscan |
-| **Datenbefund: Pool kennt den Hub nicht** (2) | Junior Direct Medium 56,000 Tin · Rookie Direct XS 50,250 Tungsten | **Spiel bietet vom Hub (Port Tressler), der Pin-Pool nennt nur Oberflächenorte**; nicht umgangen (Martin) |
-| Stellar / OCR (4) | Senior Large 209,500 Waste · Junior Direct Medium 55,250 Quartz · Senior Medium 318,250 Aluminum · Member Medium 84,000 Scrap/Waste | Stopps passen nicht (ein Pickup statt zwei bzw. Large); Schlüssel über mehrere Boards; „CRU-L4 Shallow Fields Hurston“ (OCR) |
+| `3da9d1c`, `0569092`, `7f9cc76`, `4b2d272` | B23: Orte über Zeilen, Orte wie gelesen, Hub für Planetary (D140) | Fixed: hub, scans; Files; Known issues |
+| `1fa2bd2` | B24: Zeilenklick zeigt die Verträge der Zeile | Fixed: a click on a loop row |
+| `051de29`, `dd37f1e` | B23b: Orte über den Körper sind eigene Stopps | Fixed: scans (two outposts on one moon) |
+| `028ecf4`, `c978151`, `e5119d0` | TASKS: Merge, Wiki-Stufe v0.10.0, Abnahme B23b | nein |
 
 **Akzeptanz:**
-- [x] Tests zuerst rot, dann grün (Parser, `PlaceMatch`, E1, Hub)
-- [x] Fixture-Test ≥ 126 von 145; Handtest auf Martins routes.json dieselbe Zahl (126)
-- [x] Stellar-Golden bitgleich, Planetary-Zeilen gezählt; Timing kalt ≤ 2×
-- [x] Kein Schema-Bump (routes.json 3, plan.json 11, settings.json unverändert)
-- [x] D121-/D136-Addenda B23, D140, Format-Doku, CLAUDE.md
-- [x] **Gate B23 (neu gefasst, Martin 10.12.2026):** „Handtest ≥ 138; die übrigen none ausschließlich aus
-  Schlüssel-Kollision, Datenbefund Rayari/Shubin, Datenbefund Hub (Tin 56.000, Tungsten 50.250), altes Bruchstück,
-  Stellar/OCR – je Gruppe mit Liste in TASKS.md“. Ergebnis mit B23b: **138 von 148, 10 none**, Liste unten. Das alte
-  Ziel ≥ 139 (126 + 13 Reste) beruhte auf „heilt mit Neuscan“; das stimmte für Kollision, Rayari-Pickups und das
-  Bruchstück nicht.
-
-**Die 10 none nach B23b** (Handtest `A_real_routes_json_matches_as_at_the_start` auf einer Kopie von Martins
-routes.json vom 10.12.2026, 11:55, nach den Neuscans an Port Tressler 11:40 und ab 11:50; vorher 129/146, dann 136/148
-ohne B23b):
-
-| Gruppe | Schlüssel (Covalex) | Grund |
-|---|---|---|
-| Schlüssel-Kollision (2) | Rookie Small 48,500 Stims · Rookie Direct Small 37,250 Agricultural Supplies | zwei Templates mit gleichem Rang/Größe/Reward/Ware und verschiedenen Pools (Port Tressler → Rayari auf Clio bzw. → S4DC05/Greycat/S4LD01; Port Tressler → NB Int. bzw. → S4LD13); die Beobachtung vereinigt die Orte beider Angebote |
-| Datenbefund Rayari/Shubin (2) | Junior Small 59,750 Scrap/Waste (Cantwell/McGrath) · Junior Small 59,750 Agricultural Supplies (Anvik/Kaltag) | Collect-Zeilen nennen keinen Mond („Collect Waste from Rayari McGrath Research Outpost.“), Rayari, Shubin und Calliope fehlen in positions.json (Pin und `ships-2026.12`) |
-| Datenbefund Hub (2) | Junior Direct Medium 56,000 Tin · Rookie Direct XS 50,250 Tungsten | Spiel bietet vom Hub (Port Tressler), der Pin-Pool nennt nur Oberflächenorte |
-| Altes Bruchstück (1) | Junior Small 65,250 Pressurized Ice/Processed Food | „microTech“ vom Morgen bleibt neben den ganz gelesenen Zielen; E1 heilt nur, wenn ein Name es verlängert |
-| Stellar / OCR (3) | Senior Large 209,500 Waste · Junior Direct Medium 55,250 Quartz · Senior Medium 318,250 Aluminum | Stopps passen nicht; Schlüssel über mehrere Boards; „CRU-L4 Shallow Fields Hurston“ (OCR) |
-- [x] Merge `--no-ff` nach `main` (`2e7d02a`, 10.12.2026, Anweisung Martin); Release v0.10.1 in eigener Session
+- [ ] Textabgleich README, Nexus, Wiki (Footer, Home, Installation, Troubleshooting, Plan tab), Rückweg auf v0.10.0
+  gemessen, Link-Check
+- [ ] Release-Notes freigegeben durch Claude.ai (Halt 2)
+- [ ] Tag `v0.10.1` auf dem Merge, ZIP nachgemessen (`check-portable.ps1`, Delta zu v0.10.0 plausibel)
+- [ ] Erster Frame gegen v0.10.0 aus den Downloads (`tools/measure-first-frame.ps1`)
+- [ ] Auto-Update v0.10.0 → v0.10.1 auf `cargotest` (Martin)
+- [ ] Wiki live (`master` ← `v0.10.1`)
+- [ ] Abschnitt v0.10.0 geschlossen und nach `backlog-v.md` archiviert (E2); Release v0.10.1 (Nachlauf) nach
+  `release-v0.10.1.md`
 
 ---
 
-## Bugfix B24 – Loop-Zeile zeigt ihre eigenen Verträge (Branch `fix/b24-loop-recipe`)
+## Als Nächstes
 
-### [x] B24 Zeilenklick zeigt die Rollen der Zeile für jede Art außer Ring
-
-**Warum:** Martin, 10.12.2026: Loops, Type direct, Klick auf „Port Tressler → New Babbage · Experienced Direct Medium“
-öffnete „Recipe · Hub: Port Tressler“ mit Bulk, Smalls, Back und Planetary-Abschnitt; „Start plan“ nahm dagegen nur den
-Direct mit Rückläufer. Ursache: die Rollen-Ansicht (`_shownShuttle`, K20 A1.1/P8) gab es nur für Shuttle-Zeilen.
-
-**Präzisierungen in der Planphase, ratifiziert durch Freigabe** (Antwort und Freigabe, Claude.ai, 10.12.2026):
-- Zeilenklick zeigt die Verträge der Zeile für jede `LoopKind` außer `LocalRing` (Ring = Hub-Rezept wie heute), **auch
-  Oberflächen- und Pyro-Zeilen**; das Rezept wechselt dann ins System der Zeile. Kopf `Direct: Port Tressler → New
-  Babbage (from Loops)`, `LEO ring from Everus Harbor (from Loops)`, `Shuttle: …` wie bisher; Zeilen und Σ wie beim
-  Shuttle.
-- Der Hub-Button löscht die Auswahl und zeigt einen Stanton-Hub wie heute, auch nach einer Pyro-Zeile.
-- Zeilen ohne Verträge (LEO „needs scans“) und Ringe ohne Hub (Pyro) bleiben nur markiert.
-- Schlüssel `(Kind, Start, Title)` wie `_chosen`; ein Pfad (`_shownShuttle` → `_shownLoop`), keine zweite Ansicht.
-- Start plan unverändert; im Recipe-Reiter nimmt er die angezeigte Zeile, wo immer sie startet.
-- Kein D-Eintrag: D135-Addendum B24, D136-Addendum B24 („no recipe at an outpost“ entfällt), Wiki „Plan tab“.
-- Merge nach B23; der TASKS-Konflikt an derselben Stelle ist erwartet.
-
-**Befund (CC, 10.12.2026):**
-- Tests zuerst rot (4): Direct-Zeile (Kopf, genau ein Outbound plus Rückläufer, Σ, Hub-Button), LEO-Zeile mit Verträgen
-  (systemweites Template mit beobachteter Kante), Oberflächen-Zeile `Lorville → Ita` (Nachfolger von
-  `…one_from_an_outpost_opens_no_recipe`), Pyro-Shuttle `Ruin Station ⇄ Checkmate` (Kopf, Rollen, Hub-Button zurück
-  nach Stanton); dazu `A_Pyro_ring_stays_only_marked` als Wächter. Unverändert grün: Baijini-Ring (Hub-Rezept), LEO
-  „needs scans“ nur markiert, Start plan aus Loops und Recipe, Shuttle-Ansicht.
-- `LoopRowView.CanOpen`: Ring = hat Hub, jede andere Art = hat Verträge.
-- Wiki: Branch `b24-loop-recipe` ab `v0.10.0` (`8899952`, lokal), Abschnitte „Loops“ und „Planetary“ von
-  `Plan-tab.md`.
-
-**Akzeptanz:**
-- [x] Tests zuerst rot, dann grün; Ring-Golden und Start plan unverändert
-- [x] D135-/D136-Addenda B24, CLAUDE.md, Wiki-Satz
-- [x] Gate Martin (abgenommen 10.12.2026): Klick auf eine Direct-, Shuttle-, LEO-, Oberflächen- und Pyro-Zeile zeigt deren Verträge; Ring zeigt
-  das Hub-Rezept; Hub-Button zurück; Start plan wie vorher
-- [x] Merge `--no-ff` nach B23 (`bfc8fbd`, Doku-Konflikte als Anhänge B23 → B24 gelöst), Release mit v0.10.1
-
----
-
-## Bugfix B23b – Orte über den Körper zählen als eigene Stopps (Branch `fix/b23b-body-stops`)
-
-### [x] B23b Ein über den Körper aufgelöster Ort ist ein eigener Stopp
-
-**Warum:** Handtest nach Martins Neuscans an Port Tressler (10.12.2026, 11:55): Rookie Small 48,500 Agricultural
-Supplies und Rookie Small 55,000 Hydrogen lesen beide Ziele ganz, „Rayari Cantwell Research Outpost on Clio“ und
-„Rayari McGrath Research Outpost on Clio“. Beide lösen über die Körper-Regel (D140) zu Clio auf, `TemplateMatch.Places`
-fasste gleiche Positionen zusammen: 1 Ziel, das Template (Stanton4, `singleToMulti`, 2 Stopps) will 2. Das
-Gegenargument von D140 hatte es vorhergesagt.
-
-**Präzisierungen in der Planphase, ratifiziert durch Freigabe** (Martin, 10.12.2026):
-- P1 Stopp-Identität = Ankerform des gelesenen Namens (`OcrText.AnchorForm`, bereinigt wie in `PlaceMatch.Cleaned`, also
-  ohne „on Clio“); eine OCR-Doppellesung („0utpost“) ist ein Stopp.
-- P2 nur bei `PlaceStep.Body`; Präfix und Distanz 1 bleiben „eine Position, ein Stopp“. Der Pool prüft weiter die
-  Position (Clio).
-- P3 der Körper selbst („Clio“) und ein Outpost darauf sind zwei Stopps.
-- P4 Gate B23, Backlog und Testkommentar auf demselben Branch.
-
-**Befund (CC, 10.12.2026):**
-- Tests zuerst rot (3 von 4, `TemplateMatchTests`): zwei Rayari auf Clio → matched; Pool Euterpe → none „places outside
-  the template's pools: Clio“ (rot vor dem Fix, weil die Stopp-Prüfung vor der Pool-Prüfung kommt); Körper + Outpost →
-  matched. Grün schon vorher: Doppellesung → 1 Stopp (Wächter gegen Verdoppeln).
-- `Outside` nennt jeden Ort einmal (sonst „Clio, Clio“).
-- Fixture `SurfaceScansMatchTests` gemessen: bleibt **126 von 145** (die Rayari-Namen der Fixture sind abgerissen, kein
-  Körper); Anker unverändert.
-- Handtest auf der Kopie von 11:55: **136 → 138 von 148**, 10 none (Liste im Abschnitt B23).
-- Golden (`LoopsGoldenTests`, Datei aus einem Worktree auf `main`): zeilengleich.
-- `ObservedEdges` unverändert (Kante je Position, Port Tressler → Clio einmal).
-
-**Akzeptanz:**
-- [x] Tests zuerst rot, dann grün
-- [x] Fixture-Anker gemessen (126, nur steigend), Handtest ≥ 138 von 148, Golden zeilengleich gegen `main`
-- [x] D140-Addendum B23b, `hauling-data-format.md`, CLAUDE.md
-- [x] Gate B23 neu gefasst und abgehakt, Backlog (1)–(3)
-- [x] Abnahme Martin (Log 10.12.2026 11:16: 148 Beobachtungen, 138 matched, 0 ambiguous, 10 none, alle in den fünf
-  Gruppen; Distanz-Zeilen für S4aco5, Baiini, Tressiler), Merge `--no-ff` nach `main` (`a766258`), Release mit v0.10.1
+Reihenfolge (Freigabe Release v0.10.1, 10.12.2026):
+1. **Release v0.10.1** (oben).
+2. **T13.10** routes.json beim Start schneller lesen (unten).
+3. **Shipdata-Session `ships-2026.12.1`** im Repo [`sc-cargoplan-shipdata`](https://github.com/MRiediger/sc-cargoplan-shipdata):
+   Hyun-Duplikat (stabile Id, wenn vorhanden, sonst `modelKey` + normalisierter Name), Rayari- und Shubin-Positionen mit
+   Mond, Port Tressler in den Pools von Junior Direct Medium 56.000 Tin und Rookie Direct XS 50.250 Tungsten.
+   **Harter Auslöser (D113-Addendum Release v0.10.1):** vor dem nächsten App-Release, unabhängig von Sciirofs Antwort;
+   ohne sie kein App-Release. Danach Pin-Bump und die Troubleshooting-Zeile „GAMA Hyun“ im Wiki raus (H3 v0.9.1).
+   **Stand Sciirof (10.12.2026, Martin):** vermutet das Hyūn-Duplikat in seinem Datensatz, Bereinigung nach seiner
+   Genesung; stabile Id weiter offen. Umfang unverändert: Umbenennung erkennen und stoppen (Auflage H2 v0.9.1),
+   Rayari/Shubin-Orte mit Mond, Hub-Pools-Befund; Schlüssel bis zur stabilen Id `modelKey` + normalisierter Name.
+   Bereinigt Motherlode die Quelle, liefert der nächste Monatslauf nur noch eine Hyūn-Datei; B21 K1 (keine stillen
+   Id-Umschreibungen) deckt den Übergang.
 
 ---
 
@@ -462,7 +476,8 @@ Kein Plan, sondern Reaktion: wird erst zum Task, wenn der Anlass eintritt.
   (routes.json additiv). **Auslöser:** zweiter Fall dieser Art im Log oder Nutzer-Report.
 - Shipdata-Session (B23, B23b): Rayari- und Shubin-Orte mit Mond in positions.json (die Collect-Zeilen nennen keinen
   Mond); die Pools von Tin 56.000 und Tungsten 50.250 kennen Port Tressler nicht, obwohl das Spiel sie von dort
-  anbietet.
+  anbietet. → **eingeplant** in „Als Nächstes“ (3), harter Auslöser vor dem nächsten App-Release (D113-Addendum
+  Release v0.10.1).
 - Altes Bruchstück „microTech“ in Junior Small 65.250 (B23b): bleibt. **Auslöser** für ein Aufräumen beim
   Zusammenführen: ein weiterer Fall.
 
