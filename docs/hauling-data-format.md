@@ -232,10 +232,11 @@ without their code ("Green Glade Station"), which the app knows ([Addendum T13.3
 | `type` | string | yes | The starmap's `type` as written (`Manmade`, `Manmade_VisibleOnInteraction`, `Planet`, …). |
 | `parent` | string \| `null` | yes | `name` of the parent position when it is in the file (a station's planet), else `null`. For the schematic map (planet = hub + L ring, T13.7). |
 | `x`, `y`, `z` | number | yes | Position in metres, system coordinates. |
+| `surface[]` | array | no | Since `ships-2026.12.1` ([Addendum SD-D](#addendum-sd-d)): every other visible outpost, entries of the same form as `positions[]`, `parent` a moon or planet of `positions[]`, `contractNames` empty. Sorted by `system`, then `name`; a name is unique per system over both arrays. Pools never name a place of `surface[]`. Missing: none. |
 
 **Content:** every place any `pickupPool` or `dropoffPool` names, plus the stations (`Manmade`,
-`Manmade_VisibleOnInteraction`), planets and the star (`Star`, the system's centre for the map) of Stanton, Pyro and
-Nyx. Starmap entries whose `uuid` is given to more than one entry (asteroids, points of interest) are left out: one
+`Manmade_VisibleOnInteraction`), planets, moons (`Moon`, since SD-D) and the star (`Star`, the system's centre for the
+map) of Stanton, Pyro and Nyx. Starmap entries whose `uuid` is given to more than one entry (asteroids, points of interest) are left out: one
 position per `uuid` would pull in all of them. Planets in Star Citizen do not move, so the positions are static between
 game builds.
 
@@ -353,3 +354,20 @@ The app reads the two files in two stages (8 Dec 2026, D118 addendum T13.9); not
 | After the first frame | `hauling-templates.json` (`HaulingFiles.LoadTemplates`) on the thread pool, then the matching of the observations; the Plan tab shows "Loading hauling data …" until then, and a scan waits for it. |
 | Cases | As above, per file: positions that fail end both stages with their reason; templates that fail or are missing after good positions are the case "unknown format" or "missing" for the Plan tab, and the Cargo tab keeps the short names. |
 | Checks | The same loader checks; a position of a system this app doesn't know still costs the templates naming it. `HaulingFiles.Load` reads both stages at once (CLI, measuring window, tests). |
+
+## Addendum SD-D
+
+Task SD-D in sc-cargoplan-shipdata (SD16 there), approved 12 Dec 2026, from the data release `ships-2026.12.1` on.
+`schemaVersion` stays 1: the change is additive, and an app up to v0.10.1 reads it as before.
+
+| Point | Change |
+|---|---|
+| Finding | The cards' collect lines name outposts without their moon ("Collect Waste from Rayari McGrath Research Outpost."). The places are in the starmap; the pipeline's filter left them out (only stations, planets, the star and pool places). |
+| Moons | All 18 moons are positions, `parent` = their planet. A position on a moon now has the moon as `parent` (14 in `ships-2026.12.1`, `null` before); the planet the app finds for them is the same as before (nearest planet = the planet over the parent chain). |
+| `surface[]` | New root array: every visible outpost of the three systems with a `uuid` of its own that is no position (306 at source commit `997c6a2`: Stanton 265, Pyro 41), `parent` a moon or planet. |
+| Why not in `positions[]` | The app up to v0.10.1 checks pools by exact name and reads only `positions[]`. An outpost there would resolve "Rayari Cantwell Research Outpost on Clio" to the outpost instead of to Clio (D140, body step), outside the pool `["Clio"]`. |
+| Pipeline checks | `surface[]` sorted; each `parent` a moon or planet of `positions[]` in its system; names unique per system over both arrays (K3), else the hauling job fails (K2: the last files are carried). |
+| Diff | The changelog has a line "Surface places" (new, gone, renamed, moved); a change in `surface[]` alone is a change. |
+| App, not yet built | Read `surface[]` into the places a scan resolves against, and take a place of `surface[]` as in a pool when its parent chain reaches a pool place (Clio for the Rayari outposts). Until then a card without the moon stays unmatched. |
+
+`positions.json` of `997c6a2`: 167 positions (157 before), 306 surface places, 125,417 B (42,561 B before).

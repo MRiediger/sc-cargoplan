@@ -472,6 +472,10 @@ Reihenfolge (Freigabe Release v0.10.1, 10.12.2026):
    Rayari/Shubin-Orte mit Mond, Hub-Pools-Befund; Schlüssel bis zur stabilen Id `modelKey` + normalisierter Name.
    Bereinigt Motherlode die Quelle, liefert der nächste Monatslauf nur noch eine Hyūn-Datei; B21 K1 (keine stillen
    Id-Umschreibungen) deckt den Übergang.
+4. **`surface[]` einlesen und `InPools` über den Parent prüfen** (aus SD-D/SD16 im Shipdata-Repo, 12.12.2026; Format:
+   Addendum SD-D in `docs/hauling-data-format.md`). Ab `ships-2026.12.1` stehen alle übrigen Outposts in `surface[]`
+   (Parent Mond oder Planet). Erst dann passen Rayari-/Shubin-Karten ohne Mond zu ihrem Pool („Clio“). Nicht bauen,
+   bis der Task eingeplant ist (A4).
 
 ---
 
