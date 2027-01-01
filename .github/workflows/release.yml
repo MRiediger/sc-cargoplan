@@ -70,7 +70,7 @@ jobs:
       # makes a draft first. out/release holds the portable ZIP with its hash and the app's feed: releases.win.json and
       # the packages it names (D109 addendum T11.3); since K12 also the Linux CLI tarball with its hash (D115), which
       # Velopack never reads.
-      - uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+      - uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           files: out/release/*
           body_path: docs/release-notes/v${{ env.VERSION }}.md
